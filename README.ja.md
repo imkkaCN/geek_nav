@@ -32,7 +32,7 @@ Docker 管理と監視を備えたセルフホスト型サーバー / NAS ナビ
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.svg) | ![GeekNav light](docs/assets/home-light.svg) |
+| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
 
 ## 🐳 デプロイ
 

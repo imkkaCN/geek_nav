@@ -32,7 +32,7 @@ Panel de navegación autoalojado para servidores y NAS, con gestión de Docker y
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.svg) | ![GeekNav light](docs/assets/home-light.svg) |
+| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
 
 ## 🐳 Despliegue
 
