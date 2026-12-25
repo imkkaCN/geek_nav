@@ -1,0 +1,140 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [chore/workflow-and-assets]
+    paths:
+      - .github/workflows/screenshots.yml
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    name: Capture real home screenshots
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: geeknav
+          MYSQL_USER: geeknav
+          MYSQL_PASSWORD: geeknav-screenshot
+          MYSQL_ROOT_PASSWORD: geeknav-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pgeeknav-root"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Build app image
+        run: docker build -t geeknav:screenshot .
+
+      - name: Start app
+        run: |
+          docker run -d --name geeknav --network host \
+            -e NODE_ENV=production \
+            -e PORT=3014 \
+            -e DB_HOST=127.0.0.1 \
+            -e DB_PORT=3306 \
+            -e DB_USER=geeknav \
+            -e DB_PASSWORD=geeknav-screenshot \
+            -e DB_NAME=geeknav \
+            -e DB_SYNCHRONIZE=false \
+            -e DB_MIGRATIONS_RUN=true \
+            -e REDIS_HOST=127.0.0.1 \
+            -e REDIS_PORT=6379 \
+            -e REDIS_DB=0 \
+            -e REDIS_PREFIX=geeknav: \
+            -e COOKIE_SECURE=false \
+            -e CORS_ORIGINS=http://127.0.0.1:3014 \
+            -e MASTER_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e EMAIL_CODE_SECRET=screenshot-only-secret \
+            -e SEED_MODE=prod \
+            geeknav:screenshot
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3014/ >/dev/null; then
+              echo "app is up"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs geeknav
+          exit 1
+
+      - name: Install Playwright and CJK fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+          python3 -m pip install --user playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Capture dark and light home pages
+        run: |
+          cat > /tmp/capture.py <<'PY'
+          from playwright.sync_api import sync_playwright
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              for theme in ("dark", "light"):
+                  context = browser.new_context(
+                      viewport={"width": 1440, "height": 900},
+                      device_scale_factor=1,
+                      color_scheme=theme,
+                      locale="zh-CN",
+                  )
+                  context.add_init_script(
+                      f"localStorage.setItem('geeknav-theme', '{theme}')"
+                  )
+                  page = context.new_page()
+                  page.goto("http://127.0.0.1:3014/", wait_until="networkidle", timeout=60000)
+                  page.wait_for_timeout(4000)
+                  print(theme, page.title(), page.url)
+                  print(page.locator("body").inner_text()[:1000])
+                  page.screenshot(path=f"docs/assets/home-{theme}.png")
+                  context.close()
+              browser.close()
+          PY
+          python3 /tmp/capture.py
+          ls -lh docs/assets/home-*.png
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-screenshots
+          path: docs/assets/home-*.png
+
+      - name: Commit screenshots
+        run: |
+          sed -i 's/home-dark\.svg/home-dark.png/g; s/home-light\.svg/home-light.png/g' README*.md
+          git rm -f --ignore-unmatch docs/assets/home-dark.svg docs/assets/home-light.svg
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README*.md docs/assets/home-dark.png docs/assets/home-light.png
+          if git diff --cached --quiet; then
+            echo "no screenshot changes"
+            exit 0
+          fi
+          git commit -m "assets: real home screenshots"
+          git push origin HEAD:${{ github.ref_name }}
+
+      - name: App logs on failure
+        if: failure()
+        run: docker logs geeknav || true
