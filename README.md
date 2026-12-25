@@ -1,0 +1,75 @@
+**简体中文** | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
+
+<p align="center"><img src="apps/web-react/public/logo-dark.png" width="96" alt="GeekNav logo"></p>
+
+# GeekNav · 极客导航
+
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yml)
+[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](apps/web-react)
+[![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](apps/api)
+[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](.env.example)
+
+一个自托管的服务器、NAS 导航面板，集 Docker 管理与监控于一体，浏览器首页。
+
+> [!IMPORTANT]
+> 项目正在向开源方向整理，仓库暂未公开；功能与部署方式可能随版本变化。
+
+## 😎 特性
+
+- 🍉 黑白极简界面，深/浅色与跟随系统，移动端适配
+- 🧭 分组 + 文件夹导航，拖拽排序、右键菜单、长按编辑
+- 🔀 内网 / 外网双地址一键切换，链接状态检测
+- 🌐 公共资源 + 私有资源多用户隔离，公共内容可按用户隐藏
+- 🔍 搜索框回车走所选搜索引擎，支持浏览器书签导入
+- 🐳 Docker 管理：容器 / Compose 启停、日志、终端、部署
+- 📈 服务器与服务监控：CPU/内存/磁盘/网络曲线、信号灯、告警通道
+- 🤖 Agent 反连或 SSH 接入服务器，一条命令安装，能力分级授权
+- 🧩 提示词 / Skill / 备忘 / 待办，卡片与列表双视图
+- 🔐 邮箱验证码、Google、GitHub、Passkey 无感登录（未注册自动建号）
+- 🌍 9 种界面语言（简体中文 / English / 日本語 / 한국어 / Español / Français / Deutsch / Português / Русский）
+
+## 🖼️ 预览截图
+
+| Dark | Light |
+| --- | --- |
+| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
+
+## 🐳 部署
+
+单容器部署（前端 + API 同端口），数据库与 Redis 使用外部现有实例（MySQL 5.7+ / Redis，独立库与账号）：
+
+```bash
+cp .env.example .env   # MySQL / Redis / MASTER_KEY / AGENT_PUBLIC_URL ...
+docker compose up -d --build
+```
+
+- 面板域名可走 CDN；Agent 反连地址 `AGENT_PUBLIC_URL` 必须直连，不能走 CDN（见 `.env.example`）。
+- 写操作 / 终端默认关闭，按需在 `.env` 打开 `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED`。
+- 本机 Docker socket 默认关闭，需要时设 `OPS_ALLOW_LOCAL_SOCKET=true`。
+- `MASTER_KEY` 用于加密服务器凭据，请与数据库备份分开妥善保存。
+
+## 🎨 站点自定义
+
+管理员登录后在「个人中心 → 管理员 → 站点设置」可改：站点标题、副标题、Icon、Favicon（支持上传）、页脚名称 / 介绍 / 链接 / 版权、备案号、联系方式、一言开关与接口。页脚底部的 GeekNav 仓库与作者主页署名暂不开放删除修改。
+
+## 📚 文档
+
+- [部署](docs/deployment.md) · [架构](docs/architecture.md) · [本地开发](docs/development.md)
+- [参与开发](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [更新日志](CHANGELOG.md)
+
+## 🧱 项目结构
+
+- `apps/web-react` — React + TypeScript + Tailwind + shadcn/Animate/Cult 三层 UI
+- `apps/api` — NestJS + TypeORM（MySQL）+ Redis；Agent 反连（Python / Go 静态二进制）
+
+## 🏖️ 交流与作者
+
+作者：**imkkaCN** · [GitHub](https://github.com/imkkaCN) · [仓库](https://github.com/imkkaCN/geek_nav) · [作者主页](https://hexkk.com)
+
+## ❤️ 致谢
+
+导航形态参考了 [Sun-Panel](https://github.com/hslr-s/sun-panel) 等优秀的自托管导航项目。
+
+## 📄 许可
+
+暂未确定，正式开源时随仓库一并公布。
