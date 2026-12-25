@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ENTITIES, NavGroup, NavItem, SiteMeta, User } from './entities';
+import { Folder, FolderItem, NavGroup, NavItem, SiteMeta, User } from './entities';
 import { AuthGuard } from './common/auth.guard';
 import { RedisModule } from './redis/redis.module';
 import { AuthModule } from './auth/auth.module';
@@ -10,7 +10,8 @@ import { UsersModule } from './users/users.module';
 import { NavModule } from './nav/nav.module';
 import { HealthModule } from './health/health.module';
 import { SeedService } from './database/seed.service';
-import { DB_TIMEZONE } from './database/timezone';
+import { AdminBootstrapService } from './database/admin-bootstrap.service';
+import { databaseOptions } from './database/database.config';
 import { Init1735000000000 } from './database/migrations/1735000000000-Init';
 import { CoreModules1735100000000 } from './database/migrations/1735100000000-CoreModules';
 import { OpsPhase31735200000000 } from './database/migrations/1735200000000-OpsPhase3';
@@ -44,29 +45,14 @@ import { NezhaModule } from './nezha/nezha.module';
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (cfg: ConfigService) => ({
-        type: 'mysql' as const,
-        host: cfg.get<string>('DB_HOST', '127.0.0.1'),
-        port: parseInt(cfg.get<string>('DB_PORT', '3306'), 10),
-        username: cfg.get<string>('DB_USER', 'geeknav'),
-        password: cfg.get<string>('DB_PASSWORD', ''),
-        database: cfg.get<string>('DB_NAME', 'geeknav'),
-        entities: ENTITIES,
-        migrations: [Init1735000000000, CoreModules1735100000000, OpsPhase31735200000000, Phase41735300000000, Phase61735400000000, UploadsToFiles1735500000000, ServerSshPort1735600000000, NezhaPhase1735700000000, MonitorAlertScopes1735800000000, MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000],
-        // 默认走迁移；仅 staging 临时可 DB_SYNCHRONIZE=true（生产禁用，会改表）
-        synchronize: cfg.get<string>('DB_SYNCHRONIZE') === 'true',
-        migrationsRun: cfg.get<string>('DB_MIGRATIONS_RUN') === 'true',
-        charset: 'utf8mb4',
-        // 时区全链路一致（2026-12-24 注册时间 +8h bug）：DB 会话 +08:00，
-        // DATETIME 存北京时间墙钟；驱动必须按 +08:00 解析/格式化，
-        // 否则容器 UTC 下 mysql2 'local' 把墙钟当 UTC，前端再 +8 显示错位。
-        timezone: DB_TIMEZONE,
-        retryAttempts: 10, retryDelay: 3000,
-      }),
+      useFactory: (cfg: ConfigService) => databaseOptions(
+        (k) => cfg.get<string>(k),
+        [Init1735000000000, CoreModules1735100000000, OpsPhase31735200000000, Phase41735300000000, Phase61735400000000, UploadsToFiles1735500000000, ServerSshPort1735600000000, NezhaPhase1735700000000, MonitorAlertScopes1735800000000, MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000],
+      ) as never,
     }),
-    TypeOrmModule.forFeature([User, NavGroup, NavItem, SiteMeta]),
+    TypeOrmModule.forFeature([User, NavGroup, NavItem, SiteMeta, Folder, FolderItem]),
     RedisModule, AuthModule, UsersModule, NavModule, HealthModule, ContentModule, ServersModule, OpsModule, PersonalModule, NezhaModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, SeedService],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, SeedService, AdminBootstrapService],
 })
 export class AppModule {}

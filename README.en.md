@@ -7,7 +7,8 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yml)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](apps/web-react)
 [![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](apps/api)
-[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](.env.example)
+[![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](docs/deployment.md)
+[![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](docs/deployment.md)
 
 A self-hosted server & NAS navigation panel with Docker management and monitoring — your browser homepage.
 
@@ -25,7 +26,7 @@ A self-hosted server & NAS navigation panel with Docker management and monitorin
 - 📈 Server & service monitoring: CPU/memory/disk/network charts, signal lights, alert channels
 - 🤖 Agent reverse-connection or SSH to add servers, one-command install, capability tiers
 - 🧩 Prompts / Skills / Notes / Todos with card & list views
-- 🔐 Email code, Google, GitHub and Passkey sign-in (accounts auto-created, no sign-up step)
+- 🔐 Admin email + password sign-in; optional email code, Google, GitHub and Passkey sign-in (accounts auto-created, no sign-up step)
 - 🌍 9 UI languages (简体中文 / English / 日本語 / 한국어 / Español / Français / Deutsch / Português / Русский)
 
 ## 🖼️ Preview Screenshots
@@ -36,17 +37,67 @@ A self-hosted server & NAS navigation panel with Docker management and monitorin
 
 ## 🐳 Deployment
 
-Single-container deployment (frontend + API on one port); database and Redis use your existing instances (MySQL 5.7+ / Redis, dedicated database and account):
+Zero configuration by default: SQLite (`/data/geeknav.db`) + built-in Redis, with all data in the `geeknav-data` volume (database + uploaded images). You only set the admin email and password; the admin account is created on first start, together with the default seed sites (16 folders / 225 sites with local icons). Pick any of the three options below; see the [deployment guide](docs/deployment.md) (Chinese) for details.
+
+### Option 1: One-click install script (recommended)
+
+Interactive (asks only for the admin email and password; all other secrets are generated):
 
 ```bash
-cp .env.example .env   # MySQL / Redis / MASTER_KEY / AGENT_PUBLIC_URL ...
-docker compose up -d --build
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
+sh install.sh
 ```
 
-- The panel domain may sit behind a CDN; the agent address `AGENT_PUBLIC_URL` must be direct, never via CDN (see `.env.example`).
+Non-interactive:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=3002 sh install.sh
+```
+
+Installs into `./geeknav` by default (the current directory if it already contains `compose.yml`, or set `INSTALL_DIR=/opt/geeknav`). Re-running upgrades in place without losing data or secrets. Then open <http://127.0.0.1:3002>.
+
+### Option 2: Docker Compose
+
+```bash
+mkdir -p geeknav && cd geeknav
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
+cat > .env <<EOF
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=change-me-please
+APP_PORT=3002
+MASTER_KEY=$(openssl rand -base64 32)
+EMAIL_CODE_SECRET=$(openssl rand -base64 32)
+EOF
+chmod 600 .env
+docker compose up -d
+curl http://127.0.0.1:3002/api/health
+```
+
+Only the two admin values need editing; everything else has defaults (`DB_TYPE=sqlite`, built-in Redis service). The full `compose.yml` and configuration reference are in the [deployment guide](docs/deployment.md).
+
+### Option 3: Single container with docker run (Redis embedded in the image)
+
+```bash
+docker run -d --name geeknav --restart unless-stopped \
+  -p 3002:3014 \
+  -v geeknav-data:/data \
+  -e ADMIN_EMAIL=you@example.com \
+  -e ADMIN_PASSWORD='change-me-please' \
+  -e MASTER_KEY="$(openssl rand -base64 32)" \
+  -e EMAIL_CODE_SECRET="$(openssl rand -base64 32)" \
+  ghcr.io/imkkacn/geek_nav:latest
+```
+
+> Save `MASTER_KEY` / `EMAIL_CODE_SECRET` and reuse the same values when recreating the container for an upgrade — do not regenerate them each time.
+
+### Notes
+
+- The admin signs in with email + password; email code / Google / GitHub / Passkey are optional. The admin is created only on first start — restarting or changing `ADMIN_PASSWORD` in `.env` does not overwrite the existing password.
+- MySQL: set `DB_TYPE=mysql` plus `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` in `.env` (startup fails if any is missing). For the bundled MySQL use `DB_HOST=mysql` and start with `docker compose --profile mysql up -d`. External Redis: set `REDIS_URL=redis://...`; unset means built-in Redis.
+- Upgrade: re-run `install.sh`, or `docker compose pull && docker compose up -d`. Back up the `geeknav-data` volume and `.env` first (store `MASTER_KEY` separately from backups).
+- The panel domain may sit behind a CDN; the agent address `AGENT_PUBLIC_URL` must be direct, never via CDN (see the deployment guide).
 - Write operations / terminal are off by default; enable `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED` in `.env` as needed.
-- Local Docker socket is off by default; set `OPS_ALLOW_LOCAL_SOCKET=true` if required.
-- `MASTER_KEY` encrypts server credentials — store it separately from database backups.
 
 ## 🎨 Site Customization
 
@@ -55,7 +106,7 @@ Admins can change site title, subtitle, icon, favicon (upload supported), footer
 ## 🧱 Project Structure
 
 - `apps/web-react` — React + TypeScript + Tailwind + shadcn/Animate/Cult three-layer UI
-- `apps/api` — NestJS + TypeORM (MySQL) + Redis; agent reverse-connection (Python / Go static binary)
+- `apps/api` — NestJS + TypeORM (SQLite by default / MySQL optional) + Redis; agent reverse-connection (Python / Go static binary)
 
 ## 📚 Docs
 

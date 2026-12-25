@@ -7,7 +7,8 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yml)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](apps/web-react)
 [![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](apps/api)
-[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](.env.example)
+[![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](docs/deployment.md)
+[![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](docs/deployment.md)
 
 一个自托管的服务器、NAS 导航面板，集 Docker 管理与监控于一体，浏览器首页。
 
@@ -25,7 +26,7 @@
 - 📈 服务器与服务监控：CPU/内存/磁盘/网络曲线、信号灯、告警通道
 - 🤖 Agent 反连或 SSH 接入服务器，一条命令安装，能力分级授权
 - 🧩 提示词 / Skill / 备忘 / 待办，卡片与列表双视图
-- 🔐 邮箱验证码、Google、GitHub、Passkey 无感登录（未注册自动建号）
+- 🔐 管理员邮箱 + 密码登录；另可配置邮箱验证码、Google、GitHub、Passkey 无感登录（未注册自动建号）
 - 🌍 9 种界面语言（简体中文 / English / 日本語 / 한국어 / Español / Français / Deutsch / Português / Русский）
 
 ## 🖼️ 预览截图
@@ -36,17 +37,67 @@
 
 ## 🐳 部署
 
-单容器部署（前端 + API 同端口），数据库与 Redis 使用外部现有实例（MySQL 5.7+ / Redis，独立库与账号）：
+默认零配置：SQLite（`/data/geeknav.db`）+ 内置 Redis，数据都在 `geeknav-data` 卷（数据库 + 上传图片）。只需设置管理员邮箱与密码，首次启动自动创建管理员，并写入默认种子常用网站（16 个文件夹 / 225 个站点，含本地图标）。三种方式任选其一，详版见 [部署文档](docs/deployment.md)。
+
+### 方式一：一键安装脚本（推荐）
+
+交互式（只问管理员邮箱与密码，其余密钥自动生成）：
 
 ```bash
-cp .env.example .env   # MySQL / Redis / MASTER_KEY / AGENT_PUBLIC_URL ...
-docker compose up -d --build
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
+sh install.sh
 ```
 
-- 面板域名可走 CDN；Agent 反连地址 `AGENT_PUBLIC_URL` 必须直连，不能走 CDN（见 `.env.example`）。
+非交互式：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=3002 sh install.sh
+```
+
+脚本默认装到 `./geeknav`（当前目录已有 `compose.yml` 时用当前目录，也可用 `INSTALL_DIR=/opt/geeknav` 指定）；重跑即升级，不丢数据与密钥。装完访问 <http://127.0.0.1:3002>。
+
+### 方式二：Docker Compose
+
+```bash
+mkdir -p geeknav && cd geeknav
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
+cat > .env <<EOF
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=change-me-please
+APP_PORT=3002
+MASTER_KEY=$(openssl rand -base64 32)
+EMAIL_CODE_SECRET=$(openssl rand -base64 32)
+EOF
+chmod 600 .env
+docker compose up -d
+curl http://127.0.0.1:3002/api/health
+```
+
+只需改管理员两项；其余都有默认值（`DB_TYPE=sqlite`、内置 Redis 服务）。完整 `compose.yml` 内容与配置表见 [部署文档](docs/deployment.md)。
+
+### 方式三：docker run 单容器（镜像内嵌 Redis）
+
+```bash
+docker run -d --name geeknav --restart unless-stopped \
+  -p 3002:3014 \
+  -v geeknav-data:/data \
+  -e ADMIN_EMAIL=you@example.com \
+  -e ADMIN_PASSWORD='change-me-please' \
+  -e MASTER_KEY="$(openssl rand -base64 32)" \
+  -e EMAIL_CODE_SECRET="$(openssl rand -base64 32)" \
+  ghcr.io/imkkacn/geek_nav:latest
+```
+
+> `MASTER_KEY` / `EMAIL_CODE_SECRET` 请保存好并在升级重建容器时原样复用，不要每次重新生成。
+
+### 说明
+
+- 管理员用邮箱 + 密码登录；邮箱验证码 / Google / GitHub / Passkey 为可选配置，见部署文档。管理员只在首次启动创建，重启或改 `.env` 的 `ADMIN_PASSWORD` 不会覆盖已有密码。
+- 切 MySQL：`.env` 设 `DB_TYPE=mysql` 与 `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`（缺项启动报错）；用内置 MySQL 再加 `DB_HOST=mysql` 并以 `docker compose --profile mysql up -d` 启动。切外部 Redis：设 `REDIS_URL=redis://...`，不设则用内置 Redis。
+- 升级：重跑 `install.sh`，或 `docker compose pull && docker compose up -d`。升级前备份 `geeknav-data` 卷与 `.env`（`MASTER_KEY` 与备份分开保存）。
+- 面板域名可走 CDN；Agent 反连地址 `AGENT_PUBLIC_URL` 必须直连，不能走 CDN（见部署文档）。
 - 写操作 / 终端默认关闭，按需在 `.env` 打开 `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED`。
-- 本机 Docker socket 默认关闭，需要时设 `OPS_ALLOW_LOCAL_SOCKET=true`。
-- `MASTER_KEY` 用于加密服务器凭据，请与数据库备份分开妥善保存。
 
 ## 🎨 站点自定义
 
@@ -60,7 +111,7 @@ docker compose up -d --build
 ## 🧱 项目结构
 
 - `apps/web-react` — React + TypeScript + Tailwind + shadcn/Animate/Cult 三层 UI
-- `apps/api` — NestJS + TypeORM（MySQL）+ Redis；Agent 反连（Python / Go 静态二进制）
+- `apps/api` — NestJS + TypeORM（SQLite 默认 / MySQL 可选）+ Redis；Agent 反连（Python / Go 静态二进制）
 
 ## 🏖️ 交流与作者
 
