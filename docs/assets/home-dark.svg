@@ -18,7 +18,7 @@
   <circle cx="104" cy="112" r="34" fill="none" stroke="#e5edf9" stroke-width="9"/>
   <polygon points="104,88 120,112 104,104 88,112" fill="#2dd4bf"/>
   <polygon points="104,136 88,112 104,120 120,112" fill="#e5edf9"/>
-  <text x="150" y="124" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#f8fafc">GeekNav</text>
+  <text x="150" y="124" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#f8fafc">GeekNav</text>
   <g font-family="Arial, sans-serif" font-size="21" fill="#cbd5e1">
     <rect x="76" y="190" width="164" height="48" rx="14" fill="#134e4a"/>
     <text x="100" y="222" fill="#99f6e4">Home</text>
