@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-label="GeekNav light preview">
+  <title>GeekNav light preview</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#ccfbf1"/>
+    </linearGradient>
+    <g id="card">
+      <rect width="270" height="132" rx="20" fill="#ffffff" stroke="#dbe3ee"/>
+      <circle cx="42" cy="42" r="20" fill="#0d9488" opacity=".85"/>
+      <rect x="78" y="30" width="118" height="18" rx="9" fill="#0f172a"/>
+      <rect x="28" y="82" width="214" height="12" rx="6" fill="#94a3b8"/>
+      <rect x="28" y="104" width="150" height="12" rx="6" fill="#cbd5e1"/>
+    </g>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect x="48" y="48" width="220" height="624" rx="28" fill="#ffffff" stroke="#dbe3ee"/>
+  <circle cx="104" cy="112" r="34" fill="none" stroke="#0f172a" stroke-width="9"/>
+  <polygon points="104,88 120,112 104,104 88,112" fill="#0d9488"/>
+  <polygon points="104,136 88,112 104,120 120,112" fill="#0f172a"/>
+  <text x="150" y="124" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#0f172a">GeekNav</text>
+  <g font-family="Arial, sans-serif" font-size="21" fill="#475569">
+    <rect x="76" y="190" width="164" height="48" rx="14" fill="#ccfbf1"/>
+    <text x="100" y="222" fill="#0f766e">Home</text>
+    <text x="100" y="282">Tools</text>
+    <text x="100" y="342">Docs</text>
+    <text x="100" y="402">Media</text>
+    <text x="100" y="462">AI</text>
+  </g>
+  <text x="330" y="118" font-family="Arial, sans-serif" font-size="44" font-weight="700" fill="#0f172a">Good evening</text>
+  <text x="330" y="158" font-family="Arial, sans-serif" font-size="22" fill="#64748b">Your self-hosted navigation dashboard</text>
+  <rect x="330" y="190" width="860" height="64" rx="32" fill="#ffffff" stroke="#dbe3ee"/>
+  <circle cx="378" cy="222" r="14" fill="none" stroke="#64748b" stroke-width="5"/>
+  <line x1="389" y1="233" x2="404" y2="248" stroke="#64748b" stroke-width="5" stroke-linecap="round"/>
+  <text x="424" y="231" font-family="Arial, sans-serif" font-size="22" fill="#94a3b8">Search links, categories and services...</text>
+  <use href="#card" x="330" y="300"/>
+  <use href="#card" x="630" y="300"/>
+  <use href="#card" x="930" y="300"/>
+  <use href="#card" x="330" y="472"/>
+  <use href="#card" x="630" y="472"/>
+  <use href="#card" x="930" y="472"/>
+</svg>
