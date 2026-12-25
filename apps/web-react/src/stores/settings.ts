@@ -1,0 +1,275 @@
+import { create } from 'zustand'
+import * as authApi from '@/api/auth'
+import * as personalApi from '@/api/personal'
+import type { FeatureKey as ApiFeatureKey } from '@/api/auth'
+import type { UserPrefs } from '@/api/personal'
+
+export type ThemeMode = 'dark' | 'light' | 'system'
+export type LayoutMode = 'comfortable' | 'compact' | 'list'
+export type LinkMode = 'lan' | 'wan'
+export type PageView = 'card' | 'list'
+export type Locale = 'zh' | 'en' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'pt' | 'ru'
+export type LocaleMode = 'system' | Locale
+const HTML_LANG: Record<Locale, string> = { zh: 'zh-CN', en: 'en', ja: 'ja', ko: 'ko', es: 'es', fr: 'fr', de: 'de', pt: 'pt', ru: 'ru' }
+export function htmlLang(mode: LocaleMode): string {
+  if (mode !== 'system') return HTML_LANG[mode]
+  const lang = (navigator.language || 'zh').toLowerCase()
+  const hit = (Object.keys(HTML_LANG) as Locale[]).find((l) => lang.startsWith(l))
+  return HTML_LANG[hit ?? 'en']
+}
+export type WallpaperKind = UserPrefs['wallpaper']
+export type FeatureKey = ApiFeatureKey
+
+const KEY = 'geeknav-settings'
+const LEGACY_KEY = 'home-nav-settings'
+const SITE_META_KEY = 'geeknav-site-meta'
+const LEGACY_SITE_META_KEY = 'home-nav-site-meta'
+const SITE_META_KEYS = [
+  'title', 'iconUrl', 'faviconUrl', 'footerName', 'footerIntro', 'footerLinks',
+  'footerCopyright', 'hitokotoEnabled', 'hitokotoApi', 'icpBeian', 'policeBeian',
+  'heroSubtitle', 'contactEmail', 'contactUrl',
+] as const
+type SiteMetaRaw = Partial<Record<(typeof SITE_META_KEYS)[number], string>>
+interface SiteMetaCache { savedAt: number; meta: SiteMetaRaw }
+function parseSiteMetaCache(raw: string | null): SiteMetaCache | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<SiteMetaCache>
+    if (!parsed || typeof parsed !== 'object' || !parsed.meta || typeof parsed.meta !== 'object') return null
+    const meta: SiteMetaRaw = {}
+    for (const key of SITE_META_KEYS) {
+      const value = parsed.meta[key]
+      if (typeof value === 'string') meta[key] = value
+    }
+    return { savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0, meta }
+  } catch { return null }
+}
+/**
+ * 首帧站名/图标/页脚预置：服务端把当前 site-meta 注入 index.html，
+ * 本地再缓存上次 API 结果。两者按时间取新，避免 CDN 旧 HTML 或旧缓存
+ * 让首帧先闪默认「极客导航」再跳管理员配置的站名。
+ */
+function loadSiteMetaPreset(): SiteMetaRaw {
+  const injected = parseSiteMetaCache(
+    document.querySelector<HTMLMetaElement>('meta[name="geeknav-site-meta"]')?.content ?? null)
+  let cached: SiteMetaCache | null = null
+  try { cached = parseSiteMetaCache(localStorage.getItem(SITE_META_KEY) ?? localStorage.getItem(LEGACY_SITE_META_KEY)) } catch { /* 隐私模式等 */ }
+  if (injected && cached) return injected.savedAt >= cached.savedAt ? injected.meta : cached.meta
+  return injected?.meta ?? cached?.meta ?? {}
+}
+function cacheSiteMeta(meta: Record<string, string>) {
+  const picked: SiteMetaRaw = {}
+  for (const key of SITE_META_KEYS) if (typeof meta[key] === 'string') picked[key] = meta[key]
+  try {
+    localStorage.setItem(SITE_META_KEY, JSON.stringify({ savedAt: Date.now(), meta: picked } satisfies SiteMetaCache))
+  } catch { /* 缓存失败不影响渲染 */ }
+}
+interface Persisted {
+  theme: ThemeMode; layout: LayoutMode; linkMode: LinkMode
+  features: Record<FeatureKey, boolean>; engine: string
+  wallpaper: WallpaperKind; wallpaperUrl: string | null
+  dockerView: PageView; monitorView: PageView; locale: LocaleMode
+  collapsedGroupIds: number[]
+}
+const defaults: Persisted = {
+  theme: 'dark', layout: 'comfortable', linkMode: 'lan', engine: 'google',
+  wallpaper: 'aurora', wallpaperUrl: null, dockerView: 'card', monitorView: 'card', locale: 'system', collapsedGroupIds: [],
+  features: { docker: true, monitor: true, prompts: true, skills: true, notes: true, todos: true, terminal: false },
+}
+function load(): Persisted {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || '{}') as Partial<Persisted>
+    return { ...defaults, ...raw, features: { ...defaults.features, ...(raw.features || {}) },
+      collapsedGroupIds: Array.isArray(raw.collapsedGroupIds)
+        ? raw.collapsedGroupIds.filter((n) => Number.isInteger(n) && n > 0) : [] }
+  } catch { return defaults }
+}
+
+interface SettingsState extends Persisted {
+  siteTitle: string
+  siteIcon: string
+  siteFavicon: string
+  footerName: string
+  footerIntro: string
+  footerLinks: string
+  footerCopyright: string
+  hitokotoEnabled: boolean
+  hitokotoApi: string
+  icpBeian: string
+  policeBeian: string
+  contactEmail: string
+  contactUrl: string
+  heroSubtitle: string
+  showClockWeather: boolean
+  weatherCity: string
+  featuresSynced: boolean
+  prefsSynced: boolean
+  /** 任意字段变更统一入口：应用主题/壁纸 + 本地持久化 + 登录后防抖同步 prefs */
+  update: (patch: Partial<Persisted>) => void
+  setWallpaper: (kind: WallpaperKind, url?: string | null) => void
+  syncPrefs: (isLoggedIn: boolean) => Promise<void>
+  syncFeatures: (isLoggedIn: boolean) => Promise<void>
+  toggleFeature: (key: FeatureKey, isLoggedIn: boolean) => Promise<void>
+  toggleGroupCollapsed: (groupId: number) => void
+  loadSiteMeta: () => Promise<void>
+}
+
+let loggedIn = false
+let applyingRemote = false
+let patchTimer: number | undefined
+let syncSeq = 0
+
+let customFavicon = ''
+function applyFavicon(dark: boolean) {
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
+  // 管理员设了 favicon 用管理员的；空=默认 logo 随主题黑/白版
+  link.href = customFavicon || (dark ? '/logo-dark.png?v=geeknav3' : '/logo-light.png?v=geeknav3')
+}
+function applyTheme(theme: ThemeMode) {
+  const dark = theme === 'dark' ||
+    (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  document.documentElement.classList.toggle('dark', dark)
+  localStorage.setItem('geeknav-theme', theme) // index.html 首帧脚本读这个 key
+  localStorage.removeItem('home-nav-theme')
+  applyFavicon(dark)
+}
+function applyWallpaper(wallpaper: WallpaperKind, wallpaperUrl: string | null) {
+  document.documentElement.dataset.wallpaper = wallpaper
+  if (wallpaper === 'custom' && wallpaperUrl)
+    document.documentElement.style.setProperty('--wallpaper-image', `url("${wallpaperUrl}")`)
+  else document.documentElement.style.removeProperty('--wallpaper-image')
+}
+
+export const useSettingsStore = create<SettingsState>((set, get) => {
+  const init = load()
+  const preset = loadSiteMetaPreset()
+  customFavicon = preset.faviconUrl || ''
+  document.documentElement.lang = htmlLang(init.locale)
+  applyTheme(init.theme)
+  applyWallpaper(init.wallpaper, init.wallpaperUrl)
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (get().theme === 'system') applyTheme('system')
+  })
+
+  function schedulePrefsPatch() {
+    if (!loggedIn || !get().prefsSynced || applyingRemote) return
+    window.clearTimeout(patchTimer)
+    patchTimer = window.setTimeout(() => {
+      const s = get()
+      void personalApi.updatePrefs({
+        theme: s.theme,
+        layout: s.layout === 'comfortable' ? 'cozy' : s.layout,
+        linkMode: s.linkMode, searchEngine: s.engine,
+        wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
+        dockerView: s.dockerView, monitorView: s.monitorView,
+        collapsedGroupIds: s.collapsedGroupIds,
+      }).catch(() => undefined) // 同步失败保留本地，不打扰
+    }, 600)
+  }
+
+  return {
+    ...init,
+    siteTitle: preset.title || '', siteIcon: preset.iconUrl || '', siteFavicon: preset.faviconUrl || '',
+    footerName: preset.footerName || '', footerIntro: preset.footerIntro || '',
+    footerLinks: preset.footerLinks || '', footerCopyright: preset.footerCopyright || '',
+    hitokotoEnabled: preset.hitokotoEnabled !== '0' && preset.hitokotoEnabled !== 'false',
+    hitokotoApi: preset.hitokotoApi || '', icpBeian: preset.icpBeian || '',
+    policeBeian: preset.policeBeian || '', heroSubtitle: preset.heroSubtitle || '',
+    contactEmail: preset.contactEmail || '', contactUrl: preset.contactUrl || '',
+    showClockWeather: true,
+    weatherCity: '北京',
+    featuresSynced: false,
+    prefsSynced: false,
+    update: (patch) => {
+      set(patch)
+      const s = get()
+      document.documentElement.lang = htmlLang(s.locale)
+      applyTheme(s.theme)
+      applyWallpaper(s.wallpaper, s.wallpaperUrl)
+      localStorage.setItem(KEY, JSON.stringify({
+        theme: s.theme, layout: s.layout, linkMode: s.linkMode,
+        features: s.features, engine: s.engine,
+        wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
+        dockerView: s.dockerView, monitorView: s.monitorView, locale: s.locale,
+        collapsedGroupIds: s.collapsedGroupIds,
+      } satisfies Persisted))
+      schedulePrefsPatch()
+    },
+    setWallpaper: (kind, url = get().wallpaperUrl) => get().update({ wallpaper: kind, wallpaperUrl: url }),
+    toggleGroupCollapsed: (groupId) => {
+      const cur = get().collapsedGroupIds
+      get().update({ collapsedGroupIds: cur.includes(groupId)
+        ? cur.filter((id) => id !== groupId) : [...cur, groupId] })
+    },
+    syncPrefs: async (isLoggedIn) => {
+      loggedIn = isLoggedIn
+      if (!isLoggedIn) { set({ prefsSynced: false }); return }
+      try {
+        const remote = await personalApi.fetchPrefs()
+        applyingRemote = true
+        get().update({
+          theme: remote.theme,
+          layout: remote.layout === 'cozy' ? 'comfortable' : remote.layout,
+          linkMode: remote.linkMode,
+          engine: remote.searchEngine || 'google',
+          wallpaper: remote.wallpaper,
+          wallpaperUrl: remote.wallpaperUrl,
+          ...(remote.dockerView ? { dockerView: remote.dockerView } : {}),
+          ...(remote.monitorView ? { monitorView: remote.monitorView } : {}),
+          collapsedGroupIds: remote.collapsedGroupIds?.length
+            ? remote.collapsedGroupIds : get().collapsedGroupIds,
+        })
+        set({
+          showClockWeather: remote.showClockWeather !== false,
+          weatherCity: remote.weatherCity || '北京',
+        })
+        applyingRemote = false
+        set({ prefsSynced: true })
+      } catch { applyingRemote = false /* 同步失败保留本地值 */ }
+    },
+    syncFeatures: async (isLoggedIn) => {
+      const seq = ++syncSeq
+      if (!isLoggedIn) { set({ featuresSynced: false }); return }
+      try {
+        const remote = await authApi.fetchFeatures()
+        if (seq !== syncSeq) return
+        get().update({ features: { ...defaults.features, ...remote } })
+        set({ featuresSynced: true })
+      } catch { /* 同步失败保留本地值，不阻塞渲染 */ }
+    },
+    toggleFeature: async (key, isLoggedIn) => {
+      const next = !get().features[key]
+      get().update({ features: { ...get().features, [key]: next } })
+      if (!isLoggedIn) return
+      try {
+        const remote = await authApi.updateFeatures({ [key]: next })
+        get().update({ features: { ...defaults.features, ...remote } })
+        set({ featuresSynced: true })
+      } catch (e) {
+        get().update({ features: { ...get().features, [key]: !next } })
+        throw e
+      }
+    },
+    loadSiteMeta: async () => {
+      let meta: Record<string, string>
+      try { meta = await personalApi.fetchSiteMeta() } catch { return } // 失败保留首帧预置/缓存
+      cacheSiteMeta(meta)
+      set({
+        siteTitle: meta.title || '', siteIcon: meta.iconUrl || '',
+        siteFavicon: meta.faviconUrl || '', footerName: meta.footerName || '',
+        footerIntro: meta.footerIntro || '', footerLinks: meta.footerLinks || '',
+        footerCopyright: meta.footerCopyright || '',
+        hitokotoEnabled: meta.hitokotoEnabled !== '0' && meta.hitokotoEnabled !== 'false',
+        hitokotoApi: meta.hitokotoApi || '',
+        icpBeian: meta.icpBeian || '', policeBeian: meta.policeBeian || '',
+        heroSubtitle: meta.heroSubtitle || '',
+        contactEmail: meta.contactEmail || '', contactUrl: meta.contactUrl || '',
+      })
+      // document.title 由 App 按路由+siteTitle 统一设置
+      customFavicon = meta.faviconUrl || ''
+      applyTheme(get().theme) // favicon：管理员的优先，空=默认 logo 随主题
+    },
+  }
+})

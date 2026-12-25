@@ -1,0 +1,138 @@
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { User } from './user.entity';
+import { Visibility } from './nav.entity';
+
+/**
+ * 个人内容四件套（prompts/skills/notes/todos）+ servers。
+ * 可见性约定（与 ARCHITECTURE §2.3 一致）：visibility='public' 时 owner_id 为 NULL，
+ * 只有管理员可建/改公共；private 时 owner_id=本人。公共可被个人隐藏（user_hidden_public）。
+ * 字符串索引列均 ≤191（utf8mb4 / MySQL 5.7 索引长度安全线），长文本不建索引。
+ */
+abstract class OwnedContent {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ type: 'varchar', length: 16, default: 'private', comment: '可见性(public公共/private私有)' }) visibility: Visibility;
+  @Column({ name: 'owner_id', type: 'int', nullable: true, comment: '所有者用户ID(公共内容为空)' }) ownerId: number | null;
+  @ManyToOne(() => User, { onDelete: 'CASCADE', nullable: true }) @JoinColumn({ name: 'owner_id' }) owner: User | null;
+  @Column({ type: 'int', default: 0, comment: '排序值(升序)' }) sort: number;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
+}
+
+@Entity({ name: 'prompts', comment: '提示词' })
+@Index(['visibility', 'sort'])
+@Index(['ownerId', 'sort'])
+export class Prompt extends OwnedContent {
+  @Column({ type: 'varchar', length: 255, comment: '提示词标题' }) title: string;
+  @Column({ type: 'mediumtext', comment: '提示词正文' }) content: string;
+  @Column({ type: 'varchar', length: 64, nullable: true, comment: '分类' }) category: string | null;
+  @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
+}
+
+@Entity({ name: 'skills', comment: '技能' })
+@Index(['visibility', 'sort'])
+@Index(['ownerId', 'sort'])
+export class Skill extends OwnedContent {
+  /** 现网 hn_skills.name（技能标识名，如 example-skill），与 title 分开承接 */
+  @Column({ type: 'varchar', length: 100, nullable: true, comment: '技能标识名' }) name: string | null;
+  @Column({ type: 'varchar', length: 255, comment: '技能标题' }) title: string;
+  @Column({ type: 'mediumtext', comment: '技能正文(Markdown)' }) content: string;
+  /** 现网 description 上限 1000，放宽到 1000 避免迁移截断 */
+  @Column({ type: 'varchar', length: 1000, nullable: true, comment: '技能描述' }) description: string | null;
+  @Column({ name: 'source_url', type: 'varchar', length: 2048, nullable: true, comment: '来源链接' }) sourceUrl: string | null;
+  @Column({ type: 'varchar', length: 32, nullable: true, comment: '版本号' }) version: string | null;
+  @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
+}
+
+@Entity({ name: 'notes', comment: '笔记' })
+@Index(['visibility', 'sort'])
+@Index(['ownerId', 'sort'])
+export class Note extends OwnedContent {
+  @Column({ type: 'varchar', length: 255, comment: '笔记标题' }) title: string;
+  @Column({ type: 'mediumtext', comment: '笔记正文' }) content: string;
+  @Column({ type: 'tinyint', width: 1, default: 0, comment: '是否置顶(1是/0否)' }) pinned: boolean;
+  @Column({ name: 'remind_at', type: 'datetime', precision: 6, nullable: true, comment: '提醒时间' }) remindAt: Date | null;
+}
+
+export type TodoPriority = 'low' | 'normal' | 'high';
+@Entity({ name: 'todos', comment: '待办事项' })
+@Index(['visibility', 'sort'])
+@Index(['ownerId', 'sort'])
+export class Todo extends OwnedContent {
+  @Column({ type: 'varchar', length: 255, comment: '待办标题' }) title: string;
+  @Column({ type: 'text', nullable: true, comment: '待办描述' }) description: string | null;
+  @Column({ type: 'tinyint', width: 1, default: 0, comment: '是否完成(1是/0否)' }) done: boolean;
+  @Column({ name: 'due_at', type: 'datetime', precision: 6, nullable: true, comment: '截止时间' }) dueAt: Date | null;
+  @Column({ type: 'varchar', length: 16, default: 'normal', comment: '优先级(low/normal/high)' }) priority: TodoPriority;
+}
+
+export type ServerConnType = 'agent' | 'ssh' | 'docker_tcp_tls' | 'docker_socket';
+export type ServerAuthType = 'password' | 'key' | 'none';
+export type ServerStatus = 'online' | 'offline' | 'unknown';
+
+/**
+ * 被管服务器：私有资产，无公共概念，管理员也无特权（仅 owner 本人可见可改）。
+ * 凭据列 select:false 且 service 序列化时剥离——接口永不回传明文/密文，只回 hasSecret 等布尔。
+ */
+@Entity({ name: 'servers', comment: '被管服务器' })
+@Index('idx_servers_owner_sort', ['ownerId', 'sortOrder'])
+@Index('idx_servers_agent_token', ['agentTokenHash'])
+@Index(['ownerId'])
+export class Server {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ name: 'owner_id', type: 'int', comment: '所有者用户ID' }) ownerId: number;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'owner_id' }) owner: User;
+  @Column({ type: 'varchar', length: 128, comment: '服务器名称' }) name: string;
+  @Column({ type: 'varchar', length: 255, comment: '主机地址' }) host: string;
+  @Column({ type: 'int', default: 22, comment: '端口' }) port: number;
+  @Column({ name: 'conn_type', type: 'varchar', length: 32, default: 'ssh', comment: '连接类型(agent反连/ssh/docker_tcp_tls/docker_socket)' }) connType: ServerConnType;
+  @Column({ name: 'ssh_user', type: 'varchar', length: 128, nullable: true, comment: 'SSH用户名' }) sshUser: string | null;
+  /** TCP+TLS 型可选 SSH 端口（扫描未部署栈/部署用）；ssh 型用 port */
+  @Column({ name: 'ssh_port', type: 'int', default: 22, comment: 'SSH端口(TCP+TLS型可选SSH用)' }) sshPort: number;
+  @Column({ name: 'auth_type', type: 'varchar', length: 16, default: 'password', comment: '认证方式(password/key/none)' }) authType: ServerAuthType;
+  /** AES-256-GCM 密文（v1:iv:tag:ct），密码或私钥 */
+  @Column({ name: 'secret_encrypted', type: 'text', nullable: true, select: false, comment: 'SSH密码或私钥密文(AES-256-GCM)' }) secretEncrypted: string | null;
+  @Column({ name: 'docker_tls_ca_enc', type: 'text', nullable: true, select: false, comment: 'Docker TLS CA证书密文(AES-256-GCM)' }) dockerTlsCaEnc: string | null;
+  @Column({ name: 'docker_tls_cert_enc', type: 'text', nullable: true, select: false, comment: 'Docker TLS客户端证书密文(AES-256-GCM)' }) dockerTlsCertEnc: string | null;
+  @Column({ name: 'docker_tls_key_enc', type: 'text', nullable: true, select: false, comment: 'Docker TLS客户端私钥密文(AES-256-GCM)' }) dockerTlsKeyEnc: string | null;
+  /** 监控 agent 上报鉴权，只存 SHA-256 哈希 */
+  @Column({ name: 'agent_token_hash', type: 'varchar', length: 64, nullable: true, select: false, comment: '监控Agent令牌SHA-256哈希' }) agentTokenHash: string | null;
+  /** Compose 目录扫描根（逗号/换行分隔的绝对路径），空 = 默认 /opt/stacks */
+  @Column({ name: 'compose_dirs', type: 'text', nullable: true, comment: 'Compose目录扫描根(逗号/换行分隔,空为默认)' }) composeDirs: string | null;
+  /**
+   * 混合连接（现网 ssh 型带 docker_host）：conn_type=ssh 管监控/终端/Compose，
+   * docker_host 非空时 Docker 走 TCP+TLS（docker_port），两者可同时存在。
+   * 纯 docker_tcp_tls 型 host/port 即 Docker 端点，docker_host 可空（回落 host/port）。
+   * docker_host 允许 tcp://host:port 旧写法，传输层解析。
+   */
+  @Column({ name: 'docker_host', type: 'varchar', length: 255, nullable: true, comment: 'Docker TCP+TLS主机(混合连接)' }) dockerHost: string | null;
+  @Column({ name: 'docker_port', type: 'int', default: 2376, comment: 'Docker TCP+TLS端口' }) dockerPort: number;
+  /** 现网 enable_docker/enable_monitor：关了的服务器迁过来不默认全开（服务端强制） */
+  @Column({ name: 'enable_docker', type: 'tinyint', width: 1, default: 1, comment: '是否启用Docker管理(1是/0否)' }) enableDocker: boolean;
+  @Column({ name: 'enable_monitor', type: 'tinyint', width: 1, default: 1, comment: '是否启用监控(1是/0否)' }) enableMonitor: boolean;
+  /**
+   * Agent 能力分级（2026-12-24 反连）：默认只监控（enable_monitor），
+   * docker_read / docker_write / terminal 三个独立开关默认全关，逐档单独授权。
+   * 服务端逐命令校验对应开关（查库最新值）+ 全局 OPS_WRITE/TERMINAL 开关，
+   * 关时拒绝下发并审计；agent 侧另有方法/路径/目录白名单双保险。
+   */
+  @Column({ name: 'agent_docker_read', type: 'tinyint', width: 1, default: 0, comment: 'Agent只读Docker能力(1开/0关,默认关)' }) agentDockerRead: boolean;
+  @Column({ name: 'agent_docker_write', type: 'tinyint', width: 1, default: 0, comment: 'Agent写Docker能力(启停/Compose编辑部署,1开/0关,默认关)' }) agentDockerWrite: boolean;
+  @Column({ name: 'agent_terminal', type: 'tinyint', width: 1, default: 0, comment: 'Agent终端能力(容器/宿主shell,1开/0关,默认关)' }) agentTerminal: boolean;
+  /** Agent hello 上报的自述信息（版本/主机名/OS/架构/Docker 可用性），仅展示，不作鉴权依据 */
+  @Column({ name: 'agent_version', type: 'varchar', length: 32, nullable: true, comment: 'Agent版本(hello上报)' }) agentVersion: string | null;
+  @Column({ name: 'agent_hostname', type: 'varchar', length: 128, nullable: true, comment: 'Agent主机名(hello上报)' }) agentHostname: string | null;
+  @Column({ name: 'agent_os', type: 'varchar', length: 64, nullable: true, comment: 'Agent操作系统(hello上报)' }) agentOs: string | null;
+  @Column({ name: 'agent_arch', type: 'varchar', length: 32, nullable: true, comment: 'Agent架构(hello上报)' }) agentArch: string | null;
+  @Column({ name: 'agent_docker_available', type: 'tinyint', width: 1, default: 0, comment: 'Agent侧Docker是否可用(1是/0否)' }) agentDockerAvailable: boolean;
+  @Column({ name: 'agent_connected_at', type: 'datetime', precision: 6, nullable: true, comment: 'Agent最近连接时间' }) agentConnectedAt: Date | null;
+  /** 现网 hn_servers.sort_order */
+  @Column({ name: 'sort_order', type: 'int', default: 0, comment: '排序值(升序)' }) sortOrder: number;
+  /** SSH 主机公钥 SHA256 指纹（base64，可带 SHA256: 前缀）；填了则校验，不符拒绝连接 */
+  @Column({ name: 'ssh_host_key', type: 'varchar', length: 128, nullable: true, comment: 'SSH主机公钥SHA256指纹' }) sshHostKey: string | null;
+  /** 逗号分隔标签（哪吒对照：分组/筛选），空 = 无标签 */
+  @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
+  @Column({ type: 'varchar', length: 16, default: 'unknown', comment: '状态(online在线/offline离线/unknown未知)' }) status: ServerStatus;
+  @Column({ name: 'last_seen_at', type: 'datetime', precision: 6, nullable: true, comment: '最近上报/在线时间' }) lastSeenAt: Date | null;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
+}
