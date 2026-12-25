@@ -1,0 +1,117 @@
+'use client'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import AppHeader from '@/components/layout/AppHeader'
+import AppFooter from '@/components/layout/AppFooter'
+import { Toaster } from '@/components/ui/sonner'
+import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
+import HomePage from '@/pages/HomePage'
+import LoginPage from '@/pages/LoginPage'
+
+// 阶段 2：Docker/监控页懒加载（xterm 等重依赖不进首屏）
+const DockerPage = lazy(() => import('@/pages/DockerPage'))
+const MonitorPage = lazy(() => import('@/pages/MonitorPage'))
+// 阶段 3：内容四件套/个人中心/管理员懒加载（全部路由已迁移，无占位页）
+const PromptsPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.PromptsPage })))
+const SkillsPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.SkillsPage })))
+const NotesPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.NotesPage })))
+const TodosPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.TodosPage })))
+const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
+const AdminPage = lazy(() => import('@/pages/AdminPage'))
+const LegalPage = lazy(() => import('@/pages/LegalPage'))
+
+const pageLabels: Record<string, string> = {
+  '/login': '登录', '/docker': 'Docker', '/monitor': '监控', '/prompts': '提示词',
+  '/skills': 'Skill', '/notes': '备忘', '/todos': '待办', '/admin': '管理员面板',
+  '/profile': '个人中心', '/privacy': '隐私政策', '/terms': '用户协议', '/disclaimer': '免责声明',
+}
+
+function Shell() {
+  const location = useLocation()
+  const userId = useAuthStore((s) => s.user?.id)
+  const theme = useSettingsStore((s) => s.theme)
+  const siteTitle = useSettingsStore((s) => s.siteTitle)
+  const resolvedTheme = theme === 'system'
+    ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : theme
+  // PC 端 toast 右上角；移动端顶部居中，避免贴边遮挡操作区
+  const [isDesktop, setIsDesktop] = useState(() => matchMedia('(min-width: 768px)').matches)
+  useEffect(() => {
+    const mq = matchMedia('(min-width: 768px)')
+    const onChange = () => setIsDesktop(mq.matches)
+    onChange()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    void useAuthStore.getState().refresh() // 首帧用缓存渲染，后台校准登录态
+    void useSettingsStore.getState().loadSiteMeta()
+  }, [])
+  // 登录态变化后同步功能开关/prefs，以服务端为准
+  useEffect(() => {
+    void useSettingsStore.getState().syncFeatures(!!userId)
+    void useSettingsStore.getState().syncPrefs(!!userId)
+  }, [userId])
+  useEffect(() => {
+    const brand = siteTitle.trim()
+    const label = pageLabels[location.pathname]
+    document.title = label ? `${label} · ${brand || '极客导航'}`
+      : brand || '极客导航 · GeekNav'
+  }, [location.pathname, siteTitle])
+  useEffect(() => {
+    if (!location.hash) {
+      window.scrollTo({ top: 0 })
+      return
+    }
+    // hash 锚点（如 /profile#servers、#alert-channels）：等懒加载页渲染后滚动，
+    // 顶栏偏移由目标元素 scroll-mt 处理（对齐 Vue router scrollBehavior top:110）
+    let tries = 0
+    const timer = setInterval(() => {
+      const el = document.getElementById(location.hash.slice(1))
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        clearInterval(timer)
+      } else if (++tries > 20) clearInterval(timer)
+    }, 100)
+    return () => clearInterval(timer)
+  }, [location.pathname, location.hash])
+
+  return (
+    <>
+      <AppHeader />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/docker" element={<Suspense fallback={null}><DockerPage /></Suspense>} />
+        <Route path="/monitor" element={<Suspense fallback={null}><MonitorPage /></Suspense>} />
+        <Route path="/prompts" element={<Suspense fallback={null}><PromptsPage /></Suspense>} />
+        <Route path="/skills" element={<Suspense fallback={null}><SkillsPage /></Suspense>} />
+        <Route path="/notes" element={<Suspense fallback={null}><NotesPage /></Suspense>} />
+        <Route path="/todos" element={<Suspense fallback={null}><TodosPage /></Suspense>} />
+        <Route path="/terminal" element={<Navigate to="/docker" replace />} />
+        <Route path="/admin" element={<Suspense fallback={null}><AdminPage /></Suspense>} />
+        <Route path="/profile" element={<Suspense fallback={null}><ProfilePage /></Suspense>} />
+        <Route path="/privacy" element={<Suspense fallback={null}><LegalPage kind="privacy" /></Suspense>} />
+        <Route path="/terms" element={<Suspense fallback={null}><LegalPage kind="terms" /></Suspense>} />
+        <Route path="/disclaimer" element={<Suspense fallback={null}><LegalPage kind="disclaimer" /></Suspense>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <AppFooter />
+      <Toaster theme={resolvedTheme} position={isDesktop ? 'top-right' : 'top-center'} richColors closeButton />
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Shell />
+    </BrowserRouter>
+  )
+}

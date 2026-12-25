@@ -1,0 +1,171 @@
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { randomBytes } from 'crypto';
+import { User } from '../entities';
+import { RedisService } from '../redis/redis.service';
+import { publicUser } from '../common/auth.guard';
+import { sha256Hex } from '../common/crypto';
+import { EmailCodeService } from './email-code.service';
+import { GoogleProfile, GoogleService } from './google.service';
+import { GithubProfile, GithubService } from './github.service';
+import { hashPasswordBcrypt, verifyAndUpgrade } from './password';
+import { LoginDto, RegisterDto } from './dto';
+
+// 密码：bcryptjs cost 12 现行 + scrypt 旧哈希双验（登录成功自动升级），见 password.ts。
+const SESSION_TTL = 7 * 24 * 3600;
+/** Redis 会话键只存 token 的 SHA-256 哈希，cookie 里才是明文 token */
+export const sessionKey = (token: string) => `sess:${sha256Hex(token)}`;
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  constructor(@InjectRepository(User) private users: Repository<User>,
+    private redis: RedisService, private cfg: ConfigService,
+    @Optional() private emailCode?: EmailCodeService,
+    @Optional() private google?: GoogleService,
+    @Optional() private github?: GithubService) {}
+
+  /** 前端据此禁用未配置的登录方式并提示，不点进去才吃 503 */
+  providers() {
+    return {
+      password: false, // 旧用户名/密码登录已下线
+      username: false,
+      emailCode: { configured: !!this.emailCode?.configured },
+      google: { configured: !!this.google?.configured },
+      github: { configured: !!this.github?.configured },
+      passkey: { configured: true }, // WebAuthn 无密钥配置，RP 从请求域名推导
+    };
+  }
+
+  private async rateLimit(key: string, limit = 10, windowSec = 600) {
+    const n = await this.redis.incrWindow(`rl:${key}`, windowSec);
+    if (n > limit) throw new HttpException('操作过于频繁，请稍后再试', HttpStatus.TOO_MANY_REQUESTS);
+  }
+  async createSession(userId: number): Promise<string> {
+    const token = randomBytes(32).toString('hex');
+    await this.redis.set(sessionKey(token), String(userId), SESSION_TTL);
+    return token;
+  }
+  async destroySession(token?: string) { if (token) await this.redis.del(sessionKey(token)); }
+  cookieOpts() {
+    return { httpOnly: true, sameSite: 'lax' as const, path: '/',
+      secure: this.cfg.get<string>('COOKIE_SECURE') === 'true', maxAge: SESSION_TTL * 1000 };
+  }
+
+  private async createUser(fields: Partial<User>): Promise<User> {
+    const count = await this.users.count();
+    return this.users.save(this.users.create({
+      username: null, email: null, passwordAlgo: 'bcrypt', sortOrder: count,
+      ...fields,
+      role: count === 0 ? 'admin' : 'user', // 首用户自动管理员
+    }));
+  }
+
+  /** 登录成功收尾：记 last_login_at（scrypt 升级已在 verifyAndUpgrade 改字段，一并落库）。 */
+  private async finishLogin(user: User, upgraded = false) {
+    user.lastLoginAt = new Date();
+    const saved = await this.users.save(user);
+    if (upgraded) this.logger.log(`user ${saved.id} password upgraded scrypt -> bcrypt`);
+    return { user: publicUser(saved), token: await this.createSession(saved.id) };
+  }
+
+  async register(dto: RegisterDto, currentUser: User | null, ip: string) {
+    if (currentUser) throw new BadRequestException('已登录，不能重复注册');
+    await this.rateLimit(`register:${ip}`);
+    const email = dto.email?.toLowerCase().trim() || null;
+    const username = dto.username?.trim() || null;
+    if (!email && !username) throw new BadRequestException('邮箱与用户名至少填一个');
+    if (dto.password !== dto.confirmPassword) throw new BadRequestException('两次输入的密码不一致');
+    if (email && await this.users.findOne({ where: { email } })) throw new ConflictException('邮箱已注册');
+    if (username && await this.users.findOne({ where: { username } })) throw new ConflictException('用户名已被占用');
+    // 带了验证码就必须校验通过（未配置时 EmailCodeService 明确 503）；不带则走纯密码注册
+    if (dto.emailCode) {
+      if (!email) throw new BadRequestException('邮箱验证码注册必须填邮箱');
+      await this.emailCode!.verify(email, dto.emailCode);
+    }
+    const user = await this.createUser({
+      email, username,
+      nickname: dto.nickname?.trim() || username || email!.split('@')[0],
+      passwordHash: await hashPasswordBcrypt(dto.password), passwordAlgo: 'bcrypt',
+    });
+    return { user: publicUser(user), token: await this.createSession(user.id) };
+  }
+
+  /** account/email 二选一：含 @ 按邮箱，否则按 username（无邮箱用户入口）。 */
+  async login(dto: LoginDto, ip: string) {
+    const account = (dto.account ?? dto.email ?? '').trim();
+    if (!account) throw new BadRequestException('请输入邮箱或用户名');
+    await this.rateLimit(`login:${ip}:${account.toLowerCase()}`);
+    const user = account.includes('@')
+      ? await this.users.findOne({ where: { email: account.toLowerCase() } })
+      : await this.users.findOne({ where: { username: account } });
+    if (!user?.passwordHash) throw new UnauthorizedException('账号或密码错误');
+    const { ok, upgraded } = await verifyAndUpgrade(dto.password, user);
+    if (!ok) throw new UnauthorizedException('账号或密码错误');
+    return this.finishLogin(user, upgraded);
+  }
+
+  /** 邮箱验证码登录：未注册自动建号（无密码，后续可在个人中心设置） */
+  async loginByEmailCode(emailRaw: string, code: string, ip: string) {
+    const email = emailRaw.toLowerCase().trim();
+    await this.rateLimit(`email-login:${ip}:${email}`);
+    await this.emailCode!.verify(email, code);
+    const user = (await this.users.findOne({ where: { email } }))
+      ?? await this.createUser({ email, nickname: email.split('@')[0], passwordHash: null });
+    return this.finishLogin(user);
+  }
+
+  /** Google 登录：先按 google_sub、再按已验证邮箱关联，最后自动建号 */
+  async loginByGoogle(profile: GoogleProfile) {
+    let user = await this.users.findOne({ where: { googleSub: profile.sub } });
+    if (!user) {
+      user = await this.users.findOne({ where: { email: profile.email } });
+      if (user) {
+        user.googleSub = profile.sub;
+        if (!user.avatarUrl && profile.picture) user.avatarUrl = profile.picture;
+        user = await this.users.save(user);
+      }
+    }
+    if (!user) {
+      user = await this.createUser({
+        email: profile.email, googleSub: profile.sub,
+        nickname: profile.name || profile.email.split('@')[0],
+        avatarUrl: profile.picture ?? null, passwordHash: null,
+      });
+    }
+    return this.finishLogin(user);
+  }
+
+  /** GitHub 登录（无感）：先按 github_id、再按已验证邮箱关联，最后自动建号 */
+  async loginByGithub(profile: GithubProfile) {
+    let user = await this.users.findOne({ where: { githubId: profile.id } });
+    if (!user && profile.email) {
+      user = await this.users.findOne({ where: { email: profile.email } });
+      if (user) {
+        user.githubId = profile.id;
+        if (!user.avatarUrl && profile.avatar) user.avatarUrl = profile.avatar;
+        user = await this.users.save(user);
+      }
+    }
+    if (!user) {
+      user = await this.createUser({
+        email: profile.email, githubId: profile.id,
+        nickname: profile.name || profile.login,
+        avatarUrl: profile.avatar ?? null, passwordHash: null,
+      });
+    }
+    return this.finishLogin(user);
+  }
+
+  /** Passkey 无感建号：访客创建 Passkey 验证通过后自动建号 */
+  async createPasskeyUser(): Promise<User> {
+    return this.createUser({ nickname: 'GeekNav 用户', passwordHash: null });
+  }
+
+  /** Passkey 登录收尾 */
+  async loginByPasskey(user: User) {
+    return this.finishLogin(user);
+  }
+}

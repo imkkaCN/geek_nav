@@ -1,0 +1,50 @@
+# GeekNav 单容器：一个应用容器，
+# 前端静态 + /uploads 图片 + Nest API 同容器同端口 3014（/api 同源）。
+# 数据库/Redis 用外部现有实例（MySQL 5.7+ / Redis），
+# 不自带 mysql/redis 容器：独立库 + 专用账号，
+# Redis 独立 db index + key 前缀。凭据只在部署机 .env（600），不进代码。
+# 上传图片落 ./uploads bind 目录（部署机本地持久化），DB 只存 /uploads/... 链接。
+name: geeknav
+services:
+  app:
+    container_name: geeknav-app
+    restart: unless-stopped
+    build:
+      context: .
+      args:
+        # 构建 registry 可在 .env 用 NPM_REGISTRY 覆盖
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    env_file: [.env]
+    environment:
+      PORT: "3014"
+      TZ: Asia/Shanghai
+      PUBLIC_DIR: /app/public
+      UPLOAD_DIR: /app/uploads
+      DB_HOST: ${DB_HOST:-127.0.0.1}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-geeknav}
+      REDIS_HOST: ${REDIS_HOST:-127.0.0.1}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PREFIX: ${REDIS_PREFIX:-geeknav:}
+      # 本机 Docker socket（默认关；需要管理部署机本机 Docker 时在 .env 设 true）
+      OPS_ALLOW_LOCAL_SOCKET: ${OPS_ALLOW_LOCAL_SOCKET:-false}
+      OPS_WRITE_ENABLED: ${OPS_WRITE_ENABLED:-false}
+      OPS_TERMINAL_ENABLED: ${OPS_TERMINAL_ENABLED:-false}
+      # Agent 反连直连地址（安装命令用，可配置 docker 参数）：.env 或启动环境设
+      # AGENT_PUBLIC_URL=ws(s)://<直连域名>:<端口>，必须直连不能走面板 CDN；无内网默认，误配内网 IP 服务端拒绝下发。
+      AGENT_PUBLIC_URL: ${AGENT_PUBLIC_URL:-}
+      # 内网地址（可选，仅管理员可选）：AGENT_LAN_URL=ws://<内网IP>:<端口>
+      AGENT_LAN_URL: ${AGENT_LAN_URL:-}
+      SEED_MODE: ${SEED_MODE:-prod}
+    # 非 root 运行；APP_UID/APP_GID/DOCKER_GID 按宿主机实际值在 .env 调整
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    group_add: ["${DOCKER_GID:-103}"]
+    volumes:
+      - ./uploads:/app/uploads
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/stacks:/opt/stacks:ro
+    ports: ["${APP_PORT:-3002}:3014"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

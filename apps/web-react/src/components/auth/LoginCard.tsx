@@ -1,0 +1,167 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { Fingerprint, LoaderCircle } from 'lucide-react'
+import * as authApi from '@/api/auth'
+import type { AuthUser } from '@/api/types'
+import { useAuthStore } from '@/stores/auth'
+import { toast } from '@/components/common/toast'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+
+/**
+ * 无感登录卡片（登录页与顶栏弹窗共用）：邮箱验证码 / Google / GitHub / Passkey。
+ * 未注册自动建号；旧用户名/密码登录与注册已下线。
+ * initialMode 仅保留兼容旧调用方，不再切换注册表单。
+ */
+export default function LoginCard({ onDone, className = '' }: {
+  initialMode?: 'login' | 'register'
+  onDone: () => void
+  className?: string
+}) {
+  const setUser = useAuthStore((s) => s.setUser)
+  const refresh = useAuthStore((s) => s.refresh)
+  const [providers, setProviders] = useState<Awaited<ReturnType<typeof authApi.fetchProviders>>>(null)
+  const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [countdown, setCountdown] = useState(0)
+  const timer = useRef<number | undefined>(undefined)
+  const [codeEmail, setCodeEmail] = useState('')
+  const [code, setCode] = useState('')
+
+  const emailConfigured = providers?.emailCode.configured === true
+  const googleConfigured = providers?.google.configured === true
+  const githubConfigured = providers?.github?.configured === true
+
+  useEffect(() => {
+    void authApi.fetchProviders().then(setProviders)
+    return () => window.clearInterval(timer.current)
+  }, [])
+
+  const friendly = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试')
+  async function done(user: AuthUser | null) {
+    if (user) setUser(user)
+    else await refresh()
+    onDone()
+  }
+  function startCountdown() {
+    setCountdown(60)
+    timer.current = window.setInterval(() => {
+      setCountdown((c) => {
+        if (c <= 1) window.clearInterval(timer.current)
+        return c - 1
+      })
+    }, 1000)
+  }
+  async function sendCode() {
+    if (sending || countdown > 0) return
+    if (!/^\S+@\S+\.\S+$/.test(codeEmail)) { setNotice('请输入正确的邮箱'); return }
+    setSending(true); setNotice('')
+    try {
+      await authApi.sendEmailCode(codeEmail)
+      setNotice(/@(gmail|googlemail)\.com$/i.test(codeEmail.trim()) ? '验证码已发送，Gmail 可能拒收，未收到请换邮箱' : '验证码已发送，请查收邮箱')
+      startCountdown()
+    } catch (e) { setNotice(friendly(e)) } finally { setSending(false) }
+  }
+  async function loginByCode() {
+    if (!/^\S+@\S+\.\S+$/.test(codeEmail)) { setNotice('请输入正确的邮箱'); return }
+    if (!code.trim()) { setNotice('请输入验证码'); return }
+    setBusy(true); setNotice('')
+    try { await done(await authApi.loginByEmailCode(codeEmail, code.trim())) }
+    catch (e) { setNotice(friendly(e)) } finally { setBusy(false) }
+  }
+  async function loginByPasskey() {
+    setBusy(true); setNotice('')
+    try {
+      try { await done(await authApi.passkeyLogin()) }
+      catch (e) {
+        if (e instanceof Error && e.message.includes('还没绑定')) {
+          await done(await authApi.passkeyRegister())
+          toast('已创建 Passkey 并登录')
+        } else throw e
+      }
+    } catch (e) {
+      const msg = friendly(e)
+      setNotice(msg.includes('NotAllowed') || msg.includes('cancel') ? '已取消 Passkey 验证' : msg)
+    } finally { setBusy(false) }
+  }
+
+  const fieldCls = 'flex flex-col gap-1.5 text-[13.5px] text-muted-foreground'
+  const subCls = 'text-[13.5px] text-muted-foreground'
+  const divider = (text: string) => (
+    <div className="flex items-center gap-3 text-[12.5px] text-faint">
+      <span className="h-px flex-1 bg-border" />{text}<span className="h-px flex-1 bg-border" />
+    </div>
+  )
+  const googleBtn = googleConfigured ? (
+    <Button asChild variant="outline" className="w-full">
+      <a href={authApi.googleLoginUrl()}>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" /><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-3c-1.1.7-2.5 1.2-4 1.2a7.2 7.2 0 0 1-6.8-5H1.2v3.1A12 12 0 0 0 12 24Z" /><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1Z" /><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2A12 12 0 0 0 1.2 6.6l4 3.1c1-3 3.7-5 6.8-5Z" /></svg>
+        使用 Google 登录
+      </a>
+    </Button>
+  ) : (
+    <Button variant="outline" className="w-full" disabled title="服务端未配置 Google OAuth">
+      使用 Google 登录（未配置）
+    </Button>
+  )
+  const githubIcon = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.68 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.68.41.36.77 1.05.77 2.12v3.14c0 .3.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+  )
+  const githubBtn = githubConfigured ? (
+    <Button asChild variant="outline" className="w-full">
+      <a href={authApi.githubLoginUrl()}>{githubIcon}使用 GitHub 登录</a>
+    </Button>
+  ) : (
+    <Button variant="outline" className="w-full" disabled title="服务端未配置 GitHub OAuth">
+      {githubIcon}使用 GitHub 登录（未配置）
+    </Button>
+  )
+
+  return (
+    <section className={`flex flex-col gap-3.5 px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`}>
+      <h2 className="text-center text-[22px] font-semibold text-foreground">登录</h2>
+      <p className={`${subCls} text-center`}>未注册自动建号</p>
+      {googleBtn}
+      {githubBtn}
+      <Button variant="outline" className="w-full" disabled={busy} onClick={() => void loginByPasskey()}>
+        <Fingerprint size={18} aria-hidden />使用 Passkey 登录
+      </Button>
+      {divider('邮箱验证码')}
+      <div className={fieldCls}>
+        <Label htmlFor="login-code-email">邮箱</Label>
+        <Input id="login-code-email" type="email" autoComplete="email" placeholder="you@example.com"
+          value={codeEmail} onChange={(e) => setCodeEmail(e.target.value)} />
+      </div>
+      <div className={fieldCls}>
+        <Label htmlFor="login-code">验证码</Label>
+        <span className="flex gap-2">
+          <Input id="login-code" inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码"
+            className="min-w-0 flex-1" value={code} onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void loginByCode() }} />
+          <Button variant="outline" className="shrink-0" aria-busy={sending}
+            disabled={busy || sending || countdown > 0 || !emailConfigured}
+            onClick={() => void sendCode()}>
+            {sending ? <><LoaderCircle aria-hidden className="size-4 animate-spin" />发送中</>
+              : countdown > 0 ? `${countdown}s` : '获取验证码'}
+          </Button>
+        </span>
+      </div>
+      <Button className="w-full" disabled={busy || !emailConfigured} onClick={() => void loginByCode()}>
+        登录
+      </Button>
+      {providers && !emailConfigured && (
+        <p className={subCls}>邮箱验证码尚未配置，请使用 Google / GitHub / Passkey 登录。</p>
+      )}
+      {notice && <p role="status" className="text-center text-[13.5px] text-warn">{notice}</p>}
+      <p className={`${subCls} text-center`}>
+        登录即代表同意
+        <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《用户协议》</a>
+        与
+        <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《隐私政策》</a>
+        。
+      </p>
+    </section>
+  )
+}
