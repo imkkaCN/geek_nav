@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <title>极客导航 · GeekNav</title>
-    <link rel="icon" type="image/png" href="/logo-dark.png?v=geeknav3" />
+    <link rel="icon" type="image/svg+xml" href="/logo-dark.svg?v=geeknav3" />
     <script>
       // 首帧主题 + 站名：避免深/浅与默认站名闪烁。
       // 服务端预置 meta 与本地缓存按 savedAt 取新（CDN 旧 HTML 时本地更新）。
@@ -34,7 +34,7 @@
           document.title = label ? label + ' · ' + brand : brand
         }
         document.querySelector('link[rel="icon"]').href =
-          meta.faviconUrl || (dark ? '/logo-dark.png?v=geeknav3' : '/logo-light.png?v=geeknav3')
+          meta.faviconUrl || (dark ? '/logo-dark.svg?v=geeknav3' : '/logo-light.svg?v=geeknav3')
       } catch (e) {}
     </script>
   </head>

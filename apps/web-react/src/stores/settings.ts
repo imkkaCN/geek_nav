@@ -124,7 +124,7 @@ function applyFavicon(dark: boolean) {
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
   // 管理员设了 favicon 用管理员的；空=默认 logo 随主题黑/白版
-  link.href = customFavicon || (dark ? '/logo-dark.png?v=geeknav3' : '/logo-light.png?v=geeknav3')
+  link.href = customFavicon || (dark ? '/logo-dark.svg?v=geeknav3' : '/logo-light.svg?v=geeknav3')
 }
 function applyTheme(theme: ThemeMode) {
   const dark = theme === 'dark' ||
