@@ -32,7 +32,7 @@ Selbst gehostetes Navigationspanel für Server & NAS mit Docker-Verwaltung und M
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.svg) | ![GeekNav light](docs/assets/home-light.svg) |
+| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
 
 ## 🐳 Deployment
 

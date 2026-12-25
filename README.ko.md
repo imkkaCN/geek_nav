@@ -32,7 +32,7 @@ Docker 관리와 모니터링을 갖춘 셀프호스팅 서버 / NAS 내비게�
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.svg) | ![GeekNav light](docs/assets/home-light.svg) |
+| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
 
 ## 🐳 배포
 
