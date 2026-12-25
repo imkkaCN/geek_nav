@@ -1,6 +1,6 @@
 [ 简体中文 ](README.md) | [ English ](README.en.md) | **日本語** | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><img src="apps/web-react/public/logo-dark.png" width="96" alt="GeekNav logo"></p>
+<p align="center"><img src="apps/web-react/public/logo-dark.svg" width="96" alt="GeekNav logo"></p>
 
 # GeekNav · 极客导航
 
@@ -32,7 +32,7 @@ Docker 管理と監視を備えたセルフホスト型サーバー / NAS ナビ
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
+| ![GeekNav dark](docs/assets/home-dark.svg) | ![GeekNav light](docs/assets/home-light.svg) |
 
 ## 🐳 デプロイ
 

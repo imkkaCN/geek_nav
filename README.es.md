@@ -1,6 +1,6 @@
 [ 简体中文 ](README.md) | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | **Español** | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><img src="apps/web-react/public/logo-dark.png" width="96" alt="GeekNav logo"></p>
+<p align="center"><img src="apps/web-react/public/logo-dark.svg" width="96" alt="GeekNav logo"></p>
 
 # GeekNav · 极客导航
 
@@ -32,7 +32,7 @@ Panel de navegación autoalojado para servidores y NAS, con gestión de Docker y
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
+| ![GeekNav dark](docs/assets/home-dark.svg) | ![GeekNav light](docs/assets/home-light.svg) |
 
 ## 🐳 Despliegue
 
