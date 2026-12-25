@@ -101,7 +101,7 @@ jobs:
                       locale="zh-CN",
                   )
                   context.add_init_script(
-                      f"localStorage.setItem('geeknav-theme', '{theme}')"
+                      f"localStorage.setItem('geeknav-settings', JSON.stringify({theme: '{theme}'})); localStorage.setItem('geeknav-theme', '{theme}')"
                   )
                   page = context.new_page()
                   page.goto("http://127.0.0.1:3014/", wait_until="networkidle", timeout=60000)
