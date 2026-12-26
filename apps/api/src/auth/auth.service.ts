@@ -10,6 +10,7 @@ import { sha256Hex } from '../common/crypto';
 import { EmailCodeService } from './email-code.service';
 import { GoogleProfile, GoogleService } from './google.service';
 import { GithubProfile, GithubService } from './github.service';
+import { OidcProfile, OidcService } from './oidc.service';
 import { hashPasswordBcrypt, verifyAndUpgrade } from './password';
 import { LoginDto, RegisterDto } from './dto';
 
@@ -25,7 +26,8 @@ export class AuthService {
     private redis: RedisService, private cfg: ConfigService,
     @Optional() private emailCode?: EmailCodeService,
     @Optional() private google?: GoogleService,
-    @Optional() private github?: GithubService) {}
+    @Optional() private github?: GithubService,
+    @Optional() private oidc?: OidcService) {}
 
   /** 前端据此禁用未配置的登录方式并提示，不点进去才吃 503 */
   providers() {
@@ -36,6 +38,7 @@ export class AuthService {
       google: { configured: !!this.google?.configured },
       github: { configured: !!this.github?.configured },
       passkey: { configured: true }, // WebAuthn 无密钥配置，RP 从请求域名推导
+      oidc: { configured: !!this.oidc?.configured, accountUrl: this.oidc?.accountUrl ?? null }, // 单点登录开关：配齐 OIDC_* 才启用，默认本地登录
     };
   }
 
@@ -107,6 +110,26 @@ export class AuthService {
     return this.finishLogin(user, upgraded);
   }
 
+  /**
+   * 忘记密码（本地登录）：邮箱验证码重置。验证码与登录共用 EmailCodeService
+   * （一次一码、校验即消费）；账号不存在不自动建号，统一模糊报错防枚举。
+   * 只改密码不建会话，前端回登录表单用新密码登录。已有会话不强制下线
+   * （会话键按 token 哈希存、无 user 索引，无法批量吊销）。
+   */
+  async resetPasswordByEmailCode(emailRaw: string, code: string,
+    password: string, confirmPassword: string, ip: string) {
+    const email = emailRaw.toLowerCase().trim();
+    if (password !== confirmPassword) throw new BadRequestException('两次输入的密码不一致');
+    await this.rateLimit(`password-reset:${ip}:${email}`);
+    await this.emailCode!.verify(email, code);
+    const user = await this.users.findOne({ where: { email } });
+    if (!user) throw new BadRequestException('验证码不正确或账号不存在');
+    user.passwordHash = await hashPasswordBcrypt(password);
+    user.passwordAlgo = 'bcrypt';
+    await this.users.save(user);
+    return { ok: true as const };
+  }
+
   /** 邮箱验证码登录：未注册自动建号（无密码，后续可在个人中心设置） */
   async loginByEmailCode(emailRaw: string, code: string, ip: string) {
     const email = emailRaw.toLowerCase().trim();
@@ -155,6 +178,30 @@ export class AuthService {
         nickname: profile.name || profile.login,
         avatarUrl: profile.avatar ?? null, passwordHash: null,
       });
+    }
+    return this.finishLogin(user);
+  }
+
+  /**
+   * OIDC 单点登录：按已验证邮箱映射本地用户（含 admin），不存在自动建号。
+   * 头像/昵称以 IdP（Logto 账户中心）为唯一来源：每次登录用 userinfo 的
+   * name/picture 覆盖同步本地 nickname/avatarUrl（为空则保留本地值，
+   * 避免 IdP 未填资料时把已有昵称/头像清掉）；个人中心改名/换头像
+   * 在 OIDC 配置时跳账户中心，未配置的开源默认安装仍本地编辑。
+   */
+  async loginByOidc(profile: OidcProfile) {
+    const nickname = profile.name?.trim().slice(0, 64) || undefined;
+    const avatarUrl = profile.picture?.trim().slice(0, 512) || undefined;
+    let user = await this.users.findOne({ where: { email: profile.email } });
+    if (!user) {
+      user = await this.createUser({
+        email: profile.email,
+        nickname: nickname || profile.email.split('@')[0],
+        avatarUrl: avatarUrl ?? null, passwordHash: null,
+      });
+    } else {
+      if (nickname) user.nickname = nickname;
+      if (avatarUrl) user.avatarUrl = avatarUrl;
     }
     return this.finishLogin(user);
   }

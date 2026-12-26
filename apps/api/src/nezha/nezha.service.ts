@@ -52,10 +52,28 @@ export interface RecentCheck { ts: string; status: string; latencyMs: number | n
 export function parseRecentChecks(raw: string | null | undefined): RecentCheck[] {
   try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.slice(-30) : []; } catch { return []; }
 }
+export interface HourlyCheck { hour: string; up: number; down: number; latencySum: number; latencyCount: number }
+export function parseHourlyChecks(raw: string | null | undefined): HourlyCheck[] {
+  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.slice(-72) : []; } catch { return []; }
+}
+/** 把一次检查并入每小时聚合（UTC 整点分桶，前端按本地时区展示），保留最近 72 小时。 */
+export function mergeHourlyCheck(raw: string | null | undefined, at: Date, status: string, latencyMs: number | null): string {
+  const hour = new Date(at); hour.setUTCMinutes(0, 0, 0);
+  const key = hour.toISOString();
+  const list = parseHourlyChecks(raw);
+  let bucket = list.find((b) => b.hour === key);
+  if (!bucket) { bucket = { hour: key, up: 0, down: 0, latencySum: 0, latencyCount: 0 }; list.push(bucket); }
+  if (status === 'up') bucket.up++; else bucket.down++;
+  if (latencyMs != null) { bucket.latencySum += latencyMs; bucket.latencyCount++; }
+  const cutoff = Date.now() - 72 * 3600_000;
+  return JSON.stringify(list.filter((b) => new Date(b.hour).getTime() >= cutoff)
+    .sort((a, b) => a.hour.localeCompare(b.hour)).slice(-72));
+}
 export function publicService(s: ServiceMonitor) {
   return {
     id: s.id, name: s.name, iconUrl: s.iconUrl ?? null, type: s.type, target: s.target, port: s.port ?? null,
-    intervalSec: s.intervalSec ?? 60, enabled: bool(s.enabled),
+    intervalSec: s.intervalSec ?? 60, enabled: bool(s.enabled), isPublic: bool(s.isPublic, false),
+    groupName: s.groupName ?? null, sortOrder: s.sortOrder ?? 0,
     lastStatus: s.lastStatus ?? 'unknown', lastLatencyMs: s.lastLatencyMs ?? null,
     lastMessage: s.lastMessage ?? null, lastCheckedAt: s.lastCheckedAt ?? null,
     sslExpiresAt: s.sslExpiresAt ?? null,
@@ -63,6 +81,17 @@ export function publicService(s: ServiceMonitor) {
     recentChecks: parseRecentChecks(s.recentChecks),
     createdAt: s.createdAt ?? null, updatedAt: s.updatedAt ?? null,
   };
+}
+/** 公开状态汇总：全 up=全部正常；有 down 且有 up=部分异常；全 down=全部异常；无公开/全未知=未知。 */
+export function summarizeStatus(statuses: string[]) {
+  const total = statuses.length;
+  const up = statuses.filter((s) => s === 'up').length;
+  const down = statuses.filter((s) => s === 'down').length;
+  const overall = total === 0 || (up === 0 && down === 0) ? 'unknown'
+    : down === 0 ? 'up' : up === 0 ? 'down' : 'partial';
+  const label = overall === 'up' ? '全部服务正常' : overall === 'partial' ? '部分服务异常'
+    : overall === 'down' ? '全部服务异常' : '暂无公开服务';
+  return { overall, label, total, up, down };
 }
 /** 存量/异常 scope 一律按 both（两边都收），不让旧渠道漏告警。 */
 export function normalizeScope(scope: string | null | undefined): NotifyChannelScope {
@@ -133,6 +162,7 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
     private cfg: ConfigService,
     @Optional() @InjectRepository(AlertBinding) private bindings?: Repository<AlertBinding>,
     @Optional() private agentHub?: AgentHubService,
+    @Optional() @InjectRepository(User) private usersRepo?: Repository<User>,
   ) {}
 
   // ---------- 后台 checker ----------
@@ -380,8 +410,8 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async listServices(user: User) {
-    const rows = await this.services.find({ where: { userId: user.id }, order: { id: 'ASC' } });
-    return { services: rows.map(publicService) };
+    const rows = await this.services.find({ where: { userId: user.id }, order: { sortOrder: 'ASC', id: 'ASC' } });
+    return { services: rows.map(publicService), statusSlug: await this.ensureStatusSlug(user) };
   }
   private async getServiceOwned(userId: number, id: number) {
     const row = await this.services.findOne({ where: { id, userId } });
@@ -393,6 +423,7 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
     const row = await this.services.save(this.services.create({
       userId: user.id, name: dto.name.trim(), iconUrl: dto.iconUrl?.trim() || null, type: dto.type, target: dto.target.trim(),
       port: dto.port ?? null, intervalSec: dto.intervalSec ?? 60, enabled: dto.enabled ?? true,
+      isPublic: dto.isPublic ?? false, groupName: dto.groupName?.trim() || null, sortOrder: dto.sortOrder ?? 0,
       lastStatus: 'unknown', lastLatencyMs: null, lastMessage: null, lastCheckedAt: null, sslExpiresAt: null,
     }));
     return publicService(row);
@@ -407,6 +438,9 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
     row.type = type; row.target = target.trim(); row.port = port ?? null;
     if (dto.intervalSec !== undefined) row.intervalSec = dto.intervalSec;
     if (dto.enabled !== undefined) row.enabled = dto.enabled;
+    if (dto.isPublic !== undefined) row.isPublic = dto.isPublic;
+    if (dto.groupName !== undefined) row.groupName = dto.groupName?.trim() || null;
+    if (dto.sortOrder !== undefined) row.sortOrder = dto.sortOrder;
     if (dto.iconUrl !== undefined) row.iconUrl = dto.iconUrl?.trim() || null;
     return publicService(await this.services.save(row));
   }
@@ -416,6 +450,64 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
   }
   async checkService(user: User, id: number) {
     return publicService(await this.checkServiceRow(await this.getServiceOwned(user.id, id)));
+  }
+
+  /** 个人状态页 slug：用户名合法则用用户名（小写），否则 u<id>；生成后落库不变。 */
+  async ensureStatusSlug(user: User): Promise<string> {
+    if (user.statusSlug) return user.statusSlug;
+    const name = (user.username || '').toLowerCase();
+    const reserved = ['badge', 'api', 'admin', 'login', 'register', 'profile', 'status'];
+    let slug = /^[a-z0-9][a-z0-9_-]{1,63}$/.test(name) && !/^u\d+$/.test(name) && !reserved.includes(name)
+      ? name : `u${user.id}`;
+    if (this.usersRepo) {
+      const taken = await this.usersRepo.findOne({ where: { statusSlug: slug } });
+      if (taken && taken.id !== user.id) slug = `${slug}-${user.id}`;
+      await this.usersRepo.update(user.id, { statusSlug: slug });
+    }
+    user.statusSlug = slug;
+    return slug;
+  }
+  private async resolveStatusOwner(slug: string): Promise<User> {
+    const clean = (slug || '').trim().toLowerCase();
+    const owner = clean && this.usersRepo
+      ? await this.usersRepo.findOne({ where: { statusSlug: clean } }) : null;
+    if (!owner) throw new NotFoundException('状态页不存在');
+    return owner;
+  }
+
+  /**
+   * 个人公开状态页（免登录，/api/status/<slug>）：只回该用户主动开启
+   * is_public 且启用的服务，不回 target/port/message/userId；
+   * 每人独立 slug，用户间完全隔离（无全局汇总接口）。
+   */
+  async publicStatus(slug: string) {
+    const owner = await this.resolveStatusOwner(slug);
+    const rows = await this.services.find({
+      where: { userId: owner.id, isPublic: true, enabled: true }, order: { sortOrder: 'ASC', id: 'ASC' },
+    });
+    const services = rows.map((s) => ({
+      name: s.name, iconUrl: s.iconUrl ?? null, type: s.type, group: s.groupName?.trim() || null,
+      status: s.lastStatus ?? 'unknown', latencyMs: s.lastLatencyMs ?? null,
+      sslDaysLeft: s.sslExpiresAt ? sslDaysLeft(s.sslExpiresAt) : null,
+      lastCheckedAt: s.lastCheckedAt ?? null,
+      hourly: parseHourlyChecks(s.hourlyChecks).map((b) => ({
+        hour: b.hour, up: b.up, down: b.down,
+        avgLatencyMs: b.latencyCount ? Math.round(b.latencySum / b.latencyCount) : null,
+      })),
+    }));
+    return {
+      ...summarizeStatus(services.map((s) => s.status)), services,
+      owner: { slug: owner.statusSlug, nickname: owner.nickname || owner.username || owner.statusSlug },
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  /** 个人页脚徽章（免登录、跨站可嵌）：只回该用户汇总。 */
+  async publicBadge(slug: string) {
+    const owner = await this.resolveStatusOwner(slug);
+    const rows = await this.services.find({
+      where: { userId: owner.id, isPublic: true, enabled: true }, select: ['lastStatus'],
+    });
+    return { ...summarizeStatus(rows.map((s) => s.lastStatus ?? 'unknown')), updatedAt: new Date().toISOString() };
   }
 
   /** 执行一次检查并落库（手动与 checker 共用；失败也落库为 down，不抛错）。 */
@@ -436,21 +528,52 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
     if (r.sslExpiresAt !== undefined) row.sslExpiresAt = r.sslExpiresAt;
     row.recentChecks = JSON.stringify([...parseRecentChecks(row.recentChecks),
       { ts: row.lastCheckedAt.toISOString(), status: r.status, latencyMs: r.latencyMs }].slice(-30));
+    row.hourlyChecks = mergeHourlyCheck(row.hourlyChecks, row.lastCheckedAt, r.status, r.latencyMs);
     return this.services.save(row);
   }
 
   private async checkHttp(row: ServiceMonitor): Promise<CheckResult> {
     const url = this.normalizeHttpTarget(row.target);
     const started = Date.now();
+    // https 顺带读证书到期（与请求并行、失败不影响可用性判定），状态页显示剩余天数
+    let certPromise: Promise<Date | null> = Promise.resolve(null);
+    try {
+      const u = new URL(url);
+      if (u.protocol === 'https:' && !isBlockedHost(u.hostname))
+        certPromise = this.certExpiry(u.hostname, Number(u.port) || 443).catch(() => null);
+    } catch { /* URL 不合法时 fetchGuarded 会报 */ }
     try {
       const res = await this.fetchGuarded(url, { method: 'GET', headers: { 'User-Agent': 'geeknav-monitor/1.0' } });
       await res.body?.cancel().catch(() => {});
       const latencyMs = Date.now() - started;
+      const sslExpiresAt = await certPromise;
       // 2xx/3xx 视为可用；4xx/5xx 判 down 并把状态码写进 message 供排查
-      return { status: res.status < 400 ? 'up' : 'down', latencyMs, message: `HTTP ${res.status}` };
+      return { status: res.status < 400 ? 'up' : 'down', latencyMs, message: `HTTP ${res.status}`,
+        ...(sslExpiresAt ? { sslExpiresAt } : {}) };
     } catch (e: any) {
-      return { status: 'down', latencyMs: Date.now() - started, message: `请求失败：${truncate(String(e?.cause?.code ?? e?.message ?? e), 200)}` };
+      const sslExpiresAt = await certPromise;
+      return { status: 'down', latencyMs: Date.now() - started,
+        message: `请求失败：${truncate(String(e?.cause?.code ?? e?.message ?? e), 200)}`,
+        ...(sslExpiresAt ? { sslExpiresAt } : {}) };
     }
+  }
+
+  /** 读 TLS 证书到期时间（rejectUnauthorized:false 只为读日期，不传凭据）。 */
+  private certExpiry(host: string, port: number): Promise<Date | null> {
+    return new Promise((resolve) => {
+      const socket = tls.connect({
+        host, port, servername: net.isIP(host) ? undefined : host,
+        rejectUnauthorized: false, timeout: CHECK_TIMEOUT_MS,
+      });
+      const done = (v: Date | null) => { socket.destroy(); resolve(v); };
+      socket.once('secureConnect', () => {
+        const validTo = socket.getPeerCertificate()?.valid_to;
+        const d = validTo ? new Date(validTo) : null;
+        done(d && !Number.isNaN(d.getTime()) ? d : null);
+      });
+      socket.once('timeout', () => done(null));
+      socket.once('error', () => done(null));
+    });
   }
 
   private checkTcp(row: ServiceMonitor): Promise<CheckResult> {

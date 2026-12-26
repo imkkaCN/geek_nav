@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Optional, Param, ParseIntPipe, Patch, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
@@ -34,7 +35,18 @@ class FeaturesDto { @IsObject() features: Record<string, unknown>; }
 @Controller('users')
 export class UsersController {
   constructor(@InjectRepository(User) private users: Repository<User>,
-    private featuresSvc: FeaturesService, private avatarSvc: AvatarService) {}
+    private featuresSvc: FeaturesService, private avatarSvc: AvatarService,
+    @Optional() private cfg?: ConfigService) {}
+
+  /** OIDC 配置时头像/昵称以 IdP 账户中心为唯一来源，本地禁止改（下次登录也会被同步覆盖） */
+  private get oidcConfigured() {
+    return !!['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_REDIRECT_URI']
+      .every((k) => this.cfg?.get<string>(k));
+  }
+  private assertLocalProfileEditable() {
+    if (this.oidcConfigured)
+      throw new BadRequestException('已启用单点登录，头像与昵称请到账户中心修改');
+  }
 
   @Get('me') @RequireAuth()
   me(@CurrentUser() me: User) { return { user: publicUser(me) }; }
@@ -57,6 +69,8 @@ export class UsersController {
       me.email = email;
     }
     if (!me.username && !me.email) throw new BadRequestException('用户名与邮箱不能同时为空');
+    if (dto.nickname !== undefined && dto.nickname.trim() !== me.nickname) this.assertLocalProfileEditable();
+    if (dto.avatarUrl !== undefined && (dto.avatarUrl || null) !== me.avatarUrl) this.assertLocalProfileEditable();
     if (dto.nickname !== undefined) me.nickname = dto.nickname.trim();
     if (dto.avatarUrl !== undefined) me.avatarUrl = dto.avatarUrl || null;
     if (dto.bio !== undefined) me.bio = dto.bio.trim() || null;
@@ -75,15 +89,26 @@ export class UsersController {
     return { ok: true }; // TODO: 改密后吊销该用户其他会话（需会话索引 sess-user:{id}）
   }
 
-  /** 头像上传（multipart 字段 file，≤2MB，PNG/JPEG/WebP/GIF 魔数校验；裁剪由前端） */
+  /**
+   * 头像上传（multipart 字段 file，≤2MB，PNG/JPEG/WebP/GIF 魔数校验；裁剪由前端）。
+   * OIDC 时也放行：文件落本站存储，前端拿 absoluteUrl（以 OIDC 回调域名
+   * 为准的公开地址）写回 IdP 头像，本地 avatarUrl 随后由账户中心同步覆盖。
+   */
   @Post('me/avatar') @RequireAuth() @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: AVATAR_MAX_BYTES, files: 1 } }))
-  uploadAvatar(@CurrentUser() me: User, @UploadedFile() file: Express.Multer.File | undefined) {
-    return this.avatarSvc.upload(me, file);
+  async uploadAvatar(@CurrentUser() me: User, @UploadedFile() file: Express.Multer.File | undefined) {
+    const result = await this.avatarSvc.upload(me, file);
+    let absoluteUrl: string | undefined;
+    const redirectUri = this.cfg?.get<string>('OIDC_REDIRECT_URI');
+    if (this.oidcConfigured && redirectUri) {
+      try { absoluteUrl = new URL(result.avatarUrl, new URL(redirectUri).origin).toString(); }
+      catch { /* 配置异常时前端用当前域名拼 */ }
+    }
+    return { ...result, ...(absoluteUrl ? { absoluteUrl } : {}) };
   }
 
   @Delete('me/avatar') @RequireAuth()
-  removeAvatar(@CurrentUser() me: User) { return this.avatarSvc.remove(me); }
+  removeAvatar(@CurrentUser() me: User) { this.assertLocalProfileEditable(); return this.avatarSvc.remove(me); }
 
   /** 头像图片（需登录；同源 img 带 cookie）。长缓存靠 ?v= 版本参数失效。 */
   @Get(':id/avatar') @RequireAuth()

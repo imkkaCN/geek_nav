@@ -8,6 +8,9 @@ export class CreateServiceDto {
   @IsOptional() @IsInt() @Min(1) @Max(65535) port?: number | null;
   @IsOptional() @IsInt() @Min(10) @Max(86400) intervalSec?: number;
   @IsOptional() @IsBoolean() enabled?: boolean;
+  @IsOptional() @IsBoolean() isPublic?: boolean;
+  @IsOptional() @IsString() @MaxLength(64) groupName?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(9999) sortOrder?: number;
   @IsOptional() @IsString() @MaxLength(1024) iconUrl?: string | null;
 }
 export class UpdateServiceDto {
@@ -18,6 +21,9 @@ export class UpdateServiceDto {
   @IsOptional() @IsInt() @Min(1) @Max(65535) port?: number | null;
   @IsOptional() @IsInt() @Min(10) @Max(86400) intervalSec?: number;
   @IsOptional() @IsBoolean() enabled?: boolean;
+  @IsOptional() @IsBoolean() isPublic?: boolean;
+  @IsOptional() @IsString() @MaxLength(64) groupName?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(9999) sortOrder?: number;
   @IsOptional() @IsString() @MaxLength(1024) iconUrl?: string | null;
 }
 

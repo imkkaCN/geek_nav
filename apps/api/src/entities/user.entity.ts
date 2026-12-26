@@ -16,6 +16,8 @@ export class User {
   @Column({ name: 'password_hash', type: 'varchar', length: 255, nullable: true, comment: '密码哈希' }) passwordHash: string | null;
   @Column({ name: 'password_algo', type: 'varchar', length: 16, default: 'bcrypt', comment: '密码算法(bcrypt/scrypt)' }) passwordAlgo: PasswordAlgo;
   @Column({ type: 'varchar', length: 64, default: '', comment: '昵称' }) nickname: string;
+  /** 个人公开状态页 slug（/status/<slug>，唯一；空=首次访问监控时按用户名生成） */
+  @Index({ unique: true }) @Column({ name: 'status_slug', type: 'varchar', length: 64, nullable: true, comment: '个人状态页slug(唯一,可空)' }) statusSlug: string | null;
   @Column({ name: 'avatar_url', type: 'varchar', length: 512, nullable: true, comment: '头像链接' }) avatarUrl: string | null;
   @Column({ type: 'varchar', length: 255, nullable: true, comment: '个人简介' }) bio: string | null;
   @Column({ type: 'varchar', length: 16, default: 'user', comment: '角色(admin管理员/user普通用户)' }) role: UserRole;

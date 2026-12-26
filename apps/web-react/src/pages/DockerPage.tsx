@@ -116,11 +116,11 @@ export default function DockerPage() {
     } finally { if (!silent) setTabLoading(false) }
   }, [])
 
-  /** 预加载另一页签计数，让「Compose 栈 (N)」一眼可见 */
-  const preloadCounts = useCallback(async (sid: number, t: Tab) => {
+  /** 预加载另一页签：概览条的容器/Compose 栈数字靠它（页签按钮本身不带数量） */
+  const preloadOtherTab = useCallback(async (sid: number, t: Tab) => {
     const other: Tab = t === 'containers' ? 'composeStacks' : 'containers'
     if (cacheRef.current[`${sid}:${other}`]) return
-    try { await loadTab(sid, other, false, true) } catch { /* 计数预加载失败不打扰 */ }
+    try { await loadTab(sid, other, false, true) } catch { /* 预加载失败不打扰 */ }
   }, [loadTab])
 
   const [dockerBindings, setDockerBindings] = useState<Record<string, AlertBinding>>({})
@@ -159,7 +159,7 @@ export default function DockerPage() {
       setServerId(sid)
       if (sid) {
         await loadTab(sid, tabRef.current)
-        void preloadCounts(sid, tabRef.current)
+        void preloadOtherTab(sid, tabRef.current)
       }
       void loadDockerBindings(!!userId)
     })()
@@ -167,11 +167,11 @@ export default function DockerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId])
 
-  // 切服务器/页签：走缓存，未命中才拉；同时预加载另一页签计数
+  // 切服务器/页签：走缓存，未命中才拉；同时预加载另一页签供概览数字
   useEffect(() => {
     if (!serverId) return
-    void loadTab(serverId, tab).then(() => preloadCounts(serverId, tab))
-  }, [serverId, tab, loadTab, preloadCounts])
+    void loadTab(serverId, tab).then(() => preloadOtherTab(serverId, tab))
+  }, [serverId, tab, loadTab, preloadOtherTab])
 
   // 15 秒自动刷新（页面可见且无写操作进行中）
   useEffect(() => {
@@ -188,9 +188,6 @@ export default function DockerPage() {
     if (tab === 'composeStacks' && state && !state.error)
       toast(`已重扫，发现 ${state.rows.length} 个 Compose 栈`)
   }
-  const tabCount = (name: Tab) =>
-    serverId ? cache[`${serverId}:${name}`]?.rows.length : undefined
-
   const [detailTarget, setDetailTarget] = useState<
     { kind: 'stack' | 'container'; stack?: ComposeStackRow; container?: ContainerRow } | null>(null)
   const [editorState, setEditorState] = useState<{ mode: 'edit' | 'create'; stack?: ComposeStackRow } | null>(null)
@@ -602,7 +599,7 @@ export default function DockerPage() {
               {servers.map((s) => (
                 <Button key={s.id} size="sm" variant={s.id === serverId ? 'default' : 'outline'}
                   aria-pressed={s.id === serverId} onClick={() => setServerId(s.id)}
-                  className="h-8 rounded-full px-3 text-[13.5px]">
+                  className="h-8 rounded-md px-3 text-[13.5px]">
                   {s.name}
                   <span className={cn('text-[12.5px]', s.id === serverId ? 'opacity-80' : 'text-faint')}>
                     {s.host || (s.connType === 'agent' ? '反连' : '')}
@@ -620,14 +617,8 @@ export default function DockerPage() {
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
               <TabsList aria-label="Docker 页签" className="h-9">
-                <TabsTrigger value="containers" className="rounded-full px-3.5">
-                  容器{tabCount('containers') != null &&
-                    <span className="rounded-full bg-surface-2 px-2 py-px text-[12.5px] tabular-nums">{tabCount('containers')}</span>}
-                </TabsTrigger>
-                <TabsTrigger value="composeStacks" className="rounded-full px-3.5">
-                  Compose 栈{tabCount('composeStacks') != null &&
-                    <span className="rounded-full bg-surface-2 px-2 py-px text-[12.5px] tabular-nums">{tabCount('composeStacks')}</span>}
-                </TabsTrigger>
+                <TabsTrigger value="containers" className="rounded-md px-3.5">容器</TabsTrigger>
+                <TabsTrigger value="composeStacks" className="rounded-md px-3.5">Compose 栈</TabsTrigger>
               </TabsList>
             </Tabs>
             <span className="flex-1" />

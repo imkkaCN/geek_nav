@@ -128,6 +128,25 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
         </ToggleGroup>
         </AccordionContent>
       </AccordionItem>
+      <AccordionItem value="homeSections" className={groupCls}>
+        <AccordionTrigger className={titleCls + ' py-1'}>{t('homeSections')}</AccordionTrigger>
+        <AccordionContent className="pb-1">
+        {([['greeting', t('heroGreeting')], ['subtitle', t('heroSubtitle')], ['hitokoto', t('heroHitokoto')]] as const).map(([key, label]) => (
+          <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
+            <Label htmlFor={`home-hero-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
+            <Switch id={`home-hero-${key}`} checked={s.homeHero[key]}
+              aria-label={label} onCheckedChange={(v) => s.update({ homeHero: { ...s.homeHero, [key]: v } })} />
+          </div>
+        ))}
+        {([['pins', t('pinned')], ['recent', t('recent')], ['frequent', t('frequent')]] as const).map(([key, label]) => (
+          <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
+            <Label htmlFor={`home-section-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
+            <Switch id={`home-section-${key}`} checked={s.homeSections[key]}
+              aria-label={label} onCheckedChange={(v) => s.update({ homeSections: { ...s.homeSections, [key]: v } })} />
+          </div>
+        ))}
+        </AccordionContent>
+      </AccordionItem>
       <AccordionItem value="features" className={groupCls}>
         <AccordionTrigger className={titleCls + ' py-1'}>{t('featureMenu')}{isLoggedIn ? '' : t('loginSync')}</AccordionTrigger>
         <AccordionContent className="pb-1">

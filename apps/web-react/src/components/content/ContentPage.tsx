@@ -2,7 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Checkbox/Badge/Skeleton/Dialog 原语）
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Plus, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import { notesApi, promptsApi, skillsApi, todosApi } from '@/api/content'
 import * as navApi from '@/api/nav'
@@ -43,6 +43,8 @@ const META: Record<ContentKind, { title: string; desc: string; noun: string; hid
   todos: { title: '待办', desc: '待办事项、优先级与截止时间。', noun: '待办', hiddenType: 'todo' },
 }
 const APIS = { prompts: promptsApi, skills: skillsApi, notes: notesApi, todos: todosApi }
+/** 提示词/Skill 分类折叠：默认只显示计数前 N 个（已按计数降序），其余点「展开」 */
+const CAT_COLLAPSE_N = 8
 const priorityLabel = (p?: string) =>
   ({ high: '高优先级', normal: '普通', low: '低优先级' } as Record<string, string>)[p || 'normal']
 
@@ -75,6 +77,8 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine' | 'public'>('all')
   const [category, setCategory] = useState('全部')
+  const [catExpanded, setCatExpanded] = useState(false)
+  useEffect(() => { setCatExpanded(false) }, [kind])
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<PageView>(() => {
     try { return localStorage.getItem(`content-view-${kind}`) === 'list' ? 'list' : 'card' } catch { return 'card' }
@@ -137,6 +141,16 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   useEffect(() => {
     if (category !== '全部' && !categoryCounts.some(([c]) => c === category)) setCategory('全部')
   }, [categoryCounts, category])
+  /** 分类折叠（仅提示词/Skill）：折叠时显示前 N 个，当前选中的分类即使在 N 之外也保留可见 */
+  const catCollapsible = (kind === 'prompts' || kind === 'skills')
+    && categoryCounts.length > CAT_COLLAPSE_N
+  const visibleCats = !catCollapsible || catExpanded
+    ? categoryCounts
+    : [
+        ...categoryCounts.slice(0, CAT_COLLAPSE_N),
+        ...categoryCounts.slice(CAT_COLLAPSE_N).filter(([c]) => c === category),
+      ]
+  const hiddenCatCount = categoryCounts.length - visibleCats.length
 
   /* ---------- 编辑弹窗 ---------- */
   const [editing, setEditing] = useState<Row | null>(null)
@@ -283,9 +297,18 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
       {(categoryCounts.length > 1 || category !== '全部') && (
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="分类筛选">
           <Chip active={category === '全部'} onClick={() => setCategory('全部')}>全部分类</Chip>
-          {categoryCounts.map(([c, n]) => (
+          {visibleCats.map(([c, n]) => (
             <Chip key={c} active={category === c} count={n} onClick={() => setCategory(c)}>{c}</Chip>
           ))}
+          {catCollapsible && (
+            <Button type="button" variant="outline" size="sm" aria-expanded={catExpanded}
+              data-cat-toggle
+              className="min-h-8 rounded-md bg-surface px-3.5 text-[13.5px] font-normal whitespace-nowrap text-muted-foreground hover:text-foreground"
+              onClick={() => setCatExpanded((v) => !v)}>
+              {catExpanded ? '收起分类' : `展开其余 ${hiddenCatCount} 个分类`}
+              <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', catExpanded && 'rotate-180')} />
+            </Button>
+          )}
         </div>
       )}
 

@@ -19,6 +19,8 @@ export function htmlLang(mode: LocaleMode): string {
 }
 export type WallpaperKind = UserPrefs['wallpaper']
 export type FeatureKey = ApiFeatureKey
+export type HomeSectionKey = 'pins' | 'recent' | 'frequent'
+export type HomeHeroKey = 'greeting' | 'subtitle' | 'hitokoto'
 
 const KEY = 'geeknav-settings'
 const LEGACY_KEY = 'home-nav-settings'
@@ -70,16 +72,22 @@ interface Persisted {
   wallpaper: WallpaperKind; wallpaperUrl: string | null
   dockerView: PageView; monitorView: PageView; locale: LocaleMode
   collapsedGroupIds: number[]
+  homeSections: Record<HomeSectionKey, boolean>
+  homeHero: Record<HomeHeroKey, boolean>
 }
 const defaults: Persisted = {
   theme: 'dark', layout: 'comfortable', linkMode: 'lan', engine: 'google',
   wallpaper: 'aurora', wallpaperUrl: null, dockerView: 'card', monitorView: 'card', locale: 'system', collapsedGroupIds: [],
   features: { docker: true, monitor: true, prompts: true, skills: true, notes: true, todos: true, terminal: false },
+  homeSections: { pins: true, recent: true, frequent: true },
+  homeHero: { greeting: true, subtitle: true, hitokoto: true },
 }
 function load(): Persisted {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || '{}') as Partial<Persisted>
     return { ...defaults, ...raw, features: { ...defaults.features, ...(raw.features || {}) },
+      homeSections: { ...defaults.homeSections, ...(raw.homeSections || {}) },
+      homeHero: { ...defaults.homeHero, ...(raw.homeHero || {}) },
       collapsedGroupIds: Array.isArray(raw.collapsedGroupIds)
         ? raw.collapsedGroupIds.filter((n) => Number.isInteger(n) && n > 0) : [] }
   } catch { return defaults }
@@ -193,7 +201,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         features: s.features, engine: s.engine,
         wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView, locale: s.locale,
-        collapsedGroupIds: s.collapsedGroupIds,
+        collapsedGroupIds: s.collapsedGroupIds, homeSections: s.homeSections, homeHero: s.homeHero,
       } satisfies Persisted))
       schedulePrefsPatch()
     },

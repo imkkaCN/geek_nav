@@ -26,3 +26,10 @@ export class EmailLoginDto {
   @IsEmail() email: string;
   @IsString() @Matches(/^\d{6}$/, { message: '验证码为 6 位数字' }) code: string;
 }
+/** 忘记密码（本地登录）：邮箱验证码校验通过后重置密码，规则与注册一致 */
+export class ResetPasswordDto {
+  @IsEmail() email: string;
+  @IsString() @Matches(/^\d{6}$/, { message: '验证码为 6 位数字' }) code: string;
+  @IsString() @Length(8, 72) password: string;
+  @IsString() @Length(8, 72) confirmPassword: string;
+}

@@ -1,14 +1,20 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { toast } from '@/components/common/toast'
 import LoginCard from './LoginCard'
+import * as authApi from '@/api/auth'
 import SiteLogo from '@/components/common/SiteLogo'
 import { useSettingsStore } from '@/stores/settings'
 
 /** 未登录点顶栏「登录」弹出的登录卡片：卡内可注册（邮箱/Google/账号密码）。
  *  顶部手柄/标题区可上下拖动：下拉超过阈值（或快速甩下）关闭，不够回弹。 */
 export default function LoginModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // OIDC 已配置：不开弹窗，直跳 IdP（兜底所有调用方）
+  const oidcCached = authApi.readProvidersCache()?.oidc?.configured === true
+  useEffect(() => {
+    if (open && oidcCached) { onClose(); void authApi.startLogin() }
+  }, [open, oidcCached, onClose])
   const siteTitle = useSettingsStore((s) => s.siteTitle)
   const [dragY, setDragY] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -42,6 +48,7 @@ export default function LoginModal({ open, onClose }: { open: boolean; onClose: 
     }
   }
 
+  if (oidcCached) return null
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent aria-label="登录"
