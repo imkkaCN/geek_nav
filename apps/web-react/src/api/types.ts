@@ -8,7 +8,7 @@
  * POST /api/auth/email/send-code   { email } -> { ok, expiresInSec } | 503 EMAIL_NOT_CONFIGURED
  * POST /api/auth/email/login       { email, code } -> { user }
  * GET  /api/auth/google            302 跳转 OAuth | 503 GOOGLE_NOT_CONFIGURED
- * GET  /api/auth/providers         -> { password: false, username: false, emailCode/google/github/passkey: {configured} }
+ * GET  /api/auth/providers         -> { password: {configured}, username: false, emailCode/google/github/passkey: {configured} }
  * PATCH /api/users/me              { nickname?, avatarUrl?, bio? } -> { user }
  * POST /api/users/me/password      { currentPassword, newPassword }
  * GET/POST/PATCH/DELETE /api/{prompts,skills,notes,todos}[/:id]（+ /reorder、/:id/hide）
@@ -33,7 +33,7 @@ export interface AuthUser {
 }
 
 export interface AuthProviders {
-  password: boolean
+  password: { configured: boolean }
   username: boolean
   emailCode: { configured: boolean }
   google: { configured: boolean }

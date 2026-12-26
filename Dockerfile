@@ -1,6 +1,7 @@
-# GeekNav 单容器（DB/Redis 用外部现有实例）。
-# 一个进程同端口：前端静态 public/ + 上传图片 /uploads（volume）+ Nest API /api，
-# 终端 WebSocket 同进程透传。MySQL/Redis 不在本容器，连外部 MySQL/Redis 实例。
+# GeekNav 单容器零配置：默认 SQLite（/data 卷）+ 内嵌 Redis（entrypoint 启动），
+# docker run 一条命令即可用；配 DB_TYPE=mysql / REDIS_URL 切外部 MySQL/Redis。
+# 一个进程同端口：前端静态 public/ + 上传图片 /uploads + Nest API /api，
+# 终端 WebSocket 同进程透传。
 # 构建上下文 = 仓库根（apps/api + apps/web-react）。
 #
 # 前端：apps/web-react（React）。
@@ -29,22 +30,31 @@ FROM node:22-alpine AS api-build
 WORKDIR /app
 COPY apps/api/package.json apps/api/package-lock.json ./
 ARG NPM_REGISTRY=https://registry.npmjs.org
-RUN npm ci --no-audit --no-fund --registry=$NPM_REGISTRY --fetch-retries=3 --fetch-timeout=120000
+RUN npm ci --ignore-scripts --no-audit --no-fund --registry=$NPM_REGISTRY --fetch-retries=3 --fetch-timeout=120000
 COPY apps/api/tsconfig.json apps/api/tsconfig.build.json apps/api/nest-cli.json ./
 COPY apps/api/src ./src
 RUN npm run build
 
 FROM node:22-alpine AS prod-deps
 WORKDIR /app
+# better-sqlite3 原生模块：无 musl 预编译包时源码编译兜底
+RUN apk add --no-cache python3 make g++
 COPY apps/api/package.json apps/api/package-lock.json ./
 ARG NPM_REGISTRY=https://registry.npmjs.org
 RUN npm ci --omit=dev --no-audit --no-fund --registry=$NPM_REGISTRY --fetch-retries=3 --fetch-timeout=120000
 
 FROM node:22-alpine AS runtime
-ENV NODE_ENV=production PORT=3014 PUBLIC_DIR=/app/public UPLOAD_DIR=/app/uploads TZ=Asia/Shanghai
+ENV NODE_ENV=production PORT=3014 PUBLIC_DIR=/app/public DATA_DIR=/data UPLOAD_DIR=/data/uploads TZ=Asia/Shanghai
 WORKDIR /app
 # TZ=Asia/Shanghai 靠 Node 内置 ICU 生效（alpine 无 tzdata 包，勿 apk add）
-RUN addgroup -S app && adduser -S app -G app && mkdir -p /app/uploads/avatars /app/uploads/wallpapers && chown -R app:app /app/uploads
+# 内嵌 Redis（docker run 单容器用）：直接拷官方 redis 镜像二进制（依赖 libssl3，
+# node:alpine 自带），不走 apk，构建不依赖 Alpine 仓库网络
+COPY --from=redis:7-alpine /usr/local/bin/redis-server /usr/local/bin/redis-cli /usr/local/bin/
+# better-sqlite3 原生模块运行时依赖 libstdc++/libgcc（从编译阶段拷，不走 apk）
+COPY --from=prod-deps /usr/lib/libstdc++.so.6 /usr/lib/libgcc_s.so.1 /usr/lib/
+RUN addgroup -S app && adduser -S app -G app \
+ && mkdir -p /data/uploads/avatars /data/uploads/wallpapers /app/uploads \
+ && chown -R app:app /data /app/uploads
 COPY --from=prod-deps --chown=app:app /app/node_modules ./node_modules
 COPY --from=api-build --chown=app:app /app/dist ./dist
 COPY --from=web-build --chown=app:app /web/dist ./public
@@ -54,7 +64,11 @@ COPY --chown=app:app apps/api/agent ./agent
 COPY --from=agent-build --chown=app:app /out ./agent-bin
 RUN chmod -R a+rX /app/agent /app/agent-bin
 COPY --chown=app:app apps/api/package.json ./
-USER app
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# 不设 USER：entrypoint 以 root 修正 /data 卷属主后 su 降权到 app；
+# compose 指定 user 时 entrypoint 直接以该用户运行（见 docker-entrypoint.sh）
+VOLUME ["/data"]
 EXPOSE 3014
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:3014/api/health || exit 1
-CMD ["node", "dist/main.js"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

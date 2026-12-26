@@ -10,8 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 /**
- * 无感登录卡片（登录页与顶栏弹窗共用）：邮箱验证码 / Google / GitHub / Passkey。
- * 未注册自动建号；旧用户名/密码登录与注册已下线。
+ * 登录卡片（登录页与顶栏弹窗共用）：邮箱密码 / 邮箱验证码 / Google / GitHub / Passkey。
+ * 验证码与 OAuth 未注册自动建号；邮箱密码供管理员首启账号与已设密码用户。
  * initialMode 仅保留兼容旧调用方，不再切换注册表单。
  */
 export default function LoginCard({ onDone, className = '' }: {
@@ -27,6 +27,8 @@ export default function LoginCard({ onDone, className = '' }: {
   const [notice, setNotice] = useState('')
   const [countdown, setCountdown] = useState(0)
   const timer = useRef<number | undefined>(undefined)
+  const [pwEmail, setPwEmail] = useState('')
+  const [pw, setPw] = useState('')
   const [codeEmail, setCodeEmail] = useState('')
   const [code, setCode] = useState('')
 
@@ -63,6 +65,13 @@ export default function LoginCard({ onDone, className = '' }: {
       setNotice(/@(gmail|googlemail)\.com$/i.test(codeEmail.trim()) ? '验证码已发送，Gmail 可能拒收，未收到请换邮箱' : '验证码已发送，请查收邮箱')
       startCountdown()
     } catch (e) { setNotice(friendly(e)) } finally { setSending(false) }
+  }
+  async function loginByPassword() {
+    if (!/^\S+@\S+\.\S+$/.test(pwEmail)) { setNotice('请输入正确的邮箱'); return }
+    if (!pw) { setNotice('请输入密码'); return }
+    setBusy(true); setNotice('')
+    try { await done(await authApi.loginByPassword(pwEmail, pw)) }
+    catch (e) { setNotice(friendly(e)) } finally { setBusy(false) }
   }
   async function loginByCode() {
     if (!/^\S+@\S+\.\S+$/.test(codeEmail)) { setNotice('请输入正确的邮箱'); return }
@@ -128,6 +137,21 @@ export default function LoginCard({ onDone, className = '' }: {
       <Button variant="outline" className="w-full" disabled={busy} onClick={() => void loginByPasskey()}>
         <Fingerprint size={18} aria-hidden />使用 Passkey 登录
       </Button>
+      {divider('邮箱密码')}
+      <div className={fieldCls}>
+        <Label htmlFor="login-pw-email">邮箱</Label>
+        <Input id="login-pw-email" type="email" autoComplete="email" placeholder="you@example.com"
+          value={pwEmail} onChange={(e) => setPwEmail(e.target.value)} />
+      </div>
+      <div className={fieldCls}>
+        <Label htmlFor="login-pw">密码</Label>
+        <Input id="login-pw" type="password" autoComplete="current-password" placeholder="请输入密码"
+          value={pw} onChange={(e) => setPw(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void loginByPassword() }} />
+      </div>
+      <Button className="w-full" disabled={busy} onClick={() => void loginByPassword()}>
+        登录
+      </Button>
       {divider('邮箱验证码')}
       <div className={fieldCls}>
         <Label htmlFor="login-code-email">邮箱</Label>
@@ -152,7 +176,7 @@ export default function LoginCard({ onDone, className = '' }: {
         登录
       </Button>
       {providers && !emailConfigured && (
-        <p className={subCls}>邮箱验证码尚未配置，请使用 Google / GitHub / Passkey 登录。</p>
+        <p className={subCls}>邮箱验证码尚未配置，请使用邮箱密码 / Google / GitHub / Passkey 登录。</p>
       )}
       {notice && <p role="status" className="text-center text-[13.5px] text-warn">{notice}</p>}
       <p className={`${subCls} text-center`}>
