@@ -163,7 +163,9 @@ describe('迁移定义与实体元数据逐列对账', () => {
           : c.type === 'tinyint' ? `TINYINT(${c.width || 1})`
           : c.type === 'datetime' ? `DATETIME(${c.precision || 6})`
           : String(c.type).toUpperCase();
-        expect(def.startsWith(`${type} `)).toBe(true);
+        // 实体 text 兼容 SQLite；MySQL 迁移列为 MEDIUMTEXT（长正文），等价放行
+        const defType = type === 'TEXT' && def.startsWith('MEDIUMTEXT ') ? 'MEDIUMTEXT' : type;
+        expect(def.startsWith(`${defType} `)).toBe(true);
         // 可空
         expect(/\bNOT NULL\b/.test(def)).toBe(!c.isNullable);
         // 自增

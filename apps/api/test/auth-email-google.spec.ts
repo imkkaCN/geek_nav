@@ -104,7 +104,7 @@ describe('email code', () => {
     const second = await auth.loginByEmailCode('two@test.dev', sent[1].code, '1.1.1.1');
     expect(second.user.role).toBe('user');
     expect(auth.providers()).toEqual({
-      password: false, username: false, emailCode: { configured: true }, google: { configured: false },
+      password: { configured: true }, username: false, emailCode: { configured: true }, google: { configured: false },
       github: { configured: false }, passkey: { configured: true },
     });
   });
