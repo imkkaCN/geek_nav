@@ -44,7 +44,7 @@ ARG NPM_REGISTRY=https://registry.npmjs.org
 RUN npm ci --omit=dev --no-audit --no-fund --registry=$NPM_REGISTRY --fetch-retries=3 --fetch-timeout=120000
 
 FROM node:22-alpine AS runtime
-ENV NODE_ENV=production PORT=3014 PUBLIC_DIR=/app/public DATA_DIR=/data UPLOAD_DIR=/data/uploads TZ=Asia/Shanghai
+ENV NODE_ENV=production PORT=2027 PUBLIC_DIR=/app/public DATA_DIR=/data UPLOAD_DIR=/data/uploads TZ=Asia/Shanghai
 WORKDIR /app
 # TZ=Asia/Shanghai 靠 Node 内置 ICU 生效（alpine 无 tzdata 包，勿 apk add）
 # 内嵌 Redis（docker run 单容器用）：直接拷官方 redis 镜像二进制（依赖 libssl3，
@@ -69,6 +69,6 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 # 不设 USER：entrypoint 以 root 修正 /data 卷属主后 su 降权到 app；
 # compose 指定 user 时 entrypoint 直接以该用户运行（见 docker-entrypoint.sh）
 VOLUME ["/data"]
-EXPOSE 3014
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:3014/api/health || exit 1
+EXPOSE 2027
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:2027/api/health || exit 1
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
