@@ -13358,5 +13358,25 @@
   "ko": "; 저장 전에 원본 파일을 자동 백업하고(.bak.타임스탬프), 저장 및 배포 시 docker compose up -d를 실행합니다.",
   "pt": "; o arquivo original é automaticamente copiado antes de salvar (.bak.timestamp), e Salvar e implantar executará docker compose up -d.",
   "ru": "; исходный файл автоматически резервируется перед сохранением (.bak.метка времени), а «Сохранить и развернуть» выполнит docker compose up -d."
+ },
+ "邮箱密码": {
+  "de": "E-Mail & Passwort",
+  "en": "Email & password",
+  "es": "Correo y contraseña",
+  "fr": "E-mail et mot de passe",
+  "ja": "メールとパスワード",
+  "ko": "이메일·비밀번호",
+  "pt": "E-mail e senha",
+  "ru": "Email и пароль"
+ },
+ "邮箱验证码尚未配置，请使用邮箱密码 / Google / GitHub / Passkey 登录。": {
+  "de": "E-Mail-Code nicht konfiguriert. Bitte mit E-Mail & Passwort / Google / GitHub / Passkey anmelden.",
+  "en": "Email code is not configured. Please sign in with email & password / Google / GitHub / Passkey.",
+  "es": "El código por correo no está configurado. Inicia sesión con correo y contraseña / Google / GitHub / Passkey.",
+  "fr": "Le code par e-mail n'est pas configuré. Connectez-vous avec e-mail et mot de passe / Google / GitHub / Passkey.",
+  "ja": "メール認証コードは未設定です。メールとパスワード / Google / GitHub / Passkey でログインしてください。",
+  "ko": "이메일 인증코드가 설정되지 않았습니다. 이메일·비밀번호 / Google / GitHub / Passkey로 로그인하세요.",
+  "pt": "Código por e-mail não configurado. Entre com e-mail e senha / Google / GitHub / Passkey.",
+  "ru": "Код из письма не настроен. Войдите по email и паролю / Google / GitHub / Passkey."
  }
 }

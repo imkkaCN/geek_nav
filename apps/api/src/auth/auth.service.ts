@@ -30,7 +30,7 @@ export class AuthService {
   /** 前端据此禁用未配置的登录方式并提示，不点进去才吃 503 */
   providers() {
     return {
-      password: false, // 旧用户名/密码登录已下线
+      password: { configured: true }, // 邮箱+密码（管理员首启账号；已设密码用户同样可用）
       username: false,
       emailCode: { configured: !!this.emailCode?.configured },
       google: { configured: !!this.google?.configured },

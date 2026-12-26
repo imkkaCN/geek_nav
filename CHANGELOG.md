@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+- 一键安装：`install.sh` / Docker Compose / `docker run` 三种方式零配置部署；默认 SQLite（数据卷 `/data`）+ 内置 Redis，可选外部 MySQL（`DB_TYPE=mysql`）与外部 Redis（`REDIS_URL`）。
+- 管理员：`ADMIN_EMAIL` + `ADMIN_PASSWORD` 首次启动创建，邮箱+密码登录（重启不覆盖已有密码）；与邮箱验证码 / Google / GitHub / Passkey 并存。
+- 初始数据：首启种子 public「常用网站」16 文件夹 / 225 站，图标随镜像打包本地提供；站点 icon 为现行黑白 G logo。
+
 ## [0.1.0] - 2026-12-26
 
 首个发布版。

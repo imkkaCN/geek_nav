@@ -23,7 +23,8 @@ abstract class OwnedContent {
 @Index(['ownerId', 'sort'])
 export class Prompt extends OwnedContent {
   @Column({ type: 'varchar', length: 255, comment: '提示词标题' }) title: string;
-  @Column({ type: 'mediumtext', comment: '提示词正文' }) content: string;
+  // MySQL 迁移建 MEDIUMTEXT；实体用 text 兼容 SQLite（better-sqlite3 不支持 mediumtext）
+  @Column({ type: 'text', comment: '提示词正文' }) content: string;
   @Column({ type: 'varchar', length: 64, nullable: true, comment: '分类' }) category: string | null;
   @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
 }
@@ -35,7 +36,7 @@ export class Skill extends OwnedContent {
   /** 现网 hn_skills.name（技能标识名，如 example-skill），与 title 分开承接 */
   @Column({ type: 'varchar', length: 100, nullable: true, comment: '技能标识名' }) name: string | null;
   @Column({ type: 'varchar', length: 255, comment: '技能标题' }) title: string;
-  @Column({ type: 'mediumtext', comment: '技能正文(Markdown)' }) content: string;
+  @Column({ type: 'text', comment: '技能正文(Markdown)' }) content: string;
   /** 现网 description 上限 1000，放宽到 1000 避免迁移截断 */
   @Column({ type: 'varchar', length: 1000, nullable: true, comment: '技能描述' }) description: string | null;
   @Column({ name: 'source_url', type: 'varchar', length: 2048, nullable: true, comment: '来源链接' }) sourceUrl: string | null;
@@ -48,7 +49,7 @@ export class Skill extends OwnedContent {
 @Index(['ownerId', 'sort'])
 export class Note extends OwnedContent {
   @Column({ type: 'varchar', length: 255, comment: '笔记标题' }) title: string;
-  @Column({ type: 'mediumtext', comment: '笔记正文' }) content: string;
+  @Column({ type: 'text', comment: '笔记正文' }) content: string;
   @Column({ type: 'tinyint', width: 1, default: 0, comment: '是否置顶(1是/0否)' }) pinned: boolean;
   @Column({ name: 'remind_at', type: 'datetime', precision: 6, nullable: true, comment: '提醒时间' }) remindAt: Date | null;
 }

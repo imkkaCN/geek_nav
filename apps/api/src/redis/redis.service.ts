@@ -10,16 +10,26 @@ export class RedisService implements OnModuleDestroy {
   private mem = new Map<string, { v: string; exp: number }>();
   constructor(private cfg: ConfigService) {
     if (cfg.get<string>('DISABLE_REDIS') === 'true') return;
-    this.client = new Redis({
-      host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
-      port: parseInt(cfg.get<string>('REDIS_PORT', '6379'), 10),
-      // 现有 Redis 实例共用：独立 db index + key 前缀隔离（staging REDIS_DB=5）
-      db: parseInt(cfg.get<string>('REDIS_DB', '0'), 10),
+    // REDIS_URL 配了用外部 Redis（redis://[user:pass@]host:port[/db]）；
+    // 没配用内部 Redis：compose 内置 redis 服务（REDIS_HOST=redis），
+    // docker run 单容器由镜像 entrypoint 内嵌启动（127.0.0.1:6379）。
+    // 都连不上时降级内存（见下方 fallback），不阻塞启动。
+    const common = {
       keyPrefix: cfg.get<string>('REDIS_PREFIX') || undefined,
-      password: cfg.get<string>('REDIS_PASSWORD') || undefined,
       lazyConnect: true, enableOfflineQueue: false, maxRetriesPerRequest: 1,
-      connectTimeout: 2000, retryStrategy: (t) => Math.min(t * 500, 5000),
-    });
+      connectTimeout: 2000, retryStrategy: (t: number) => Math.min(t * 500, 5000),
+    };
+    const url = cfg.get<string>('REDIS_URL');
+    this.client = url
+      ? new Redis(url, common)
+      : new Redis({
+          host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
+          port: parseInt(cfg.get<string>('REDIS_PORT', '6379'), 10),
+          // 现有 Redis 实例共用：独立 db index + key 前缀隔离（staging REDIS_DB=5）
+          db: parseInt(cfg.get<string>('REDIS_DB', '0'), 10),
+          password: cfg.get<string>('REDIS_PASSWORD') || undefined,
+          ...common,
+        });
     this.client.on('error', (e) => this.logger.warn(`redis error: ${e.message} (memory fallback)`));
     this.client.connect().catch(() => this.logger.warn('redis connect failed, memory fallback'));
   }

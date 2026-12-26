@@ -1,50 +1,108 @@
-# GeekNav 单容器：一个应用容器，
-# 前端静态 + /uploads 图片 + Nest API 同容器同端口 3014（/api 同源）。
-# 数据库/Redis 用外部现有实例（MySQL 5.7+ / Redis），
-# 不自带 mysql/redis 容器：独立库 + 专用账号，
-# Redis 独立 db index + key 前缀。凭据只在部署机 .env（600），不进代码。
-# 上传图片落 ./uploads bind 目录（部署机本地持久化），DB 只存 /uploads/... 链接。
+# GeekNav 一键安装 compose：默认零配置（SQLite + 内置 Redis），
+# 只需在 .env（或环境变量）里给 ADMIN_EMAIL / ADMIN_PASSWORD 即可启动。
+# 切外部 MySQL：.env 设 DB_TYPE=mysql + DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME；
+# 或用内置 MySQL：docker compose --profile mysql up -d（.env 设 DB_TYPE=mysql、DB_HOST=mysql）。
+# 切外部 Redis：.env 设 REDIS_URL=redis://[:密码@]host:6379/0（内置 redis 服务可停用）。
+# 数据：geeknav-data 卷（SQLite 文件 + 上传图片），升级/重跑不丢。
 name: geeknav
 services:
   app:
-    container_name: geeknav-app
     restart: unless-stopped
+    image: ghcr.io/imkkacn/geek_nav:${GEEKNAV_TAG:-latest}
     build:
       context: .
       args:
-        # 构建 registry 可在 .env 用 NPM_REGISTRY 覆盖
-        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
-    env_file: [.env]
+        # 构建 registry 可在 .env 用 NPM_REGISTRY 覆盖（仅本地 build 时用）
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    # .env 可选：install.sh 会生成（含自动密钥）；手动部署复制 .env.example 改管理员两项
+    env_file:
+      - path: .env
+        required: false
     environment:
       PORT: "3014"
       TZ: Asia/Shanghai
       PUBLIC_DIR: /app/public
-      UPLOAD_DIR: /app/uploads
-      DB_HOST: ${DB_HOST:-127.0.0.1}
+      DATA_DIR: /data
+      UPLOAD_DIR: /data/uploads
+      # 管理员（首次启动创建，重启不覆盖已有密码；必填，不给默认值避免弱口令裸奔）
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?请在 .env 设置 ADMIN_EMAIL（管理员邮箱）}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 设置 ADMIN_PASSWORD（管理员密码，至少 8 位）}
+      # 数据库：默认 sqlite 零配置；mysql 时才需要下面五项
+      DB_TYPE: ${DB_TYPE:-sqlite}
+      DB_PATH: ${DB_PATH:-/data/geeknav.db}
+      DB_HOST: ${DB_HOST:-}
       DB_PORT: ${DB_PORT:-3306}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
       DB_NAME: ${DB_NAME:-geeknav}
-      REDIS_HOST: ${REDIS_HOST:-127.0.0.1}
+      DB_MIGRATIONS_RUN: ${DB_MIGRATIONS_RUN:-true}
+      # Redis：REDIS_URL 配了用外部；没配用内置 redis 服务
+      REDIS_URL: ${REDIS_URL:-}
+      REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_DB: ${REDIS_DB:-0}
       REDIS_PREFIX: ${REDIS_PREFIX:-geeknav:}
-      # 本机 Docker socket（默认关；需要管理部署机本机 Docker 时在 .env 设 true）
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      MASTER_KEY: ${MASTER_KEY:-}
+      EMAIL_CODE_SECRET: ${EMAIL_CODE_SECRET:-}
+      SEED_MODE: ${SEED_MODE:-prod}
+      # 本机 Docker socket（默认关；需要管理部署机本机 Docker 时在 .env 设 true 并取消下面挂载注释）
       OPS_ALLOW_LOCAL_SOCKET: ${OPS_ALLOW_LOCAL_SOCKET:-false}
       OPS_WRITE_ENABLED: ${OPS_WRITE_ENABLED:-false}
       OPS_TERMINAL_ENABLED: ${OPS_TERMINAL_ENABLED:-false}
-      # Agent 反连直连地址（安装命令用，可配置 docker 参数）：.env 或启动环境设
-      # AGENT_PUBLIC_URL=ws(s)://<直连域名>:<端口>，必须直连不能走面板 CDN；无内网默认，误配内网 IP 服务端拒绝下发。
+      # Agent 反连直连地址（安装命令用）：AGENT_PUBLIC_URL=ws(s)://<直连域名>:<端口>，必须直连不能走面板 CDN
       AGENT_PUBLIC_URL: ${AGENT_PUBLIC_URL:-}
-      # 内网地址（可选，仅管理员可选）：AGENT_LAN_URL=ws://<内网IP>:<端口>
       AGENT_LAN_URL: ${AGENT_LAN_URL:-}
-      SEED_MODE: ${SEED_MODE:-prod}
-    # 非 root 运行；APP_UID/APP_GID/DOCKER_GID 按宿主机实际值在 .env 调整
-    user: "${APP_UID:-1000}:${APP_GID:-1000}"
-    group_add: ["${DOCKER_GID:-103}"]
     volumes:
-      - ./uploads:/app/uploads
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /opt/stacks:/opt/stacks:ro
-    ports: ["${APP_PORT:-3002}:3014"]
+      - geeknav-data:/data
+      # 管理本机 Docker 时取消注释（同时 .env 设 OPS_ALLOW_LOCAL_SOCKET=true）：
+      # - /var/run/docker.sock:/var/run/docker.sock:ro
+      # - /opt/stacks:/opt/stacks:ro
+    ports: ["${APP_PORT:-2027}:3014"]
+    depends_on:
+      redis:
+        condition: service_healthy
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+  redis:
+    restart: unless-stopped
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "60", "1", "--appendonly", "no"]
+    volumes:
+      - geeknav-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  # 可选内置 MySQL：docker compose --profile mysql up -d
+  # .env 需设 DB_TYPE=mysql、DB_HOST=mysql、DB_USER/DB_PASSWORD/DB_NAME 与下面一致
+  mysql:
+    restart: unless-stopped
+    image: mysql:8.0
+    profiles: ["mysql"]
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-geeknav}
+      MYSQL_USER: ${DB_USER:-geeknav}
+      # 无默认密码：用内置 MySQL 时 .env 必须给 DB_PASSWORD（与 app 的 DB_PASSWORD 一致）
+      MYSQL_PASSWORD: ${DB_PASSWORD:-}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-authentication-plugin=mysql_native_password"]
+    volumes:
+      - geeknav-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  geeknav-data:
+  geeknav-redis:
+  geeknav-mysql:
