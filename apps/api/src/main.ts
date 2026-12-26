@@ -116,7 +116,7 @@ async function bootstrap() {
       void sendIndex(req, res);
     });
   }
-  const port = parseInt(process.env.PORT ?? '3014', 10);
+  const port = parseInt(process.env.PORT ?? '2027', 10);
   await app.listen(port, '0.0.0.0');
   console.log(`GeekNav single-container listening on :${port} (web + /uploads + /api)`);
 }

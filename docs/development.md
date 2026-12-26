@@ -7,7 +7,7 @@ Node.js 20+、MySQL 5.7+、Redis。复制 `.env.example` 为 `.env` 并填本地
 ```bash
 npm --prefix apps/api ci
 npm --prefix apps/web-react ci
-npm run dev:api    # NestJS，默认 :3014（PORT 可调）
+npm run dev:api    # NestJS，默认 :2027（PORT 可调）
 npm run dev:web    # Vite 开发服务器，/api 代理到后端
 ```
 

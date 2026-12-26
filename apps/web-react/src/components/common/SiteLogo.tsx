@@ -8,8 +8,8 @@ export default function SiteLogo({ className, draggable }: { className?: string;
   if (siteIcon) return <img src={siteIcon} alt="" draggable={draggable} className={className} />
   return (
     <>
-      <img src="/logo-light.png?v=geeknav3" alt="" draggable={draggable} data-logo-theme="light" className={`${className ?? ''} dark:hidden`} />
-      <img src="/logo-dark.png?v=geeknav3" alt="" draggable={draggable} data-logo-theme="dark" className={`${className ?? ''} hidden dark:block`} />
+      <img src="/logo-light.svg?v=geeknav3" alt="" draggable={draggable} data-logo-theme="light" className={`${className ?? ''} dark:hidden`} />
+      <img src="/logo-dark.svg?v=geeknav3" alt="" draggable={draggable} data-logo-theme="dark" className={`${className ?? ''} hidden dark:block`} />
     </>
   )
 }

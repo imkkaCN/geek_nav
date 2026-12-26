@@ -20,7 +20,7 @@ Agent 主动连回 nav 服务端 WebSocket（/api/agent/ws），不需要在被�
 
 配置（JSON，默认 ~/.config/geeknav-agent/config.json，旧 ~/.config/hn-agent/ 兼容读取；
 可用 --config 或环境变量 GEEKNAV_AGENT_CONFIG 指定）：
-  {"server": "ws://192.168.1.12:3014", "token": "<agent token>",
+  {"server": "ws://192.168.1.12:2027", "token": "<agent token>",
    "intervalSec": 10, "dockerSocket": "/var/run/docker.sock"}
 server 必须是直连地址（局域网 IP / 直连域名），不要填走 CDN 的面板域名：
 长连接经 CDN 会被掐断。wss:// 走 TLS（证书校验开启）。

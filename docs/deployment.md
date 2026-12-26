@@ -1,6 +1,8 @@
 # 部署
 
-GeekNav 默认零配置：SQLite + 内置 Redis，只需设置管理员邮箱与密码即可启动。镜像为 `ghcr.io/imkkacn/geek_nav:latest`，容器内端口固定 `3014`，宿主机端口由 `APP_PORT` 控制（默认 `2027`）。全部数据在 `geeknav-data` 卷的 `/data` 下：SQLite 数据库 `/data/geeknav.db`、上传图片 `/data/uploads`。
+English: [deployment.en.md](deployment.en.md)
+
+GeekNav 默认零配置：SQLite + 内置 Redis，没有 `.env` 也能启动，管理员与密钥自动生成（管理员密码打印在日志，上线后请立即修改）。镜像为 `ghcr.io/imkkacn/geek_nav:latest`，容器内端口固定 `2027`，宿主机端口由 `APP_PORT` 控制（默认 `2027`）。全部数据在 `geeknav-data` 卷的 `/data` 下：SQLite 数据库 `/data/geeknav.db`、上传图片 `/data/uploads`。
 
 首次启动会：
 
@@ -42,115 +44,44 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=2027 sh i
 
 ## 方式二：Docker Compose
 
-新建目录，放入下面的 `compose.yml`（也可从仓库下载同名文件），再写最小 `.env`——只需改管理员两项：
+新建目录，放入下面的 `compose.yml`（也可从仓库下载同名文件）。没有 `.env` 也能直接启动：管理员自动生成（邮箱 `admin@example.com` + 随机密码，打印在 `docker compose logs app` 里，只打印一次，登录后请立即修改）；想自己定管理员，在 `environment:` 里直接写 `ADMIN_EMAIL` / `ADMIN_PASSWORD`，或放一个可选 `.env`：
 
 ```yaml
 name: geeknav
 services:
   app:
-    image: ghcr.io/imkkacn/geek_nav:${GEEKNAV_TAG:-latest}
-    build:
-      context: .
+    image: ghcr.io/imkkacn/geek_nav:latest
     restart: unless-stopped
     env_file:
       - path: .env
         required: false
     environment:
-      PORT: "3014"
-      DB_TYPE: ${DB_TYPE:-sqlite}
-      DB_PATH: ${DB_PATH:-/data/geeknav.db}
-      DB_HOST: ${DB_HOST:-}
-      DB_PORT: ${DB_PORT:-3306}
-      DB_USER: ${DB_USER:-}
-      DB_PASSWORD: ${DB_PASSWORD:-}
-      DB_NAME: ${DB_NAME:-}
-      # .env 未设 REDIS_URL 时用下面的内置 redis 服务；
-      # 在 .env 设 REDIS_URL 则改用外部 Redis。
-      REDIS_URL: ${REDIS_URL:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       REDIS_HOST: ${REDIS_HOST:-redis}
-      UPLOAD_DIR: /data/uploads
-      # 管理员必填、无默认弱口令：没在 .env 设置时 compose 直接报错提示
-      ADMIN_EMAIL: ${ADMIN_EMAIL:?请在 .env 设置 ADMIN_EMAIL（管理员邮箱）}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 设置 ADMIN_PASSWORD（管理员密码，至少 8 位）}
-      MASTER_KEY: ${MASTER_KEY:-}
-      EMAIL_CODE_SECRET: ${EMAIL_CODE_SECRET:-}
-    volumes:
-      - geeknav-data:/data
-    ports:
-      - "${APP_PORT:-2027}:3014"
-    depends_on:
-      redis:
-        condition: service_healthy
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    ports: ["${APP_PORT:-2027}:2027"]
+    volumes: [geeknav-data:/data]
+    depends_on: [redis]
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - geeknav-redis:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-  mysql:
-    profiles: ["mysql"]
-    image: mysql:8.0
-    restart: unless-stopped
-    environment:
-      MYSQL_DATABASE: ${DB_NAME:-geeknav}
-      MYSQL_USER: ${DB_USER:-geeknav}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-}
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
-      - --default-authentication-plugin=mysql_native_password
-    volumes:
-      - geeknav-mysql:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "${DB_USER:-geeknav}", "-p${DB_PASSWORD:-}"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-      start_period: 20s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    volumes: [geeknav-redis:/data]
 volumes:
   geeknav-data:
   geeknav-redis:
-  geeknav-mysql:
 ```
 
 ```bash
 mkdir -p geeknav && cd geeknav
-# 将上面的内容保存为 compose.yml 后：
-cat > .env <<EOF
-ADMIN_EMAIL=you@example.com
-ADMIN_PASSWORD=change-me-please
-APP_PORT=2027
-MASTER_KEY=$(openssl rand -base64 32)
-EMAIL_CODE_SECRET=$(openssl rand -base64 32)
-EOF
-chmod 600 .env
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
 docker compose up -d
 curl http://127.0.0.1:2027/api/health
+docker compose logs app | grep 默认管理员
+# 可选：自己定管理员（或写进可选 .env 后再 up）
+# ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=change-me-please docker compose up -d
 ```
 
-仓库内克隆部署时同理：`cp .env.example .env` 后改管理员两项即可，`docker compose up -d` 会优先拉取镜像，本地构建用 `docker compose up -d --build`。
+仓库内克隆部署时同理：`docker compose up -d` 即可，`.env` 可选（参考 `.env.example`）。默认就是 SQLite + 内置 Redis；MySQL / 外部 Redis 的可选片段见下文，不要塞回默认 compose。
 
 ## 方式三：docker run 单容器
 
@@ -158,58 +89,126 @@ curl http://127.0.0.1:2027/api/health
 
 ```bash
 docker run -d --name geeknav --restart unless-stopped \
-  -p 2027:3014 \
-  -v geeknav-data:/data \
-  -e ADMIN_EMAIL=you@example.com \
-  -e ADMIN_PASSWORD='change-me-please' \
-  -e MASTER_KEY="$(openssl rand -base64 32)" \
-  -e EMAIL_CODE_SECRET="$(openssl rand -base64 32)" \
+  -p 2027:2027 -v geeknav-data:/data \
   ghcr.io/imkkacn/geek_nav:latest
 curl http://127.0.0.1:2027/api/health
+docker logs geeknav | grep 默认管理员
+# 可选：自己定管理员加 -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD=change-me-please
 ```
 
-`MASTER_KEY` / `EMAIL_CODE_SECRET` 请保存好：升级重建容器时必须原样复用（建议改用 `--env-file .env` 统一管理），每次重新生成会使已加密保存的服务器凭据无法解密。
+`MASTER_KEY` / `EMAIL_CODE_SECRET` 没配时自动生成并持久化在数据卷里（`/data/.master-key` 等），升级复用数据卷即可；自己配了的请保存好并原样复用。
 
-## 配置表
+## 配置参数表（全部 env）
 
-| 变量 | 默认 | 说明 |
+全部可选：不写 `.env`、不设任何参数也能启动（SQLite + 内置 Redis + 自动生成管理员与密钥）。想改哪项，就写进可选 `.env`、compose 的 `environment:`，或 `docker run -e`。
+
+### 基础与管理员
+
+| 变量 | 默认 | 作用 |
 |---|---|---|
-| `APP_PORT` | `2027` | 宿主机端口（容器内固定 `3014`）；`docker run` 时用 `-p <APP_PORT>:3014` |
-| `ADMIN_EMAIL` | 无（必填） | 管理员邮箱，首次启动创建管理员；须为邮箱格式 |
-| `ADMIN_PASSWORD` | 无（必填） | 管理员密码，至少 8 位；首次启动生效，重启不覆盖已有密码 |
-| `DB_TYPE` | `sqlite` | `sqlite` 或 `mysql`；不配任何 `DB_*` 即 SQLite |
-| `DB_PATH` | `/data/geeknav.db` | SQLite 文件路径（仅 `DB_TYPE=sqlite`） |
-| `DB_HOST` | 无 | MySQL 主机（`DB_TYPE=mysql` 时必填；内置 MySQL 填 `mysql`） |
+| `APP_PORT` | `2027` | 宿主机访问端口（compose 映射到容器 `2027`）；`docker run` 用 `-p <APP_PORT>:2027` |
+| `PORT` | `2027` | 容器内监听端口，一般不用改；改了要同步改 compose 映射右侧 |
+| `TZ` | `Asia/Shanghai` | 时区 |
+| `ADMIN_EMAIL` | 自动生成 `admin@example.com` | 管理员邮箱（邮箱格式）；空库首启创建管理员 |
+| `ADMIN_PASSWORD` | 自动生成随机密码并打印日志 | 管理员密码，至少 8 位；只在首启生效，重启不覆盖已有密码。**上线后请立即改密码** |
+| `DATA_DIR` | `/data` | 数据目录（SQLite 文件、上传图片、自动生成的密钥文件都在这里，挂数据卷持久化） |
+| `UPLOAD_DIR` | `/data/uploads` | 上传图片目录 |
+| `PUBLIC_DIR` | `/app/public` | 前端静态文件目录，一般不用改 |
+| `SEED_MODE` | `prod` | 常用网站种子：`prod`/`staging` 空库首启种一次，`off` 永不种 |
+| `INSTALL_DIR` | `./geeknav` | 仅 `install.sh`：安装目录 |
+| `GEEKNAV_SKIP_PULL` | 无 | 仅 `install.sh`：设 `1` 跳过拉镜像，用本地已有镜像 |
+
+### 数据库
+
+| 变量 | 默认 | 作用 |
+|---|---|---|
+| `DB_TYPE` | `sqlite` | `sqlite` 零配置；`mysql` 时才需要下面 MySQL 参数。没写但配了 `DB_HOST` 时按 MySQL（兼容老配置） |
+| `DB_PATH` | `/data/geeknav.db` | SQLite 文件路径（仅 sqlite） |
+| `SQLITE_PATH` | 无 | `DB_PATH` 的别名，二选一 |
+| `DB_HOST` | 无 | MySQL 主机（`DB_TYPE=mysql` 必填；内置 MySQL 片段填 `mysql`） |
 | `DB_PORT` | `3306` | MySQL 端口 |
-| `DB_USER` | 无 | MySQL 用户（`DB_TYPE=mysql` 时必填） |
-| `DB_PASSWORD` | 无 | MySQL 密码（`DB_TYPE=mysql` 时必填） |
-| `DB_NAME` | 无 | MySQL 库名（`DB_TYPE=mysql` 时必填） |
-| `REDIS_URL` | 无（内置 Redis） | 设了用外部 Redis，如 `redis://:密码@host:6379/0`、`rediss://...`（TLS）；不设则 Compose 用内置 `redis` 服务、`docker run` 用镜像内嵌 Redis |
-| `MASTER_KEY` | 无 | 服务器凭据加密主密钥，32 字节 base64（`openssl rand -base64 32`）；`install.sh` 自动生成。未配置时带凭据的服务器写请求返回 503 |
-| `EMAIL_CODE_SECRET` | 无 | 邮箱验证码密钥；`install.sh` 自动生成 |
+| `DB_USER` | 无 | MySQL 用户（mysql 必填） |
+| `DB_PASSWORD` | 无 | MySQL 密码（mysql 必填） |
+| `DB_NAME` | 无 | MySQL 库名（mysql 必填） |
+| `DB_MIGRATIONS_RUN` | 无 | MySQL 时设 `true`，启动自动跑迁移建表 |
+| `DB_SYNCHRONIZE` | `false` | TypeORM 自动同步表结构，生产禁用（仅临时 staging） |
+| `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` | `false` | 外部 MySQL 8 用 `caching_sha2_password` 且非 TLS 时设 `true` |
 
-`DB_TYPE=mysql` 时五项 `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` 缺任何一项都会启动报错，请看 `docker compose logs app`。
+### Redis
 
-可选配置（按需，缺配置对应功能自动禁用）：
+| 变量 | 默认 | 作用 |
+|---|---|---|
+| `REDIS_URL` | 无（内置 Redis） | 外部 Redis，如 `redis://:密码@host:6379/0`、`rediss://...`（TLS）；设了就不用内置 |
+| `REDIS_HOST` | compose 内 `redis`，单容器 `127.0.0.1` | Redis 主机（不用 `REDIS_URL` 时） |
+| `REDIS_PORT` | `6379` | Redis 端口 |
+| `REDIS_DB` | `0` | Redis 数据库编号（多实例共用时隔离） |
+| `REDIS_PASSWORD` | 无 | Redis 密码（不用 `REDIS_URL` 时） |
+| `REDIS_PREFIX` | 无 | Redis key 前缀（多实例共用时隔离） |
+| `REDIS_EMBEDDED` | `true` | 单容器内嵌 Redis 开关；设 `false` 不启动内嵌 |
+| `DISABLE_REDIS` | `false` | 设 `true` 完全不用 Redis，降级内存（仅测试） |
 
-| 变量 | 说明 |
-|---|---|
-| `COOKIE_SECURE` / `TRUST_PROXY` / `CORS_ORIGINS` | 经 HTTPS 反代/CDN 时设 `COOKIE_SECURE=true`、`TRUST_PROXY=1`、`CORS_ORIGINS=https://你的域名` |
-| `SMTP_HOST/PORT/USER/PASSWORD`、`MAIL_FROM` | 邮箱验证码发信（自建 SMTP 优先，587 STARTTLS / 465 隐式 TLS）；或用 `RESEND_API_KEY` |
-| `GOOGLE_CLIENT_ID/SECRET/CALLBACK_URL` | Google 登录，回调 `https://你的域名/api/auth/google/callback` |
-| `GITHUB_CLIENT_ID/SECRET/CALLBACK_URL` | GitHub 登录，回调 `https://你的域名/api/auth/github/callback` |
-| `PASSKEY_RP_ID` / `PASSKEY_ORIGIN` | Passkey，默认从请求域名推导，一般不用填；换域名需重新绑定 |
-| `OAUTH_PROXY_URL` | 直连 Google/GitHub 不通时的出站代理 `http://user:pass@host:port` |
-| `AGENT_PUBLIC_URL` / `AGENT_LAN_URL` | Agent 反连直连地址，见「反代与域名」 |
-| `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED` / `OPS_ALLOW_LOCAL_SOCKET` | Docker 管理门控，默认全关，见下文 |
+### 密钥与安全
 
-数据库表结构由 TypeORM migration 自动执行；生产禁用 `DB_SYNCHRONIZE`。
+| 变量 | 默认 | 作用 |
+|---|---|---|
+| `MASTER_KEY` | 自动生成存 `/data/.master-key` | 服务器凭据加密主密钥，32 字节 base64（`openssl rand -base64 32`）；自己配了要保存好，换了已存凭据解不开 |
+| `EMAIL_CODE_SECRET` | 自动生成存 `/data/.email-code-secret` | 邮箱验证码哈希密钥 |
+| `COOKIE_SECURE` | `false` | HTTPS 反代/CDN 后设 `true`，登录 Cookie 只走 HTTPS |
+| `TRUST_PROXY` | 无 | 经反代/CDN 时设 `1`（或 `true`），正确识别真实 IP |
+| `CORS_ORIGINS` | 本地开发地址 | 允许的跨域来源，逗号分隔；同源部署不用改，HTTPS 域名部署设 `https://你的域名` |
+
+### 登录与发信（可选，不配自动禁用）
+
+| 变量 | 默认 | 作用 |
+|---|---|---|
+| `SMTP_HOST` | 无 | 邮箱验证码发信 SMTP 主机（优先于 Resend） |
+| `SMTP_PORT` | `587` | SMTP 端口（587 STARTTLS / 465 隐式 TLS） |
+| `SMTP_USER` | 无 | SMTP 用户名 |
+| `SMTP_PASSWORD` | 无 | SMTP 密码 |
+| `SMTP_SECURE` | 端口 465 时自动 `true` | 隐式 TLS 开关 |
+| `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` | 自签证书 SMTP 设 `false` 跳过证书校验 |
+| `RESEND_API_KEY` | 无 | Resend 发信 API Key（没配 SMTP 时用） |
+| `MAIL_FROM` | 无 | 发件人，如 `GeekNav <noreply@example.com>`（SMTP/Resend 都需要） |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 无 | Google 登录 OAuth 凭据 |
+| `GOOGLE_CALLBACK_URL` | 无 | Google 回调 `https://你的域名/api/auth/google/callback` |
+| `GOOGLE_SUCCESS_REDIRECT` | `/` | Google 登录成功后跳转路径 |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 无 | GitHub 登录 OAuth 凭据 |
+| `GITHUB_CALLBACK_URL` | 无 | GitHub 回调 `https://你的域名/api/auth/github/callback` |
+| `GITHUB_SUCCESS_REDIRECT` | `/` | GitHub 登录成功后跳转路径 |
+| `OAUTH_PROXY_URL` | 无 | 直连 Google/GitHub 不通时的出站代理 `http://user:pass@host:port` |
+| `HTTPS_PROXY` | 无 | `OAUTH_PROXY_URL` 的兜底别名 |
+| `PASSKEY_RP_ID` | 从请求域名推导 | Passkey 依赖方域名，一般不用填；换域名需重新绑定 |
+| `PASSKEY_ORIGIN` | 从请求推导 | Passkey 来源，如 `https://你的域名` |
+| `PASSKEY_RP_NAME` | `GeekNav` | Passkey 显示名称 |
+
+### Docker 管理 / Agent / 监控
+
+| 变量 | 默认 | 作用 |
+|---|---|---|
+| `OPS_WRITE_ENABLED` | `false` | 允许容器/Compose 写操作（仍需页面确认 + 审计） |
+| `OPS_TERMINAL_ENABLED` | `false` | 允许容器终端 |
+| `OPS_ALLOW_LOCAL_SOCKET` | `false` | 管理部署机本机 Docker（还需把 docker.sock 挂进 app 容器） |
+| `OPS_DOCKER_SOCKET` | `/var/run/docker.sock` | 本机 Docker socket 路径 |
+| `OPS_DOCKER_MOCK` | `false` | Docker 演示假数据，仅开发/截图用 |
+| `OPS_CONNECT_TIMEOUT_MS` | `8000` | SSH/Docker 连接超时（毫秒） |
+| `OPS_REQUEST_TIMEOUT_MS` | `15000` | SSH/Docker 请求超时（毫秒） |
+| `OPS_DEPLOY_TIMEOUT_MS` | `180000` | Compose 部署超时（毫秒） |
+| `AGENT_PUBLIC_URL` | 无 | Agent 反连直连地址 `ws(s)://直连域名:端口`，必须直连不能走 CDN |
+| `AGENT_LAN_URL` | 无 | Agent 内网地址，仅管理员可见 |
+| `AGENT_SCRIPT_PATH` | 镜像内 `/app/agent` | Agent 安装脚本路径覆盖，一般不用改 |
+| `AGENT_BIN_DIR` | 镜像内 `/app/agent-bin` | Agent 静态二进制目录覆盖，一般不用改 |
+| `MONITOR_RETENTION_DISABLED` | `false` | 设 `true` 关监控数据保留/降采样定时任务 |
+| `MONITOR_RETENTION_INTERVAL_MS` | `600000` | 监控保留任务间隔（毫秒） |
+| `NEZHA_CHECKER_DISABLED` | `false` | 设 `true` 关服务监控检查器 |
+
+`DB_TYPE=mysql` 时 `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME` 缺任何一项都会启动报错，请看 `docker compose logs app`。数据库表结构由 TypeORM migration 自动执行；生产禁用 `DB_SYNCHRONIZE`。
+
 
 ## 切 MySQL
 
 > 注意：切换数据库类型不会自动迁移已有数据。从 SQLite 切到 MySQL 后是一个空库（会重新写入种子数据），原 SQLite 数据仍留在 `geeknav-data` 卷里。切换前先备份。
 
-### 内置 MySQL（Compose profile）
+### 内置 MySQL（可选片段）
 
 `.env` 改为：
 
@@ -220,15 +219,29 @@ DB_PORT=3306
 DB_USER=geeknav
 DB_PASSWORD=<强密码>
 DB_NAME=geeknav
+DB_MIGRATIONS_RUN=true
 ```
 
-启动时带 profile（之后每次 `up` / `pull` 都要带）：
+默认 compose 不含 MySQL。把下面片段加到 `compose.yml` 的 `services:` 下（与 `app` / `redis` 同级），并在 `volumes:` 下加 `geeknav-mysql:`：
+
+```yaml
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-geeknav}
+      MYSQL_USER: ${DB_USER:-geeknav}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?请在 .env 设置 DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-authentication-plugin=mysql_native_password"]
+    volumes: [geeknav-mysql:/var/lib/mysql]
+```
 
 ```bash
-docker compose --profile mysql up -d
+docker compose up -d
 ```
 
-MySQL 数据在 `geeknav-mysql` 卷。首次启动 MySQL 初始化需要一点时间，app 可能重启几次后恢复正常，看 `docker compose --profile mysql logs -f app` 确认。
+MySQL 数据在 `geeknav-mysql` 卷。首次启动 MySQL 初始化需要一点时间，app 可能重启几次后恢复正常，看 `docker compose logs -f app` 确认。
 
 ### 外部 MySQL
 
@@ -249,6 +262,7 @@ DB_PORT=3306
 DB_USER=geeknav
 DB_PASSWORD=<强密码>
 DB_NAME=geeknav
+DB_MIGRATIONS_RUN=true
 ```
 
 ```bash
@@ -257,7 +271,7 @@ docker compose up -d
 
 ## 切外部 Redis
 
-`.env` 设置 `REDIS_URL` 后 app 改用外部 Redis（Compose 的内置 `redis` 服务仍会启动，但 app 不再使用它；`docker run` 时镜像内嵌 Redis 不再启动）：
+`.env` 设置 `REDIS_URL` 后 app 改用外部 Redis（`docker run` 时镜像内嵌 Redis 不再启动）。用 Compose 时可同时删掉默认 compose 里的 `redis` 服务、`depends_on: [redis]` 和 `geeknav-redis` 卷：
 
 ```dotenv
 REDIS_URL=redis://:密码@redis.example.com:6379/0
@@ -299,21 +313,21 @@ docker run --rm -v geeknav-data:/data -v "$PWD":/backup alpine \
 # 方式一：重跑安装脚本（保留 .env、密钥与数据）
 sh install.sh
 
-# 方式二：Compose（内置 MySQL 时加 --profile mysql）
+# 方式二：Compose
 docker compose pull && docker compose up -d
 
 # 方式三：docker run（复用原卷与原环境变量/--env-file）
 docker pull ghcr.io/imkkacn/geek_nav:latest
 docker rm -f geeknav
 docker run -d --name geeknav --restart unless-stopped \
-  -p 2027:3014 -v geeknav-data:/data --env-file .env \
+  -p 2027:2027 -v geeknav-data:/data --env-file .env \
   ghcr.io/imkkacn/geek_nav:latest
 ```
 
 ## 反代与域名
 
 - 面板域名可走 CDN/反代；HTTPS 时设 `COOKIE_SECURE=true`、`TRUST_PROXY=1`、`CORS_ORIGINS=https://你的域名`。
-- **Agent 反连地址 `AGENT_PUBLIC_URL` 必须直连**（长连接经 CDN 会被掐），形如 `ws://agent.example.com:13002`；公网建议 `wss://` + 正规 TLS 证书。不要填内网 IP（服务端会拒绝下发给普通用户）；内网专用地址用 `AGENT_LAN_URL`，仅管理员可见。
+- **Agent 反连地址 `AGENT_PUBLIC_URL` 必须直连**（长连接经 CDN 会被掐），形如 `ws://agent.example.com:2027`；公网建议 `wss://` + 正规 TLS 证书。不要填内网 IP（服务端会拒绝下发给普通用户）；内网专用地址用 `AGENT_LAN_URL`，仅管理员可见。
 
 ## Docker 管理门控（默认全关）
 

@@ -11,6 +11,24 @@ if [ "$(id -u)" = "0" ]; then
   chown -R app:app "$DATA_DIR" 2>/dev/null || true
 fi
 
+# 无 .env 直接 docker run/compose 也能用：密钥没配就生成并持久化到数据卷，
+# 重启/升级复用同一份，不用用户手动配置。
+for _kv in "MASTER_KEY:.master-key" "EMAIL_CODE_SECRET:.email-code-secret"; do
+  _name=${_kv%%:*}
+  _file=${_kv##*:}
+  eval "_val=\${$_name:-}"
+  if [ -z "$_val" ]; then
+    if [ ! -s "$DATA_DIR/$_file" ]; then
+      head -c 32 /dev/urandom | base64 | tr -d '\n' > "$DATA_DIR/$_file" 2>/dev/null || true
+      chmod 600 "$DATA_DIR/$_file" 2>/dev/null || true
+    fi
+    if [ -s "$DATA_DIR/$_file" ]; then
+      eval "$_name=\$(cat \"$DATA_DIR/$_file\")"
+      export "$_name"
+    fi
+  fi
+done
+
 if [ -z "$REDIS_URL" ] && [ "${REDIS_EMBEDDED:-true}" != "false" ]; then
   case "${REDIS_HOST:-127.0.0.1}" in
     127.0.0.1|localhost)

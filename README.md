@@ -1,6 +1,6 @@
 **简体中文** | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><img src="apps/web-react/public/logo-dark.png" width="96" alt="GeekNav logo"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web-react/public/logo-dark.svg"><img src="apps/web-react/public/logo-light.svg" width="96" alt="GeekNav logo"></picture></p>
 
 # GeekNav · 极客导航
 
@@ -37,7 +37,7 @@
 
 ## 🐳 部署
 
-默认零配置：SQLite（`/data/geeknav.db`）+ 内置 Redis，数据都在 `geeknav-data` 卷（数据库 + 上传图片）。只需设置管理员邮箱与密码，首次启动自动创建管理员，并写入默认种子常用网站（16 个文件夹 / 225 个站点，含本地图标）。三种方式任选其一，详版见 [部署文档](docs/deployment.md)。
+默认零配置：SQLite（`/data/geeknav.db`）+ 内置 Redis，数据都在 `geeknav-data` 卷（数据库 + 上传图片）。管理员邮箱密码可选（不配自动生成并打印到日志），首次启动自动创建管理员，并写入默认种子常用网站（16 个文件夹 / 225 个站点，含本地图标）。三种方式任选其一，详版见 [部署文档](docs/deployment.md)。
 
 ### 方式一：一键安装脚本（推荐）
 
@@ -62,39 +62,26 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=2027 sh i
 ```bash
 mkdir -p geeknav && cd geeknav
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
-cat > .env <<EOF
-ADMIN_EMAIL=you@example.com
-ADMIN_PASSWORD=change-me-please
-APP_PORT=2027
-MASTER_KEY=$(openssl rand -base64 32)
-EMAIL_CODE_SECRET=$(openssl rand -base64 32)
-EOF
-chmod 600 .env
 docker compose up -d
 curl http://127.0.0.1:2027/api/health
 ```
 
-只需改管理员两项；其余都有默认值（`DB_TYPE=sqlite`、内置 Redis 服务）。完整 `compose.yml` 内容与配置表见 [部署文档](docs/deployment.md)。
+没有 `.env` 也能启动：默认 SQLite + 内置 Redis，管理员自动生成（`admin@example.com` + 随机密码，看 `docker compose logs app`，登录后请修改）；想自己定管理员，写进可选 `.env` 或 `environment:`。详见 [部署文档](docs/deployment.md)。
 
 ### 方式三：docker run 单容器（镜像内嵌 Redis）
 
 ```bash
 docker run -d --name geeknav --restart unless-stopped \
-  -p 2027:3014 \
-  -v geeknav-data:/data \
-  -e ADMIN_EMAIL=you@example.com \
-  -e ADMIN_PASSWORD='change-me-please' \
-  -e MASTER_KEY="$(openssl rand -base64 32)" \
-  -e EMAIL_CODE_SECRET="$(openssl rand -base64 32)" \
+  -p 2027:2027 -v geeknav-data:/data \
   ghcr.io/imkkacn/geek_nav:latest
 ```
 
-> `MASTER_KEY` / `EMAIL_CODE_SECRET` 请保存好并在升级重建容器时原样复用，不要每次重新生成。
+> 没配管理员时同样自动生成，看 `docker logs geeknav`。`MASTER_KEY` / `EMAIL_CODE_SECRET` 没配会自动生成并存数据卷。
 
 ### 说明
 
 - 管理员用邮箱 + 密码登录；邮箱验证码 / Google / GitHub / Passkey 为可选配置，见部署文档。管理员只在首次启动创建，重启或改 `.env` 的 `ADMIN_PASSWORD` 不会覆盖已有密码。
-- 切 MySQL：`.env` 设 `DB_TYPE=mysql` 与 `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`（缺项启动报错）；用内置 MySQL 再加 `DB_HOST=mysql` 并以 `docker compose --profile mysql up -d` 启动。切外部 Redis：设 `REDIS_URL=redis://...`，不设则用内置 Redis。
+- 切 MySQL：`.env` 设 `DB_TYPE=mysql` 与 `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`（缺项启动报错）；内置 MySQL / 外部 Redis 的可选片段见部署文档，默认 compose 不含。
 - 升级：重跑 `install.sh`，或 `docker compose pull && docker compose up -d`。升级前备份 `geeknav-data` 卷与 `.env`（`MASTER_KEY` 与备份分开保存）。
 - 面板域名可走 CDN；Agent 反连地址 `AGENT_PUBLIC_URL` 必须直连，不能走 CDN（见部署文档）。
 - 写操作 / 终端默认关闭，按需在 `.env` 打开 `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED`。
