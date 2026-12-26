@@ -1,4 +1,4 @@
-**简体中文** | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
+**简体中文** | [ English ](docs/readme/README.en.md) | [ 日本語 ](docs/readme/README.ja.md) | [ 한국어 ](docs/readme/README.ko.md) | [ Español ](docs/readme/README.es.md) | [ Français ](docs/readme/README.fr.md) | [ Deutsch ](docs/readme/README.de.md) | [ Português ](docs/readme/README.pt.md) | [ Русский ](docs/readme/README.ru.md)
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web-react/public/logo-dark.png"><img src="apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
 
