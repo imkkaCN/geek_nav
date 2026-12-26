@@ -1,6 +1,9 @@
 name: tmp-fetch-nav-icons
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/one-click-install]
+    paths: ['.github/workflows/tmp-fetch-nav-icons.yml']
 permissions:
   contents: write
 jobs:
