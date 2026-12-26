@@ -2,10 +2,14 @@
 // 页脚：名称/介绍/链接/版权由管理员在管理员面板编辑（site-meta）；
 // 最底部 GeekNav（开源）与作者主页链接为署名，暂不开放删除修改。
 import { ExternalLink, ShieldCheck } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { apiFetch } from '@/api/client'
 import { useT } from '@/lib/i18n'
 import { useSettingsStore } from '@/stores/settings'
 import SiteLogo from '@/components/common/SiteLogo'
+import { useAuthStore } from '@/stores/auth'
+import { nezhaApi } from '@/api/nezha'
 
 const linkCls = 'inline-flex min-h-11 items-center text-[13.5px] whitespace-nowrap text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4'
 
@@ -17,6 +21,31 @@ function parseLinks(raw: string): Array<{ label: string; href: string }> {
     const href = line.slice(i + 1).trim()
     return label && /^https?:\/\//.test(href) ? [{ label, href }] : []
   })
+}
+
+/** 页脚服务状态徽章：只显示当前登录用户自己的（用户隔离），点进个人 /status/<slug>。 */
+function StatusBadge() {
+  const user = useAuthStore((s) => s.user)
+  const [badge, setBadge] = useState<{ overall: string; label: string; total: number; slug: string } | null>(null)
+  useEffect(() => {
+    let alive = true
+    if (!user) { setBadge(null); return }
+    nezhaApi.statusSlug()
+      .then((slug) => apiFetch<{ overall: string; label: string; total: number }>(`/status/${encodeURIComponent(slug)}/badge`)
+        .then((b) => { if (alive && b.total > 0) setBadge({ ...b, slug }) }))
+      .catch(() => undefined)
+    return () => { alive = false }
+  }, [user?.id])
+  if (!badge) return null
+  const dot = badge.overall === 'up' ? 'bg-ok' : badge.overall === 'partial' ? 'bg-warn'
+    : badge.overall === 'down' ? 'bg-bad' : 'bg-unknown'
+  const text = badge.overall === 'up' ? 'text-ok' : badge.overall === 'partial' ? 'text-warn'
+    : badge.overall === 'down' ? 'text-bad' : 'text-muted-foreground'
+  return (
+    <Link to={`/status/${badge.slug}`} className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap hover:underline hover:underline-offset-4 ${text}`}>
+      <i aria-hidden className={`size-2 rounded-full ${dot}`} />{badge.label}
+    </Link>
+  )
 }
 
 export default function AppFooter() {
@@ -63,10 +92,11 @@ export default function AppFooter() {
               GeekNav<ExternalLink size={12} aria-hidden="true" />
             </a>
           </span>
-          <a href="https://hexkk.com" target="_blank" rel="noopener"
+          <a href="https://imkka.cn" target="_blank" rel="noopener"
             className="inline-flex min-h-11 items-center gap-0.5 whitespace-nowrap hover:text-foreground hover:underline hover:underline-offset-4">
             作者主页<ExternalLink size={12} aria-hidden="true" />
           </a>
+          <StatusBadge />
         </div>
         <nav aria-label={t('legal')} className={`flex flex-wrap items-center gap-x-3.5 gap-y-1 md:flex-nowrap ${icpBeian || policeBeian ? 'md:justify-self-center' : 'ml-auto md:justify-self-end'}`}>
           <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-foreground hover:underline hover:underline-offset-4">{t('privacy')}</Link>

@@ -106,7 +106,13 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ## ❤️ 致谢
 
-导航形态参考了 [Sun-Panel](https://github.com/hslr-s/sun-panel) 等优秀的自托管导航项目。
+本项目在形态与功能上参考了以下优秀开源项目，代码为独立实现：
+
+- [Sun-Panel](https://github.com/hslr-s/sun-panel) — 自托管导航面板形态
+- [Nezha（哪吒监控）](https://github.com/naiba/nezha) — 服务器 / 服务监控与告警形态
+- [Uptime Kuma](https://github.com/louislam/uptime-kuma) — 公开状态页与状态徽章形态
+
+UI 基于以下开源库构建：[shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
 
 ## 📄 许可
 

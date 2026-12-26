@@ -2,27 +2,28 @@
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Badge 原语）
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Pencil } from 'lucide-react'
+import { UserRound, KeyRound, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, Settings, Users, ScrollText } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import * as authApi from '@/api/auth'
-import { fmtDateTime } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
 import { Field, textareaClass } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import AvatarCropModal from '@/components/profile/AvatarCropModal'
 import ServerManager from '@/components/profile/ServerManager'
 import BackupPanel from '@/components/profile/BackupPanel'
 import ChannelManager from '@/components/ops/ChannelManager'
 import PasskeyManager from '@/components/profile/PasskeyManager'
+import AccountCenter from '@/components/profile/AccountCenter'
 import { AlertPanel, RetentionPanel } from '@/components/ops/MonitorPanels'
 import LoginModal from '@/components/auth/LoginModal'
+import { SiteSettings, AdminUsersPanel, AdminAuditPanel } from '@/pages/AdminPage'
 import { Spinner } from '@/components/ops/shared'
 import { cn } from '@/lib/utils'
 import SiteLogo from '@/components/common/SiteLogo'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 
 /**
  * 个人中心（对齐 Vue ProfileView）：身份头卡（头像裁剪上传/移除）+
@@ -31,6 +32,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
  */
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user)
+  const checked = useAuthStore((s) => s.checked)
   const isLoggedIn = useIsLoggedIn()
   const isAdmin = useIsAdmin()
   const [name, setName] = useState(user?.nickname || '')
@@ -42,8 +44,20 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState(false)
   const [cropFile, setCropFile] = useState<File | null>(null)
   const [avatarBusy, setAvatarBusy] = useState(false)
+  // 首帧用 providers 缓存，避免先闪本地资料/密码菜单再跳账户中心（页面乱跳）
+  const [oidcConfigured, setOidcConfigured] = useState(
+    () => !!authApi.readProvidersCache()?.oidc?.configured)
+  const [tab, setTab] = useState(() => {
+    const h = window.location.hash.slice(1)
+    if (h) return h
+    const q = new URLSearchParams(window.location.search)
+    return q.has('code') || q.has('error') ? 'account' : 'account'
+  })
+  const pick = (t: string) => { setTab(t); window.history.replaceState(null,'',`/profile#${t}`) }
 
   useEffect(() => {
+    // providers 拉取失败（瞬时）保持缓存值，不翻回本地菜单造成乱跳
+    void authApi.fetchProviders().then((p) => { if (p) setOidcConfigured(!!p.oidc?.configured) })
     void useAuthStore.getState().refresh().then(() => {
       const u = useAuthStore.getState().user
       setName(u?.nickname || '')
@@ -104,165 +118,138 @@ export default function ProfilePage() {
       }} />
   )
 
+  const menu = [
+    ...(oidcConfigured
+      ? [{ id: 'account', label: '账户中心', icon: UserRound }]
+      : [
+          { id: 'profile', label: '资料', icon: UserRound },
+          { id: 'password', label: '修改密码', icon: KeyRound },
+          { id: 'passkey', label: 'Passkey', icon: Fingerprint },
+        ]),
+    { id: 'alert-channels', label: '告警通道', icon: Bell },
+    { id: 'global-alerts', label: '全局告警', icon: Globe },
+    { id: 'retention', label: '监控数据保留', icon: Database },
+    { id: 'servers', label: '我的服务器', icon: Server },
+    { id: 'backup', label: '导入 / 导出', icon: ArrowUpDown },
+  ]
+  const adminMenu = [
+    { id: 'admin-site', label: '站点设置', icon: Settings },
+    { id: 'admin-users', label: '用户管理', icon: Users },
+    { id: 'admin-audit', label: '操作审计', icon: ScrollText },
+  ]
+  const [adminOpen, setAdminOpen] = useState(() => window.location.hash.startsWith('#admin'))
+  const allIds = [...menu.map((m) => m.id), ...(isAdmin ? adminMenu.map((m) => m.id) : [])]
+  const active = allIds.includes(tab) ? tab : menu[0].id
+  const Panel = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <section className="nav-card-surface min-w-0 flex-1 p-4">
+      <h2 className="mb-3 text-[16px] font-semibold">{title}</h2>
+      {children}
+    </section>
+  )
+
   return (
-    <main className="page flex max-w-[820px] flex-col gap-2.5 text-[13.5px]">
+    <main className="page flex max-w-[1080px] flex-col gap-2.5 text-[13.5px]">
       <h1 className="sr-only">个人中心</h1>
-      {!isLoggedIn ? (
+      {!isLoggedIn && !checked ? (
+        // 登录态还没校准完先转圈，不闪「登录后进入个人中心」卡
+        <div className="nav-card-surface flex items-center justify-center gap-2 px-6 py-10 text-muted-foreground">
+          <Spinner />加载中…
+        </div>
+      ) : !isLoggedIn ? (
         <div className="nav-card-surface flex flex-col items-center gap-2.5 px-6 py-10 text-center">
           <SiteLogo className="size-[52px] object-contain" />
           <p className="text-[17px] font-bold">登录后进入个人中心</p>
           <p className="text-muted-foreground">管理头像、资料、服务器与告警通道，数据按账号隔离。</p>
-          <Button className="mt-1.5 min-h-11 px-[26px]" onClick={() => setLoginOpen(true)}>
-            登录 / 注册
-          </Button>
+          <Button className="mt-1.5 min-h-11 px-[26px]" onClick={() => setLoginOpen(true)}>登录 / 注册</Button>
         </div>
       ) : (
-        <>
-          {/* 身份头卡：头像/昵称/邮箱/注册时间/角色，一眼看清 */}
-          <section className="nav-card-surface flex items-center gap-3 bg-[radial-gradient(420px_180px_at_8%_-40%,var(--glow-a),transparent_65%)] p-3.5 max-sm:items-start max-sm:gap-3 max-sm:p-3">
-            <div className="relative shrink-0">
-              {user?.avatarUrl ? (
-                <img src={user.avatarUrl} alt=""
-                  className="size-[56px] rounded-full border border-border object-cover max-sm:size-[52px]" />
-              ) : (
-                <span className="grid size-[56px] place-items-center rounded-full border border-border bg-primary text-[17px] font-bold text-primary-foreground max-sm:size-[52px]">
-                  {(user?.nickname || 'U').slice(0, 1).toUpperCase()}
-                </span>
+        <div className="flex items-start gap-2.5 max-md:flex-col">
+          {/* 左菜单 */}
+          <aside className="nav-card-surface sticky top-[72px] max-h-[calc(100dvh-88px)] w-[220px] shrink-0 self-start overflow-y-auto p-3 max-md:static max-md:max-h-none max-md:w-full max-md:overflow-visible">
+            <nav className="flex flex-col gap-0.5 max-md:flex-row max-md:overflow-x-auto">
+              {menu.map((m) => (
+                <button key={m.id} onClick={() => pick(m.id)}
+                  className={cn('flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors',
+                    active === m.id ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-surface-2')}>
+                  <m.icon className="size-4 shrink-0" />{m.label}
+                </button>
+              ))}
+              {isAdmin && (
+                <div className="flex flex-col gap-0.5 max-md:flex-row max-md:items-center">
+                  <button onClick={() => setAdminOpen((v) => !v)} aria-expanded={adminOpen}
+                    className={cn('flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors',
+                      adminOpen ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2')}>
+                    <ShieldCheck className="size-4 shrink-0" />管理员
+                    <ChevronUp className={cn('ml-auto size-4 shrink-0 transition-transform max-md:ml-1', !adminOpen && 'rotate-180')} />
+                  </button>
+                  <div className={cn('grid transition-[grid-template-rows] duration-200', adminOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+                    <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden max-md:flex-row">
+                      {adminMenu.map((m) => (
+                        <button key={m.id} onClick={() => pick(m.id)}
+                          className={cn('flex items-center gap-2 rounded-md py-2 pr-2.5 pl-9 text-left text-[13.5px] whitespace-nowrap transition-colors max-md:pl-2.5',
+                            active === m.id ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground')}>
+                          <m.icon className="size-4 shrink-0" />{m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               )}
-              <label title="更换头像" aria-label="更换头像"
-                className="hit-44 absolute -right-0.5 -bottom-0.5 grid size-7 cursor-pointer place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground">
-                <Pencil className="size-3.5" />
-                {avatarInput}
-              </label>
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-[9px]">
-                <strong className="text-[17px] [overflow-wrap:anywhere] max-sm:text-[15px]">
-                  {user?.nickname}
-                </strong>
-                {isAdmin && (
-                  <Badge variant="outline"
-                    className="border-primary/45 font-bold text-primary">
-                    管理员
-                  </Badge>
-                )}
-              </div>
-              <p className="mt-[3px] text-[13.5px] text-muted-foreground [overflow-wrap:anywhere]">
-                {user?.email || '未绑定邮箱'}
-                {user?.createdAt && ` · 注册于 ${fmtDateTime(user.createdAt)}`}
-              </p>
-              {user?.bio && (
-                <p className="mt-1.5 text-[13.5px] leading-relaxed [overflow-wrap:anywhere]">
-                  {user.bio}
-                </p>
-              )}
-              <div className="mt-[11px] flex flex-wrap items-center gap-2">
-                <label className="hit-44 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[12.5px] font-semibold whitespace-nowrap shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
-                  更换头像
-                  {avatarInput}
-                </label>
+            </nav>
+          </aside>
+
+          {/* 右内容 */}
+          {active === 'account' && oidcConfigured && <Panel title="账户中心"><AccountCenter /></Panel>}
+          {active === 'profile' && !oidcConfigured && (
+            <Panel title="资料"><div className="flex flex-col gap-2">
+              <div className="flex items-center gap-3 pb-1">
+                <Avatar className="size-[52px] border border-border">
+                  {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="object-cover" />}
+                  <AvatarFallback className="bg-primary text-[17px] font-bold text-primary-foreground">
+                    {(user?.nickname || 'U').slice(0, 1).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <Label aria-label="更换头像" className="cursor-pointer rounded-md border border-border px-3 py-1.5 text-[13px] font-normal hover:bg-surface-2">
+                  更换头像{avatarInput}
+                </Label>
                 {user?.avatarUrl && (
-                  <Button variant="outline" size="sm" disabled={avatarBusy} onClick={removeAvatar}>
+                  <Button variant="ghost" size="sm" disabled={avatarBusy} onClick={removeAvatar}>
                     {avatarBusy && <Spinner />}移除头像
                   </Button>
                 )}
-                <span className="text-[12.5px] text-muted-foreground max-sm:flex-basis-full">
-                  PNG/JPEG/WebP/GIF，裁剪后上传（≤2MB）
-                </span>
               </div>
-            </div>
-          </section>
-
-          <Accordion type="multiple" data-profile-accordion
-            defaultValue={(() => { const h = window.location.hash.slice(1); return h ? [h] : [] })()}
-            className="flex flex-col gap-2.5">
-            <AccordionItem value="profile" className="nav-card-surface px-3">
-              <AccordionTrigger className="text-[15px]">资料</AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-2 pb-3">
-                <Field label="昵称"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-                <Field label="简介">
-                  <Textarea rows={2} value={bio} placeholder="一句话介绍自己"
-                    className={cn(textareaClass, 'px-3.5 py-2.5')} onChange={(e) => setBio(e.target.value)} />
-                </Field>
-                <div className="flex pt-1">
-                  <Button disabled={busy} onClick={saveProfile} className="max-sm:min-h-11 max-sm:w-full">
-                    {busy && <Spinner />}保存资料
-                  </Button>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="password" className="nav-card-surface px-3">
-              <AccordionTrigger className="text-[15px]">修改密码</AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-2 pb-3">
-                <Field label="当前密码">
-                  <Input type="password" autoComplete="current-password" value={oldPassword}
-                    onChange={(e) => setOldPassword(e.target.value)} />
-                </Field>
-                <Field label="新密码（至少 8 位）">
-                  <Input type="password" autoComplete="new-password" value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)} />
-                </Field>
-                <Field label="确认新密码">
-                  <Input type="password" autoComplete="new-password" placeholder="再输入一次"
-                    value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') void savePassword() }} />
-                </Field>
-                <div className="flex pt-1">
-                  <Button variant="outline" disabled={busy} onClick={savePassword} className="max-sm:min-h-11 max-sm:w-full">
-                    {busy && <Spinner />}确认修改
-                  </Button>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="passkey" className="nav-card-surface px-3">
-              <AccordionTrigger className="text-[15px]">Passkey</AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-2 pb-3">
-                <PasskeyManager />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="alert-channels" id="alert-channels" className="nav-card-surface scroll-mt-24 px-4">
-              <AccordionTrigger className="text-[15px]">告警通道</AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-2.5 pb-4">
-                <span className="text-[12.5px] text-muted-foreground">Bark / Telegram / Webhook / 邮件，统一在这里维护</span>
-                <ChannelManager />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="global-alerts" id="global-alerts" className="nav-card-surface scroll-mt-24 px-4">
-              <AccordionTrigger className="text-[15px]">全局告警</AccordionTrigger>
-              <AccordionContent className="pb-4">
-                <AlertPanel scope="server" />
-                <AlertPanel scope="service" />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="retention" id="retention" className="nav-card-surface scroll-mt-24 px-3">
-              <AccordionTrigger className="text-[15px]">监控数据保留</AccordionTrigger>
-              <AccordionContent className="pb-3"><RetentionPanel embedded /></AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="servers" className="nav-card-surface px-4">
-              <AccordionTrigger className="text-[15px]">我的服务器</AccordionTrigger>
-              <AccordionContent className="pb-4"><ServerManager embedded /></AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="backup" className="nav-card-surface px-4">
-              <AccordionTrigger className="text-[15px]">导入 / 导出</AccordionTrigger>
-              <AccordionContent className="pb-4"><BackupPanel embedded /></AccordionContent>
-            </AccordionItem>
-            {isAdmin && (
-              <AccordionItem value="admin" className="nav-card-surface px-3">
-                <AccordionTrigger className="text-[15px]">管理员</AccordionTrigger>
-                <AccordionContent className="flex flex-wrap items-center gap-2.5 pb-3">
-                  <span className="text-[12.5px] text-muted-foreground">用户与角色管理、操作审计</span>
-                  <span className="flex-1" />
-                  <Button asChild variant="outline" size="sm"><Link to="/admin">打开管理员面板</Link></Button>
-                </AccordionContent>
-              </AccordionItem>
-            )}
-          </Accordion>
-        </>
+              <Field label="昵称"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+              <Field label="简介"><Textarea rows={2} value={bio} placeholder="一句话介绍自己" className={cn(textareaClass, 'px-3.5 py-2.5')} onChange={(e) => setBio(e.target.value)} /></Field>
+              <div className="flex pt-1"><Button disabled={busy} onClick={saveProfile} className="max-sm:min-h-11 max-sm:w-full">{busy && <Spinner />}保存资料</Button></div>
+            </div></Panel>
+          )}
+          {active === 'password' && !oidcConfigured && (
+            <Panel title="修改密码"><div className="flex flex-col gap-2">
+              <Field label="当前密码"><Input type="password" autoComplete="current-password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} /></Field>
+              <Field label="新密码（至少 8 位）"><Input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></Field>
+              <Field label="确认新密码"><Input type="password" autoComplete="new-password" placeholder="再输入一次" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void savePassword() }} /></Field>
+              <div className="flex pt-1"><Button variant="outline" disabled={busy} onClick={savePassword} className="max-sm:min-h-11 max-sm:w-full">{busy && <Spinner />}确认修改</Button></div>
+            </div></Panel>
+          )}
+          {active === 'passkey' && !oidcConfigured && <Panel title="Passkey"><PasskeyManager /></Panel>}
+          {active === 'alert-channels' && (
+            <Panel title="告警通道"><div className="flex flex-col gap-2.5">
+              <span className="text-[12.5px] text-muted-foreground">Bark / Telegram / Webhook / 邮件，统一在这里维护</span>
+              <ChannelManager />
+            </div></Panel>
+          )}
+          {active === 'global-alerts' && (
+            <Panel title="全局告警"><AlertPanel scope="server" /><AlertPanel scope="service" /></Panel>
+          )}
+          {active === 'retention' && <Panel title="监控数据保留"><RetentionPanel embedded /></Panel>}
+          {active === 'servers' && <Panel title="我的服务器"><ServerManager embedded /></Panel>}
+          {active === 'backup' && <Panel title="导入 / 导出"><BackupPanel embedded /></Panel>}
+          {active === 'admin-site' && isAdmin && <SiteSettings />}
+          {active === 'admin-users' && isAdmin && <AdminUsersPanel />}
+          {active === 'admin-audit' && isAdmin && <AdminAuditPanel />}
+        </div>
       )}
-      {cropFile && (
-        <AvatarCropModal file={cropFile} busy={avatarBusy}
-          onClose={() => setCropFile(null)} onConfirm={onCropConfirm} />
-      )}
+      {cropFile && <AvatarCropModal file={cropFile} busy={avatarBusy} onClose={() => setCropFile(null)} onConfirm={onCropConfirm} />}
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
     </main>
   )

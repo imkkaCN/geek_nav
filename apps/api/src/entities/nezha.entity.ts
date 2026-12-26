@@ -38,6 +38,10 @@ export class ServiceMonitor {
   @Column({ type: 'int', nullable: true, comment: '监控端口' }) port: number | null;
   @Column({ name: 'interval_sec', type: 'int', default: 60, comment: '检查间隔(秒)' }) intervalSec: number;
   @Column({ type: 'tinyint', width: 1, default: 1, comment: '是否启用(1启用/0停用)' }) enabled: boolean;
+  /** 公开状态页开关：默认关；开了才出现在免登录 /status 与页脚徽章（不暴露 target） */
+  @Column({ name: 'is_public', type: 'tinyint', width: 1, default: 0, comment: '是否公开到状态页(1公开/0私有,默认私有)' }) isPublic: boolean;
+  @Column({ name: 'group_name', type: 'varchar', length: 64, nullable: true, comment: '状态页分组名(空=未分组)' }) groupName: string | null;
+  @Column({ name: 'sort_order', type: 'int', default: 0, comment: '排序权重(小在前)' }) sortOrder: number;
   @Column({ name: 'last_status', type: 'varchar', length: 16, default: 'unknown', comment: '最近状态(up正常/down不可用/unknown未知)' }) lastStatus: ServiceStatus;
   @Column({ name: 'last_latency_ms', type: 'int', nullable: true, comment: '最近延迟(毫秒)' }) lastLatencyMs: number | null;
   @Column({ name: 'last_message', type: 'varchar', length: 512, nullable: true, comment: '最近检查信息' }) lastMessage: string | null;
@@ -45,6 +49,8 @@ export class ServiceMonitor {
   /** ssl 型：证书到期时间（检查时落库，前端算剩余天数） */
   @Column({ name: 'recent_checks', type: 'text', nullable: true, comment: '最近30次检查JSON([{ts,status,latencyMs}],信号灯圆点)' }) recentChecks: string | null;
   @Column({ name: 'ssl_expires_at', type: 'datetime', precision: 6, nullable: true, comment: 'SSL证书到期时间' }) sslExpiresAt: Date | null;
+  /** 每小时聚合（状态页信号条）：[{hour,up,down,latencySum,latencyCount}]，保留最近 72 小时 */
+  @Column({ name: 'hourly_checks', type: 'text', nullable: true, comment: '每小时检查聚合JSON([{hour,up,down,latencySum,latencyCount}],状态页信号条)' }) hourlyChecks: string | null;
   @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
 }

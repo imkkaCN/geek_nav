@@ -13,6 +13,7 @@ import { ApiError } from '@/api/client'
 import type { ServerDto } from '@/api/types'
 import { nezhaApi, type AlertBinding } from '@/api/nezha'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -343,7 +344,9 @@ export default function MonitorPage() {
       <div className="text-[12.5px] text-faint">{label}</div>
       <div className="text-[17px] leading-[1.25] font-bold tabular-nums">{value}</div>
       {bar == null ? <div className="my-1 h-1.5" /> : meter(bar)}
-      <div className="truncate text-[12.5px] text-faint" title={subTitle || sub}>{sub}</div>
+      <Hint label={subTitle || sub}>
+        <div className="truncate text-[12.5px] text-faint">{sub}</div>
+      </Hint>
     </div>
   )
 
@@ -456,8 +459,8 @@ export default function MonitorPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'server' | 'service')} className="mb-3.5">
         <TabsList aria-label="监控类型" className="h-11 max-w-full">
-          <TabsTrigger value="server" className="rounded-full px-[18px] text-[13.5px]">服务器监控</TabsTrigger>
-          <TabsTrigger value="service" className="rounded-full px-[18px] text-[13.5px]">服务监控</TabsTrigger>
+          <TabsTrigger value="server" className="rounded-md px-[18px] text-[13.5px]">服务器监控</TabsTrigger>
+          <TabsTrigger value="service" className="rounded-md px-[18px] text-[13.5px]">服务监控</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -550,7 +553,7 @@ export default function MonitorPage() {
               }}>
                 <TabsList aria-label="时间范围" className="h-9 max-w-full flex-wrap">
                   {RANGE_OPTIONS.map((r) => (
-                    <TabsTrigger key={r.value} value={r.value} className="rounded-full px-3 text-[13.5px]">
+                    <TabsTrigger key={r.value} value={r.value} className="rounded-md px-3 text-[13.5px]">
                       {r.label}
                     </TabsTrigger>
                   ))}

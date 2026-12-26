@@ -9,6 +9,7 @@ import {
 import { errMsg } from '@/utils/permissions'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { ConfirmDialog, Spinner } from '@/components/ops/shared'
 
 /** 个人中心 · 导入导出（对齐 Vue BackupPanel）：JSON 备份，凭据不导出 */
@@ -85,22 +86,22 @@ export default function BackupPanel({ embedded = false }: { embedded?: boolean }
         <Button disabled={busy} onClick={exportBackup}>
           {busy && <Spinner />}导出备份 JSON
         </Button>
-        <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-[13.5px] font-semibold whitespace-nowrap shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
+        <Label className="font-normal inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-[13.5px] font-semibold whitespace-nowrap shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
           选择备份文件导入
           <input type="file" accept="application/json,.json" hidden
             onChange={(e) => {
               void onPickFile(e.target.files?.[0])
               e.target.value = ''
             }} />
-        </label>
-        <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-[13.5px] font-semibold whitespace-nowrap shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
+        </Label>
+        <Label className="font-normal inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-[13.5px] font-semibold whitespace-nowrap shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
           导入浏览器书签 HTML
           <input type="file" accept="text/html,.html,.htm" hidden
             onChange={(e) => {
               void onPickBookmarks(e.target.files?.[0])
               e.target.value = ''
             }} />
-        </label>
+        </Label>
       </div>
       <p className="text-[13.5px] leading-[1.7] text-muted-foreground">
         浏览器书签管理器导出 HTML 后选择文件：顶层文件夹转为分组、子文件夹转为文件夹，全部私有，同链接跳过。

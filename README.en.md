@@ -106,7 +106,13 @@ Author：**imkkaCN** · [Repository](https://github.com/imkkaCN/geek_nav) · [Au
 
 ## ❤️ Thanks
 
-The navigation form was inspired by excellent self-hosted panels such as [Sun-Panel](https://github.com/hslr-s/sun-panel).
+Form and features were inspired by these excellent open-source projects; the code is an independent implementation:
+
+- [Sun-Panel](https://github.com/hslr-s/sun-panel) — self-hosted navigation panel form
+- [Nezha](https://github.com/naiba/nezha) — server / service monitoring and alerting form
+- [Uptime Kuma](https://github.com/louislam/uptime-kuma) — public status page and status badge form
+
+UI built on: [shadcn/ui](https://ui.shadcn.com), [Animate UI](https://animate-ui.com), [Cult UI](https://www.cult-ui.com), [Radix UI](https://www.radix-ui.com), [Motion](https://motion.dev), [Lucide](https://lucide.dev), [Tailwind CSS](https://tailwindcss.com).
 
 ## 📄 License
 

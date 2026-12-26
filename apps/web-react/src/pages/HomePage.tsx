@@ -17,6 +17,7 @@ import type { NavGroup, NavItem } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle,
 } from '@/components/ui/dialog'
@@ -63,14 +64,16 @@ export default function HomePage() {
     const g = t(h < 6 ? 'greetingLate' : h < 9 ? 'greetingMorning' : h < 12 ? 'greetingForenoon' : h < 14 ? 'greetingNoon' : h < 18 ? 'greetingAfternoon' : 'greetingEvening')
     const name = (user?.nickname || user?.username || '').trim()
     const sub = settings.heroSubtitle || t('heroSub')
-    // 登录后带用户名（下午好，alice。…），访客不带
-    return name
-      ? `${g}${locale === 'zh' ? '，' : ', '}${name}${locale === 'zh' ? '。' : '. '}${sub}`
-      : `${g}${locale === 'zh' ? '。' : '. '}${sub}`
-  }, [now, t, locale, settings.heroSubtitle, user])
+    // 问候语/副标题可分别在设置里隐藏；都关则整行不显示
+    const greet = settings.homeHero.greeting
+      ? (name ? `${g}${locale === 'zh' ? '，' : ', '}${name}` : g) : ''
+    const subtitle = settings.homeHero.subtitle ? sub : ''
+    if (greet && subtitle) return `${greet}${locale === 'zh' ? '。' : '. '}${subtitle}`
+    return greet || subtitle
+  }, [now, t, locale, settings.heroSubtitle, settings.homeHero, user])
   const [hitokoto, setHitokoto] = useState<{ text: string; from: string } | null>(null)
   useEffect(() => {
-    if (!settings.hitokotoEnabled) { setHitokoto(null); return }
+    if (!settings.hitokotoEnabled || !settings.homeHero.hitokoto) { setHitokoto(null); return }
     let alive = true
     void (async () => {
       try {
@@ -81,7 +84,7 @@ export default function HomePage() {
       } catch { /* 一言拉取失败不阻塞主页 */ }
     })()
     return () => { alive = false }
-  }, [settings.hitokotoEnabled, settings.hitokotoApi])
+  }, [settings.hitokotoEnabled, settings.hitokotoApi, settings.homeHero.hitokoto])
   const intl = LOCALES.find((l) => l.v === locale)?.intl ?? 'zh-CN'
   const clockText = now.toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit', hour12: false })
   const dateText = locale === 'zh' ? `${now.getMonth() + 1}月${now.getDate()}日周${'日一二三四五六'[now.getDay()]}`
@@ -199,6 +202,8 @@ export default function HomePage() {
 
   const manageableGroups = useMemo(
     () => nav.groups.filter((g) => canManage(g, user)), [nav.groups, user])
+  // 搜索只在 SearchBox 弹框出结果，内容区不联动过滤
+  const displayGroups = nav.groups
   const findGroupIn = (groups: NavGroup[], id: string) => groups.find((g) => g.id === id)
   function findItemIn(groups: NavGroup[], id: string) {
     for (const group of groups) {
@@ -907,7 +912,7 @@ export default function HomePage() {
     { key: 'pins', label: t('pinned'), items: pinnedItems },
     { key: 'recent', label: t('recent'), items: recentItems },
     { key: 'frequent', label: t('frequent'), items: frequentItems },
-  ].filter((s) => s.items.length)
+  ].filter((s) => s.items.length && settings.homeSections[s.key as keyof typeof settings.homeSections])
 
   return (
     <NavMenuContext.Provider value={navMenuActions}>
@@ -923,7 +928,7 @@ export default function HomePage() {
           <h1 className="mt-2.5 text-[32px] tracking-[-.03em] max-sm:text-[30px]">
             {settings.siteTitle || '极客导航'}
           </h1>
-          <p className="mt-2 text-[15px] text-muted-foreground">{greeting}</p>
+          {greeting && <p className="mt-2 text-[15px] text-muted-foreground">{greeting}</p>}
           {hitokoto && (
             <p data-hitokoto data-no-i18n className="mx-auto mt-5 mb-5 max-w-[640px] text-[13.5px] leading-relaxed text-faint">
               {hitokoto.text}{hitokoto.from ? <span> —— {hitokoto.from}</span> : null}
@@ -953,12 +958,14 @@ export default function HomePage() {
                 className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface py-1 pr-1.5 pl-3.5 text-[13.5px]">
                 <a href={itemHref(item)} target="_blank" rel="noopener" data-personal-id={item.id}
                   className="hit-44 inline-flex min-h-8 items-center">{item.title}</a>
-                <button type="button" aria-label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
-                  title={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
-                  className={`hit-44 grid size-8 cursor-pointer place-items-center rounded-md ${pinnedIds.has(item.id) ? 'text-brand' : 'text-faint'}`}
-                  onClick={() => void togglePin(item)}>
-                  <Pin size={13} strokeWidth={2.2} fill={pinnedIds.has(item.id) ? 'currentColor' : 'none'} />
-                </button>
+                <Hint label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}>
+                  <Button type="button" variant="ghost" size="icon-sm"
+                    aria-label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
+                    className={`hit-44 size-8 hover:bg-transparent ${pinnedIds.has(item.id) ? 'text-brand hover:text-brand' : 'text-faint'}`}
+                    onClick={() => void togglePin(item)}>
+                    <Pin size={13} strokeWidth={2.2} fill={pinnedIds.has(item.id) ? 'currentColor' : 'none'} />
+                  </Button>
+                </Hint>
               </span>
               )
               return ownerGroup
@@ -1011,7 +1018,7 @@ export default function HomePage() {
           onDragStart={onDragStart} onDragMove={onDragMove}
           onDragOver={() => { /* 手动排序，不用乐观更新 */ }}
           onDragEnd={(e) => void onDragEnd(e)}>
-          {nav.groups.map((g, gi) => (
+          {displayGroups.map((g, gi) => (
             <SortableWrap key={g.id} id={`group-${g.id}`} index={gi}
               group="nav-groups" type="nav-group"
               disabledDrag={!nav.editMode || !canManage(g, user)}>

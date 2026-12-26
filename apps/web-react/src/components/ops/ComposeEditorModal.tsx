@@ -7,6 +7,7 @@ import {
 import { ApiError } from '@/api/client'
 import type { ServerDto } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -188,7 +189,7 @@ export default function ComposeEditorModal({ mode, serverId, servers, stack, sca
         {loading
           ? <p className="text-[13.5px] text-muted-foreground">正在读取 Compose 文件…</p>
           : error
-            ? <div role="alert" className="rounded-xl border border-bad/45 bg-bad/[0.08] px-3.5 py-2.5 text-[13.5px]">{error}</div>
+            ? <Alert variant="destructive" className="rounded-xl border-bad/45 bg-bad/[0.08] px-3.5 py-2.5"><AlertDescription className="text-[13.5px]">{error}</AlertDescription></Alert>
             : <>
               {mode === 'create' ? <>
                 <div className="mb-2 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -275,19 +276,21 @@ export default function ComposeEditorModal({ mode, serverId, servers, stack, sca
                 缩进用空格不要用 Tab；.env 每行 KEY=VALUE。校验会真跑 docker compose config，不通过不会保存。
               </p>
               {errors.length > 0 && (
-                <div role="alert" className="mt-2.5 rounded-xl border border-bad/45 bg-bad/[0.08] px-3.5 py-2.5 text-[13.5px]">
-                  <strong>校验/保存未通过：</strong>
-                  <pre className="mt-1.5 font-mono text-[12.5px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {errors.join('\n')}
-                  </pre>
-                </div>
+                <Alert variant="destructive" className="mt-2.5 rounded-xl border-bad/45 bg-bad/[0.08] px-3.5 py-2.5">
+                  <AlertDescription className="w-full justify-items-stretch text-[13.5px]">
+                    <strong>校验/保存未通过：</strong>
+                    <pre className="mt-1.5 font-mono text-[12.5px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {errors.join('\n')}
+                    </pre>
+                  </AlertDescription>
+                </Alert>
               )}
               {mode === 'create' && (
-                <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-[13.5px]">
+                <Label className="font-normal mt-3 flex cursor-pointer items-center gap-2.5 text-[13.5px]">
                   <Checkbox checked={deployAfter} aria-label="创建后立即部署"
                     onCheckedChange={(v) => setDeployAfter(v === true)} />
                   创建后立即部署（docker compose up -d）
-                </label>
+                </Label>
               )}
             </>}
       </div>

@@ -8,6 +8,7 @@ import {
 } from '@/utils/agent'
 import { CopyButton } from '@/components/common/CopyButton'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { OpsDialog } from './shared'
 
@@ -52,24 +53,25 @@ export default function AgentInstallModal({ serverName, token, agentPublicUrl, a
         复制到被管机器执行（只粘贴到自己的机器，不懂别复制）。没装 python3 时执行中会让你选：装 python3 或静态二进制（不用 python）；没 curl/wget 也会让你选：装 curl 或装 wget；没 crontab 也会让你选：装 cron 或登录自启。复制按钮没反应就点下面文本框全选手动复制。
       </p>
       {!configured ? (
-        <div role="alert"
-          className="rounded-xl border border-warn/55 bg-warn/[0.08] px-3.5 py-3 text-[13.5px]">
-          服务端未配置 Agent 直连地址（AGENT_PUBLIC_URL），配置并重启后重试。
-        </div>
+        <Alert className="rounded-xl border-warn/55 bg-warn/[0.08] px-3.5 py-3">
+          <AlertDescription className="text-[13.5px] text-foreground">
+            服务端未配置 Agent 直连地址（AGENT_PUBLIC_URL），配置并重启后重试。
+          </AlertDescription>
+        </Alert>
       ) : (
         <>
           <Tabs value={mode} onValueChange={(v) => setMode(v as 'host' | 'container')}
             className="mb-3">
-            <TabsList aria-label="安装方式" className="rounded-full">
-              <TabsTrigger value="host" className="rounded-full px-4">宿主安装</TabsTrigger>
-              <TabsTrigger value="container" className="rounded-full px-4">容器</TabsTrigger>
+            <TabsList aria-label="安装方式" className="rounded-md">
+              <TabsTrigger value="host" className="rounded-md px-4">宿主安装</TabsTrigger>
+              <TabsTrigger value="container" className="rounded-md px-4">容器</TabsTrigger>
             </TabsList>
           </Tabs>
           {agentLanUrl && (
             <Tabs value={net} onValueChange={(v) => setNet(v as 'lan' | 'public')} className="mb-3">
-              <TabsList aria-label="连接地址" className="rounded-full">
-                <TabsTrigger value="public" className="rounded-full px-4">公网</TabsTrigger>
-                <TabsTrigger value="lan" className="rounded-full px-4">内网</TabsTrigger>
+              <TabsList aria-label="连接地址" className="rounded-md">
+                <TabsTrigger value="public" className="rounded-md px-4">公网</TabsTrigger>
+                <TabsTrigger value="lan" className="rounded-md px-4">内网</TabsTrigger>
               </TabsList>
             </Tabs>
           )}
@@ -113,9 +115,9 @@ export function AgentUninstallModal({ serverName, onClose }: {
       </p>
       <Tabs value={mode} onValueChange={(v) => setMode(v as 'host' | 'container')}
         className="mb-3">
-        <TabsList aria-label="卸载方式" className="rounded-full">
-          <TabsTrigger value="host" className="rounded-full px-4">宿主安装版</TabsTrigger>
-          <TabsTrigger value="container" className="rounded-full px-4">容器版</TabsTrigger>
+        <TabsList aria-label="卸载方式" className="rounded-md">
+          <TabsTrigger value="host" className="rounded-md px-4">宿主安装版</TabsTrigger>
+          <TabsTrigger value="container" className="rounded-md px-4">容器版</TabsTrigger>
         </TabsList>
       </Tabs>
       <Textarea readOnly spellCheck={false} aria-label="卸载命令（点一下全选，手动复制）"

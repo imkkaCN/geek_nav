@@ -8,6 +8,7 @@ import { errMsg } from '@/utils/permissions'
 import { toast } from '@/components/common/toast'
 import { AppSelect, Field } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
@@ -215,10 +216,11 @@ export default function ChannelManager() {
                   <Badge variant="outline" className="border-warn/45 text-warn">邮件未配置</Badge>
                 )}
                 {!c.enabled && <Badge variant="outline">已停用</Badge>}
-                <span title={c.url}
-                  className="min-w-0 flex-[1_1_140px] truncate text-[12.5px] text-muted-foreground max-sm:flex-basis-full">
-                  {c.url}
-                </span>
+                <Hint label={c.url}>
+                  <span className="min-w-0 flex-[1_1_140px] truncate text-[12.5px] text-muted-foreground max-sm:flex-basis-full">
+                    {c.url}
+                  </span>
+                </Hint>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex w-32 shrink-0 max-sm:w-[118px]">

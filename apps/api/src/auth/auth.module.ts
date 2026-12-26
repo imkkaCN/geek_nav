@@ -8,10 +8,11 @@ import { GoogleService } from './google.service';
 import { GithubService } from './github.service';
 import { PasskeyService } from './passkey.service';
 import { MailerService } from './mailer.service';
+import { OidcService } from './oidc.service';
 @Module({
   imports: [TypeOrmModule.forFeature([User, PasskeyCredential, SiteMeta])],
   controllers: [AuthController],
-  providers: [AuthService, EmailCodeService, GoogleService, GithubService, PasskeyService, MailerService],
+  providers: [AuthService, EmailCodeService, GoogleService, GithubService, PasskeyService, MailerService, OidcService],
   exports: [AuthService],
 })
 export class AuthModule {}

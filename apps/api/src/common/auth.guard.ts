@@ -10,6 +10,8 @@ export const SESSION_COOKIE = 'hn_session';
 export const RequireAuth = () => SetMetadata('requireAuth', true);
 export const Roles = (...roles: string[]) => SetMetadata('roles', roles);
 export const CurrentUser = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest().user ?? null);
+/** 当前本地会话的哈希（OIDC token 按会话隔离存取用，不暴露明文 token） */
+export const SessionHash = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest().sessionHash as string | undefined);
 
 /** 全局守卫：解析 httpOnly cookie -> Redis 会话 -> req.user；@RequireAuth/@Roles 决定是否拒绝。访客路由不拒绝。 */
 @Injectable()
@@ -19,7 +21,9 @@ export class AuthGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
     req.user = null;
+    req.sessionHash = undefined;
     const token = req.cookies?.[SESSION_COOKIE];
+    if (token) req.sessionHash = sha256Hex(token);
     if (token) {
       const uid = await this.redis.get(`sess:${sha256Hex(token)}`); // 键为 token 哈希，不存明文
       if (uid) req.user = (await this.users.findOne({ where: { id: parseInt(uid, 10) } })) ?? null;

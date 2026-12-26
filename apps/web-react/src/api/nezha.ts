@@ -1,5 +1,5 @@
 import { apiFetch, jsonBody } from './client'
-export interface ServiceMonitor { id:number; name:string; iconUrl?:string|null; type:string; target:string; port:number|null; intervalSec:number; enabled:boolean; lastStatus:string|null; lastLatencyMs:number|null; lastMessage:string|null; lastCheckedAt:string|null; sslExpiresAt:string|null; recentChecks?:Array<{ts:string;status:string;latencyMs:number|null}> }
+export interface ServiceMonitor { id:number; name:string; iconUrl?:string|null; type:string; target:string; port:number|null; intervalSec:number; enabled:boolean; isPublic?:boolean; groupName?:string|null; sortOrder?:number; lastStatus:string|null; lastLatencyMs:number|null; lastMessage:string|null; lastCheckedAt:string|null; sslExpiresAt:string|null; recentChecks?:Array<{ts:string;status:string;latencyMs:number|null}> }
 /** 通知渠道适用范围：服务器告警 / 服务告警 / 两者（无单项绑定时的全局分流） */
 export type NotifyScope = 'server' | 'service' | 'both'
 export type NotifyChannelType = 'bark' | 'telegram' | 'webhook' | 'email'
@@ -42,6 +42,7 @@ export const nezhaApi = {
     upsert: (b:UpsertBindingInput) => apiFetch<AlertBinding>('/nezha/bindings',{method:'PUT',...jsonBody(b as unknown as Record<string,unknown>)}),
     remove: (id:number) => apiFetch<{ok:true}>(`/nezha/bindings/${id}`,{method:'DELETE'}),
   },
+  statusSlug: async () => (await apiFetch<{ slug:string }>('/nezha/status-slug')).slug,
   alertConfig: () => apiFetch<AlertConfig>('/nezha/alert-config'),
   /** 部分更新：服务器区/服务区各自只提交本区字段，避免互相覆盖 */
   saveAlertConfig: (b:Partial<AlertConfig>) => apiFetch<AlertConfig>('/nezha/alert-config',{method:'PUT',...jsonBody(b as Record<string,unknown>)}),

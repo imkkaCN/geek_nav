@@ -8,6 +8,8 @@ import { useAuthStore } from '@/stores/auth'
 import { canManage } from '@/utils/permissions'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Separator } from '@/components/ui/separator'
+import { Hint } from '@/components/common/hint'
 import LinkCard from './LinkCard'
 import FolderCard from './FolderCard'
 import SortableWrap from './SortableWrap'
@@ -62,7 +64,7 @@ export default function GroupSection(props: GroupSectionProps) {
   const layout = useSettingsStore((s) => s.layout)
   const collapsedIds = useSettingsStore((s) => s.collapsedGroupIds)
   const toggleGroupCollapsed = useSettingsStore((s) => s.toggleGroupCollapsed)
-  // 编辑模式强制展开（要能管理卡片），折叠状态保留、退出编辑恢复
+  // 编辑时强制展开，折叠状态保留、退出恢复；搜索不联动内容区
   const collapsed = !editMode && collapsedIds.includes(Number(group.id))
   const user = useAuthStore((s) => s.user)
   const groupManageable = canManage(group, user)
@@ -87,34 +89,37 @@ export default function GroupSection(props: GroupSectionProps) {
       <NavContextMenu target={{ kind: 'group', group }}>
       <div className="relative mb-3.5 flex h-[38px] flex-nowrap items-center gap-2.5">
         <h2 className="flex h-[38px] min-w-0 shrink-0 items-center gap-2 text-[17px] leading-[38px] tracking-[-.01em]">
-          <button type="button" ref={handleRef}
-            disabled={!(editMode && groupManageable)}
-            data-group-handle={group.id}
-            aria-label="拖动调整分组顺序" title="拖动调整分组顺序"
-            className={`group-handle -mr-1 -ml-1.5 grid h-[38px] w-[26px] shrink-0 touch-none place-items-center rounded-[10px] text-faint hover:text-brand active:cursor-grabbing ${editMode && groupManageable ? 'cursor-grab' : 'invisible pointer-events-none'}`}>
-            <GripVertical size={16} />
-          </button>
+          <Hint label="拖动调整分组顺序">
+            <Button type="button" variant="ghost" ref={handleRef}
+              disabled={!(editMode && groupManageable)}
+              data-group-handle={group.id}
+              aria-label="拖动调整分组顺序"
+              className={`group-handle -mr-1 -ml-1.5 h-[38px] w-[26px] shrink-0 touch-none rounded-[10px] px-0 text-faint hover:bg-transparent hover:text-brand active:cursor-grabbing ${editMode && groupManageable ? 'cursor-grab' : 'invisible pointer-events-none'}`}>
+              <GripVertical size={16} />
+            </Button>
+          </Hint>
           <GroupIcon icon={group.icon} />
           <span data-no-i18n>{group.name}</span>
           <span data-group-count={group.id} className="rounded-full border border-border px-[9px] py-px text-[12.5px] font-normal text-faint">
             {countGroupTags(group)}
           </span>
-          <Button type="button" size="icon" variant="ghost" data-group-collapse={group.id}
-            aria-expanded={!collapsed} aria-label={collapsed ? '展开分组' : '折叠分组'}
-            title={collapsed ? '展开分组' : '折叠分组'}
-            className="hit-44 -ml-1 size-[30px] shrink-0 rounded-full text-faint hover:text-foreground"
-            onClick={() => toggleGroupCollapsed(Number(group.id))}>
-            <ChevronDown size={17} className={`transition-transform duration-200 ${collapsed ? '-rotate-90' : ''}`} />
-          </Button>
+          <Hint label={collapsed ? '展开分组' : '折叠分组'}>
+            <Button type="button" size="icon" variant="ghost" data-group-collapse={group.id}
+              aria-expanded={!collapsed} aria-label={collapsed ? '展开分组' : '折叠分组'}
+              className="hit-44 -ml-1 size-[30px] shrink-0 rounded-full text-faint hover:text-foreground"
+              onClick={() => toggleGroupCollapsed(Number(group.id))}>
+              <ChevronDown size={17} className={`transition-transform duration-200 ${collapsed ? '-rotate-90' : ''}`} />
+            </Button>
+          </Hint>
           {editMode && (
             <Badge variant="outline" className="rounded-full font-normal text-muted-foreground">
               {group.visibility === 'public' ? '公共' : '私有'}
             </Badge>
           )}
         </h2>
-        <span aria-hidden className="h-px min-w-6 flex-1 bg-border" />
+        <Separator aria-hidden className="min-w-6 flex-1" />
         {editMode && (
-          <div className="glass-panel absolute top-1/2 right-0 z-[6] flex max-w-[78vw] -translate-y-1/2 flex-nowrap gap-1 overflow-x-auto rounded-full p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="glass-panel absolute top-1/2 right-0 z-[6] flex max-w-[78vw] -translate-y-1/2 flex-nowrap gap-1 overflow-x-auto rounded-md p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {groupManageable && (
               <Button size="sm" variant="ghost" className="h-[26px] shrink-0 px-[9px] text-[12.5px] whitespace-nowrap"
                 onClick={() => props.onAddItem(group)}>＋ 链接</Button>

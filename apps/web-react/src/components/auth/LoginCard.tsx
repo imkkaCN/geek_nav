@@ -1,45 +1,84 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { Fingerprint, LoaderCircle } from 'lucide-react'
+import { Fingerprint } from 'lucide-react'
 import * as authApi from '@/api/auth'
 import type { AuthUser } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { hideAuthTransition, showAuthTransition } from '@/stores/transition'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
+import { Spinner } from '@/components/ui/spinner'
+import { Hint } from '@/components/common/hint'
+import { SegControl } from '@/components/common/form'
 
 /**
- * 登录卡片（登录页与顶栏弹窗共用）：邮箱密码 / 邮箱验证码 / Google / GitHub / Passkey。
+ * 登录卡片（登录页与顶栏弹窗共用）：先输邮箱，下一步选密码或验证码；另有 Google / GitHub / Passkey。
  * 验证码与 OAuth 未注册自动建号；邮箱密码供管理员首启账号与已设密码用户。
+ * 配置了 OIDC 单点登录时不显示任何中间卡：打开即经全屏过渡遮罩直跳
+ * IdP，忘记密码在 IdP 登录页操作。providers 首帧读缓存，无缓存时
+ * 遮罩盖住加载态，确定本地后才淡出露出本地卡片。
+ * 本地模式忘记密码走邮箱验证码重置（/auth/password/reset）。
  * initialMode 仅保留兼容旧调用方，不再切换注册表单。
  */
-export default function LoginCard({ onDone, className = '' }: {
+export default function LoginCard({ onDone, className = '', redirect }: {
   initialMode?: 'login' | 'register'
   onDone: () => void
   className?: string
+  redirect?: string
 }) {
   const setUser = useAuthStore((s) => s.setUser)
   const refresh = useAuthStore((s) => s.refresh)
-  const [providers, setProviders] = useState<Awaited<ReturnType<typeof authApi.fetchProviders>>>(null)
+  // undefined=尚不知道是否 OIDC（无缓存且接口未回），null=接口失败（回退本地卡）
+  const [providers, setProviders] = useState<Awaited<ReturnType<typeof authApi.fetchProviders>> | undefined>(
+    () => authApi.readProvidersCache() ?? undefined)
+  const [view, setView] = useState<'login' | 'reset'>('login')
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
   const [countdown, setCountdown] = useState(0)
   const timer = useRef<number | undefined>(undefined)
-  const [pwEmail, setPwEmail] = useState('')
+  const [email, setEmail] = useState('')
+  const [step, setStep] = useState<1 | 2>(1)
+  const [method, setMethod] = useState<'password' | 'code'>('password')
   const [pw, setPw] = useState('')
-  const [codeEmail, setCodeEmail] = useState('')
   const [code, setCode] = useState('')
+  const [resetEmail, setResetEmail] = useState('')
+  const [resetCode, setResetCode] = useState('')
+  const [newPw, setNewPw] = useState('')
+  const [confirmPw, setConfirmPw] = useState('')
 
   const emailConfigured = providers?.emailCode.configured === true
   const googleConfigured = providers?.google.configured === true
   const githubConfigured = providers?.github?.configured === true
+  const oidcConfigured = providers?.oidc?.configured === true
 
   useEffect(() => {
-    void authApi.fetchProviders().then(setProviders)
+    // 接口失败且已有缓存时保留缓存卡片，不闪回本地卡
+    void authApi.fetchProviders().then((r) => setProviders((prev) => r ?? prev ?? null))
     return () => window.clearInterval(timer.current)
   }, [])
+
+  // 无缓存加载中：全屏遮罩盖住弹窗/登录页，确定后淡出；关弹窗时撤掉遮罩
+  const providersKnown = providers !== undefined
+  useEffect(() => {
+    if (!providersKnown) showAuthTransition('加载中…')
+    else if (!oidcConfigured) hideAuthTransition()
+  }, [providersKnown, oidcConfigured])
+  useEffect(() => () => hideAuthTransition(), [])
+
+  // OIDC：打开即直跳 IdP，不出中间卡（入口处已拦截时这里是兜底，
+  // 如缓存过期/直达 /login）；遮罩盖住跳转，忘记密码在 IdP 页
+  const oidcJumped = useRef(false)
+  useEffect(() => {
+    if (!oidcConfigured || oidcJumped.current) return
+    oidcJumped.current = true
+    void authApi.startLogin(redirect)
+  }, [oidcConfigured, redirect])
 
   const friendly = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试')
   async function done(user: AuthUser | null) {
@@ -56,29 +95,47 @@ export default function LoginCard({ onDone, className = '' }: {
       })
     }, 1000)
   }
-  async function sendCode() {
+  async function sendCode(email: string) {
     if (sending || countdown > 0) return
-    if (!/^\S+@\S+\.\S+$/.test(codeEmail)) { setNotice('请输入正确的邮箱'); return }
+    if (!/^\S+@\S+\.\S+$/.test(email)) { setNotice('请输入正确的邮箱'); return }
     setSending(true); setNotice('')
     try {
-      await authApi.sendEmailCode(codeEmail)
-      setNotice(/@(gmail|googlemail)\.com$/i.test(codeEmail.trim()) ? '验证码已发送，Gmail 可能拒收，未收到请换邮箱' : '验证码已发送，请查收邮箱')
+      await authApi.sendEmailCode(email)
+      setNotice(/@(gmail|googlemail)\.com$/i.test(email.trim()) ? '验证码已发送，Gmail 可能拒收，未收到请换邮箱' : '验证码已发送，请查收邮箱')
       startCountdown()
     } catch (e) { setNotice(friendly(e)) } finally { setSending(false) }
   }
+  function nextStep() {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setNotice('请输入正确的邮箱'); return }
+    setEmail(email.trim()); setNotice(''); setStep(2)
+  }
   async function loginByPassword() {
-    if (!/^\S+@\S+\.\S+$/.test(pwEmail)) { setNotice('请输入正确的邮箱'); return }
+    if (!/^\S+@\S+\.\S+$/.test(email)) { setNotice('请输入正确的邮箱'); return }
     if (!pw) { setNotice('请输入密码'); return }
     setBusy(true); setNotice('')
-    try { await done(await authApi.loginByPassword(pwEmail, pw)) }
+    try { await done(await authApi.loginByPassword(email, pw)) }
     catch (e) { setNotice(friendly(e)) } finally { setBusy(false) }
   }
   async function loginByCode() {
-    if (!/^\S+@\S+\.\S+$/.test(codeEmail)) { setNotice('请输入正确的邮箱'); return }
+    if (!/^\S+@\S+\.\S+$/.test(email)) { setNotice('请输入正确的邮箱'); return }
     if (!code.trim()) { setNotice('请输入验证码'); return }
     setBusy(true); setNotice('')
-    try { await done(await authApi.loginByEmailCode(codeEmail, code.trim())) }
+    try { await done(await authApi.loginByEmailCode(email, code.trim())) }
     catch (e) { setNotice(friendly(e)) } finally { setBusy(false) }
+  }
+  async function resetPassword() {
+    if (!/^\S+@\S+\.\S+$/.test(resetEmail)) { setNotice('请输入正确的邮箱'); return }
+    if (!/^\d{6}$/.test(resetCode.trim())) { setNotice('请输入 6 位验证码'); return }
+    if (newPw.length < 8) { setNotice('新密码至少 8 位'); return }
+    if (newPw !== confirmPw) { setNotice('两次输入的密码不一致'); return }
+    setBusy(true); setNotice('')
+    try {
+      await authApi.resetPasswordByEmailCode(resetEmail, resetCode.trim(), newPw, confirmPw)
+      setEmail(resetEmail); setPw(''); setStep(2); setMethod('password')
+      setResetCode(''); setNewPw(''); setConfirmPw('')
+      setView('login')
+      setNotice('密码已重置，请使用新密码登录')
+    } catch (e) { setNotice(friendly(e)) } finally { setBusy(false) }
   }
   async function loginByPasskey() {
     setBusy(true); setNotice('')
@@ -100,92 +157,197 @@ export default function LoginCard({ onDone, className = '' }: {
   const subCls = 'text-[13.5px] text-muted-foreground'
   const divider = (text: string) => (
     <div className="flex items-center gap-3 text-[12.5px] text-faint">
-      <span className="h-px flex-1 bg-border" />{text}<span className="h-px flex-1 bg-border" />
+      <Separator className="flex-1" />{text}<Separator className="flex-1" />
+    </div>
+  )
+  const terms = (
+    <p className={`${subCls} text-center`}>
+      登录即代表同意
+      <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《用户协议》</a>
+      与
+      <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《隐私政策》</a>
+      。
+    </p>
+  )
+  const noticeBlock = notice && (
+    <Alert role="status"><AlertDescription className="text-center text-warn">{notice}</AlertDescription></Alert>
+  )
+  const codeField = (id: string, value: string, setValue: (v: string) => void,
+    email: string, onEnter: () => void) => (
+    <div className={fieldCls}>
+      <Label htmlFor={id}>验证码</Label>
+      <span className="flex flex-wrap items-center gap-2">
+        <InputOTP id={id} maxLength={6} inputMode="numeric" autoComplete="one-time-code"
+          aria-label="6 位验证码" value={value}
+          onChange={(v) => setValue(v.replace(/\D/g, ''))}
+          onKeyDown={(e) => { if (e.key === 'Enter') onEnter() }}>
+          <InputOTPGroup>
+            {[0, 1, 2, 3, 4, 5].map((i) => <InputOTPSlot key={i} index={i} />)}
+          </InputOTPGroup>
+        </InputOTP>
+        <Button variant="outline" className="shrink-0" aria-busy={sending}
+          disabled={busy || sending || countdown > 0 || !emailConfigured}
+          onClick={() => void sendCode(email)}>
+          {sending ? <><Spinner aria-hidden />发送中</>
+            : countdown > 0 ? `${countdown}s` : '获取验证码'}
+        </Button>
+      </span>
     </div>
   )
   const googleBtn = googleConfigured ? (
     <Button asChild variant="outline" className="w-full">
-      <a href={authApi.googleLoginUrl()}>
+      <a href={authApi.googleLoginUrl()} onClick={() => showAuthTransition('正在跳转登录…')}>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" /><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-3c-1.1.7-2.5 1.2-4 1.2a7.2 7.2 0 0 1-6.8-5H1.2v3.1A12 12 0 0 0 12 24Z" /><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1Z" /><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2A12 12 0 0 0 1.2 6.6l4 3.1c1-3 3.7-5 6.8-5Z" /></svg>
         使用 Google 登录
       </a>
     </Button>
   ) : (
-    <Button variant="outline" className="w-full" disabled title="服务端未配置 Google OAuth">
-      使用 Google 登录（未配置）
-    </Button>
+    <Hint label="服务端未配置 Google OAuth">
+      <span className="block w-full">
+        <Button variant="outline" className="w-full" disabled>
+          使用 Google 登录（未配置）
+        </Button>
+      </span>
+    </Hint>
   )
   const githubIcon = (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.68 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.68.41.36.77 1.05.77 2.12v3.14c0 .3.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
   )
   const githubBtn = githubConfigured ? (
     <Button asChild variant="outline" className="w-full">
-      <a href={authApi.githubLoginUrl()}>{githubIcon}使用 GitHub 登录</a>
+      <a href={authApi.githubLoginUrl()} onClick={() => showAuthTransition('正在跳转登录…')}>
+        {githubIcon}使用 GitHub 登录
+      </a>
     </Button>
   ) : (
-    <Button variant="outline" className="w-full" disabled title="服务端未配置 GitHub OAuth">
-      {githubIcon}使用 GitHub 登录（未配置）
-    </Button>
+    <Hint label="服务端未配置 GitHub OAuth">
+      <span className="block w-full">
+        <Button variant="outline" className="w-full" disabled>
+          {githubIcon}使用 GitHub 登录（未配置）
+        </Button>
+      </span>
+    </Hint>
   )
+
+  // 尚不知道是否 OIDC：遮罩已盖住全屏，这里只留占位高度，不闪任何卡片内容
+  if (providers === undefined) {
+    return <section aria-hidden className={`min-h-[320px] px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`} />
+  }
+
+  // OIDC：已在直跳 IdP，只留占位（遮罩盖住），不渲染中间卡
+  if (oidcConfigured) {
+    return <section aria-hidden className={`min-h-[320px] px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`} />
+  }
+
+  // 本地忘记密码：邮箱验证码重置
+  if (view === 'reset') {
+    return (
+      <section className={`flex flex-col gap-3.5 px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`}>
+        <h2 className="text-center text-[22px] font-semibold text-foreground">重置密码</h2>
+        <p className={`${subCls} text-center`}>通过邮箱验证码重置密码</p>
+        <div className={fieldCls}>
+          <Label htmlFor="reset-email">邮箱</Label>
+          <Input id="reset-email" type="email" autoComplete="email" placeholder="you@example.com"
+            value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
+        </div>
+        {codeField('reset-code', resetCode, setResetCode, resetEmail, () => void resetPassword())}
+        <div className={fieldCls}>
+          <Label htmlFor="reset-pw">新密码</Label>
+          <Input id="reset-pw" type="password" autoComplete="new-password" placeholder="至少 8 位"
+            value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+        </div>
+        <div className={fieldCls}>
+          <Label htmlFor="reset-pw-confirm">确认新密码</Label>
+          <Input id="reset-pw-confirm" type="password" autoComplete="new-password" placeholder="再次输入新密码"
+            value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void resetPassword() }} />
+        </div>
+        <Button className="w-full" disabled={busy || !emailConfigured} onClick={() => void resetPassword()}>
+          重置密码
+        </Button>
+        {providers && !emailConfigured && (
+          <p className={subCls}>邮箱验证码尚未配置，无法自助重置密码，请联系管理员。</p>
+        )}
+        {noticeBlock}
+        <Button variant="ghost" className="w-full text-muted-foreground hover:text-foreground"
+          onClick={() => { setView('login'); setNotice('') }}>
+          返回登录
+        </Button>
+      </section>
+    )
+  }
 
   return (
     <section className={`flex flex-col gap-3.5 px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`}>
       <h2 className="text-center text-[22px] font-semibold text-foreground">登录</h2>
       <p className={`${subCls} text-center`}>未注册自动建号</p>
-      {googleBtn}
-      {githubBtn}
-      <Button variant="outline" className="w-full" disabled={busy} onClick={() => void loginByPasskey()}>
-        <Fingerprint size={18} aria-hidden />使用 Passkey 登录
-      </Button>
-      {divider('邮箱密码')}
-      <div className={fieldCls}>
-        <Label htmlFor="login-pw-email">邮箱</Label>
-        <Input id="login-pw-email" type="email" autoComplete="email" placeholder="you@example.com"
-          value={pwEmail} onChange={(e) => setPwEmail(e.target.value)} />
-      </div>
-      <div className={fieldCls}>
-        <Label htmlFor="login-pw">密码</Label>
-        <Input id="login-pw" type="password" autoComplete="current-password" placeholder="请输入密码"
-          value={pw} onChange={(e) => setPw(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void loginByPassword() }} />
-      </div>
-      <Button className="w-full" disabled={busy} onClick={() => void loginByPassword()}>
-        登录
-      </Button>
-      {divider('邮箱验证码')}
-      <div className={fieldCls}>
-        <Label htmlFor="login-code-email">邮箱</Label>
-        <Input id="login-code-email" type="email" autoComplete="email" placeholder="you@example.com"
-          value={codeEmail} onChange={(e) => setCodeEmail(e.target.value)} />
-      </div>
-      <div className={fieldCls}>
-        <Label htmlFor="login-code">验证码</Label>
-        <span className="flex gap-2">
-          <Input id="login-code" inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码"
-            className="min-w-0 flex-1" value={code} onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void loginByCode() }} />
-          <Button variant="outline" className="shrink-0" aria-busy={sending}
-            disabled={busy || sending || countdown > 0 || !emailConfigured}
-            onClick={() => void sendCode()}>
-            {sending ? <><LoaderCircle aria-hidden className="size-4 animate-spin" />发送中</>
-              : countdown > 0 ? `${countdown}s` : '获取验证码'}
+      {step === 1 ? (
+        <>
+          <div className={fieldCls}>
+            <Label htmlFor="login-email">邮箱</Label>
+            <Input id="login-email" type="email" autoComplete="email" autoFocus placeholder="you@example.com"
+              value={email} onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') nextStep() }} />
+          </div>
+          <Button className="w-full" disabled={busy} onClick={nextStep}>下一步</Button>
+          {noticeBlock}
+          {divider('或')}
+          {googleBtn}
+          {githubBtn}
+          <Button variant="outline" className="w-full" disabled={busy} onClick={() => void loginByPasskey()}>
+            <Fingerprint size={18} aria-hidden />使用 Passkey 登录
           </Button>
-        </span>
-      </div>
-      <Button className="w-full" disabled={busy || !emailConfigured} onClick={() => void loginByCode()}>
-        登录
-      </Button>
-      {providers && !emailConfigured && (
-        <p className={subCls}>邮箱验证码尚未配置，请使用邮箱密码 / Google / GitHub / Passkey 登录。</p>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface px-3.5 py-2.5">
+            <span className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{email}</span>
+            <button type="button"
+              className="shrink-0 text-[12.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              onClick={() => { setStep(1); setNotice('') }}>
+              更换邮箱
+            </button>
+          </div>
+          <SegControl value={method} ariaLabel="登录方式"
+            onChange={(v) => { setMethod(v); setNotice('') }}
+            options={[
+              { value: 'password', label: '密码登录' },
+              { value: 'code', label: '验证码登录' },
+            ]} />
+          {method === 'password' ? (
+            <>
+              <div className={fieldCls}>
+                <span className="flex items-center justify-between">
+                  <Label htmlFor="login-pw">密码</Label>
+                  <button type="button"
+                    className="text-[12.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    onClick={() => { setResetEmail(email); setNotice(''); setView('reset') }}>
+                    忘记密码？
+                  </button>
+                </span>
+                <Input id="login-pw" type="password" autoComplete="current-password" autoFocus placeholder="请输入密码"
+                  value={pw} onChange={(e) => setPw(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') void loginByPassword() }} />
+              </div>
+              <Button className="w-full" disabled={busy} onClick={() => void loginByPassword()}>登录</Button>
+            </>
+          ) : (
+            <>
+              {codeField('login-code', code, setCode, email, () => void loginByCode())}
+              <Button className="w-full" disabled={busy || !emailConfigured} onClick={() => void loginByCode()}>登录</Button>
+              {providers && !emailConfigured && (
+                <p className={subCls}>邮箱验证码尚未配置，请使用密码登录。</p>
+              )}
+            </>
+          )}
+          {noticeBlock}
+          <Button variant="ghost" className="w-full text-muted-foreground hover:text-foreground"
+            onClick={() => { setStep(1); setNotice('') }}>
+            返回上一步
+          </Button>
+        </>
       )}
-      {notice && <p role="status" className="text-center text-[13.5px] text-warn">{notice}</p>}
-      <p className={`${subCls} text-center`}>
-        登录即代表同意
-        <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《用户协议》</a>
-        与
-        <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《隐私政策》</a>
-        。
-      </p>
+      {terms}
     </section>
   )
 }

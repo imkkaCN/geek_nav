@@ -1,13 +1,27 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, CornerDownLeft, Globe, Search, X } from 'lucide-react'
 import { useSettingsStore } from '@/stores/settings'
+import { useNavStore } from '@/stores/nav'
+import type { NavItem } from '@/api/types'
 import EngineLogo from './EngineLogo'
+import ItemIcon from './ItemIcon'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Hint } from '@/components/common/hint'
 import { useT } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 
-/** 引擎按钮只显示 logo，名称仅在下拉与 aria 中出现；回车直达所选引擎（不筛选卡片） */
+/**
+ * Spotlight 式搜索：聚焦放大 + 背景虚化，输入即在玻璃浮层里出收藏结果
+ * （本地数据平铺标签，不展示文件夹），浮层底部单独一行网页搜索；
+ * ↑↓ 选择（收藏结果与网页行），回车打开选中项，未选时回车走所选引擎，
+ * Esc 关闭浮层/清空。结果只在弹框展示，首页内容区不联动。
+ */
 const engines = [
   { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=' },
   { id: 'bing', name: 'Bing 必应', url: 'https://www.bing.com/search?q=' },
@@ -17,23 +31,56 @@ const engines = [
 
 export default function SearchBox() {
   const engineId = useSettingsStore((s) => s.engine)
+  const linkMode = useSettingsStore((s) => s.linkMode)
   const update = useSettingsStore((s) => s.update)
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(false)
+  const query = useNavStore((s) => s.searchQuery)
+  const setQuery = useNavStore((s) => s.setSearchQuery)
+  const groups = useNavStore((s) => s.groups)
+  const [focused, setFocused] = useState(false)
+  const [sel, setSel] = useState(-1) // -1 未选（回车网页搜索），0..n-1 收藏，n 网页行
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const t = useT()
   const engine = engines.find((e) => e.id === engineId) || engines[0]
+  const q = query.trim().toLowerCase()
+  const open = focused && !!q
 
-  function submit() {
-    const q = query.trim()
-    if (!q) return
-    window.open(engine.url + encodeURIComponent(q), '_blank', 'noopener')
+  const results = useMemo(() => {
+    if (!q) return []
+    const hit = (i: NavItem) =>
+      [i.title, i.description, i.url, i.lanUrl].some((v) => v?.toLowerCase().includes(q))
+    const seen = new Set<string>()
+    const out: Array<{ item: NavItem; group: string }> = []
+    for (const g of groups) {
+      const groupHit = g.name.toLowerCase().includes(q)
+      for (const i of g.items) {
+        const cands = i.type === 'folder'
+          ? (groupHit || hit(i) ? i.children : i.children.filter(hit))
+          : (groupHit || hit(i) ? [i] : [])
+        for (const c of cands) {
+          if (seen.has(c.id)) continue
+          seen.add(c.id)
+          out.push({ item: c, group: g.name })
+        }
+      }
+    }
+    return out.slice(0, 8)
+  }, [groups, q])
+
+  useEffect(() => { setSel(-1) }, [q])
+
+  const hrefOf = (i: NavItem) =>
+    linkMode === 'lan' ? i.lanUrl || i.url : i.url || i.lanUrl || ''
+  function submitWeb() {
+    const text = query.trim()
+    if (!text) return
+    window.open(engine.url + encodeURIComponent(text), '_blank', 'noopener')
+  }
+  function openItem(i: NavItem) {
+    const href = hrefOf(i)
+    if (href) window.open(href, '_blank', 'noopener')
   }
   useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
     const onSlash = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
       const el = document.activeElement as HTMLElement | null
@@ -41,53 +88,136 @@ export default function SearchBox() {
       e.preventDefault()
       inputRef.current?.focus()
     }
-    document.addEventListener('click', onDocClick)
     document.addEventListener('keydown', onSlash)
-    return () => {
-      document.removeEventListener('click', onDocClick)
-      document.removeEventListener('keydown', onSlash)
-    }
+    return () => document.removeEventListener('keydown', onSlash)
   }, [])
 
+  const rowCls = (active: boolean) => cn(
+    'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
+    active ? 'bg-foreground text-background' : 'hover:bg-surface-2')
+
   return (
-    <div ref={rootRef}
-      className="glass-panel relative z-[45] mx-auto mt-6 mb-1.5 flex w-full max-w-[680px] items-center gap-2 rounded-lg px-2 py-1 focus-within:border-foreground focus-within:ring-[3px] focus-within:ring-brand-soft">
-      <div className="relative shrink-0">
-        <button type="button" aria-label={`搜索引擎：${engine.name}，点击切换`} title={engine.name}
-          aria-expanded={open} onClick={() => setOpen(!open)}
-          className="flex min-h-11 cursor-pointer items-center gap-1 rounded-md py-1.5 pr-2.5 pl-2 text-muted-foreground hover:bg-surface-2">
-          <EngineLogo id={engine.id} size={21} />
-          <ChevronDown size={12} strokeWidth={2.4} />
-        </button>
+    <>
+      {focused && (
+        <div aria-hidden className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[3px]"
+          onMouseDown={() => inputRef.current?.blur()} />
+      )}
+      {focused && <div aria-hidden className="mx-auto mt-6 mb-1.5 h-[68px] w-full max-w-[680px]" />}
+      <div ref={rootRef}
+        className={cn(
+          'glass-panel relative z-[45] mx-auto mt-6 mb-1.5 w-full max-w-[680px] rounded-2xl transition-[transform,box-shadow,border-color] duration-200',
+          focused && 'fixed inset-x-0 top-[12vh] z-50 mt-0 w-[min(680px,92vw)] scale-[1.02] border-foreground shadow-2xl ring-[3px] ring-brand-soft max-sm:scale-100')}>
+        <div className="flex items-center gap-2 px-2 py-1">
+          <Search size={19} className="ml-2 shrink-0 text-muted-foreground" />
+          <Input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
+            type="search" enterKeyHint="search" aria-label={t('search')}
+            placeholder={t('searchPlaceholder')}
+            className="h-12 min-w-0 flex-1 border-0 bg-transparent px-1 text-base shadow-none outline-none focus-visible:ring-0 md:text-[16px] [&::-webkit-search-cancel-button]:hidden"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return // 中文输入法选词不误触发
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                const total = results.length + 1 // 含底部网页行
+                setSel((v) => {
+                  const next = e.key === 'ArrowDown' ? v + 1 : v - 1
+                  return next < -1 ? total - 1 : next >= total ? -1 : next
+                })
+              } else if (e.key === 'Enter') {
+                e.preventDefault()
+                if (sel >= 0 && sel < results.length) openItem(results[sel].item)
+                else submitWeb()
+              } else if (e.key === 'Escape') {
+                if (query) setQuery('')
+                else inputRef.current?.blur()
+              }
+            }} />
+          {query ? (
+            <Button type="button" variant="ghost" size="icon" aria-label={t('clear')}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => setQuery('')}
+              className="size-10 shrink-0 text-muted-foreground hover:bg-surface-2 hover:text-foreground">
+              <X size={16} />
+            </Button>
+          ) : (
+            <kbd aria-hidden className="mr-1 shrink-0 rounded-md border border-border px-[7px] py-0.5 text-[12.5px] text-faint max-sm:hidden">/</kbd>
+          )}
+          <DropdownMenu>
+            <Hint label={engine.name}>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" aria-label={`搜索引擎：${engine.name}，点击切换`}
+                  className="min-h-11 shrink-0 gap-0.5 border-0 bg-transparent px-1.5 py-1.5 text-foreground shadow-none hover:bg-transparent hover:text-foreground">
+                  <EngineLogo id={engine.id} size={21} />
+                  <ChevronDown size={12} strokeWidth={2.4} />
+                </Button>
+              </DropdownMenuTrigger>
+            </Hint>
+            <DropdownMenuContent align="end" sideOffset={10} aria-label={t('chooseEngine')}
+              className="min-w-[190px] rounded-md backdrop-blur-xl">
+              <DropdownMenuRadioGroup value={engine.id}
+                onValueChange={(v) => update({ engine: v })}>
+                {engines.map((e) => (
+                  <DropdownMenuRadioItem key={e.id} value={e.id}
+                    className={`hit-44 min-h-[38px] gap-2.5 rounded-md ${e.id === engine.id ? 'bg-foreground font-medium text-background focus:bg-foreground focus:text-background [&_svg]:!text-background' : ''}`}>
+                    <EngineLogo id={e.id} size={22} />{e.name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {focused && !q && (
+          <div className="border-t border-border/70 p-2">
+            <p className="px-3 py-2.5 text-[13.5px] text-muted-foreground">输入关键词，搜索收藏或网页</p>
+          </div>
+        )}
         {open && (
-          <div role="menu" aria-label={t('chooseEngine')}
-            className="absolute top-[calc(100%+10px)] left-0 z-[60] min-w-[190px] rounded-lg border border-border bg-popover p-1.5 shadow-[var(--shadow),var(--inner-hl)] backdrop-blur-xl animate-in fade-in-0 slide-in-from-top-1 duration-150">
-            {engines.map((e) => (
-              <button key={e.id} type="button" role="menuitem"
-                className={`flex hit-44 min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13.5px] ${e.id === engine.id ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}
-                onClick={() => { update({ engine: e.id }); setOpen(false) }}>
-                <EngineLogo id={e.id} size={22} />{e.name}
+          <div role="listbox" aria-label="搜索结果"
+            className="border-t border-border/70 p-2">
+            {results.length > 0 ? (
+              <>
+                <p className="px-3 pt-1 pb-1.5 text-[12px] font-semibold tracking-wide text-faint">收藏</p>
+                {results.map(({ item, group }, i) => (
+                  <button key={item.id} type="button" role="option" aria-selected={sel === i}
+                    className={rowCls(sel === i)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setSel(i)}
+                    onClick={() => openItem(item)}>
+                    <ItemIcon title={item.title} icon={item.icon} url={item.url} size={34} />
+                    <span className="min-w-0 flex-1">
+                      <span data-no-i18n className="block truncate text-[14.5px] font-semibold">{item.title}</span>
+                      <span data-no-i18n className={cn('block truncate text-[12.5px]',
+                        sel === i ? 'text-background/70' : 'text-muted-foreground')}>
+                        {item.description || group}
+                      </span>
+                    </span>
+                    {sel === i && <CornerDownLeft size={15} className="shrink-0 opacity-70" />}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <p className="px-3 py-2.5 text-[13.5px] text-muted-foreground">收藏里没有匹配的</p>
+            )}
+            <div className="mt-1 border-t border-border/70 pt-1">
+              <button type="button" role="option" aria-selected={sel === results.length}
+                className={rowCls(sel === results.length)}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setSel(results.length)}
+                onClick={submitWeb}>
+                <span className={cn('grid size-[34px] shrink-0 place-items-center rounded-[10px] border',
+                  sel === results.length ? 'border-background/30' : 'border-border bg-surface-2')}>
+                  <Globe size={17} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[14.5px]">
+                  用 {engine.name} 搜索「<span data-no-i18n className="font-semibold">{query.trim()}</span>」
+                </span>
+                <CornerDownLeft size={15} className="shrink-0 opacity-70" />
               </button>
-            ))}
+            </div>
           </div>
         )}
       </div>
-      <Input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
-        type="search" enterKeyHint="search" aria-label={t('search')}
-        placeholder={t('searchPlaceholder')}
-        className="h-11 min-w-0 flex-1 border-0 bg-transparent px-1 text-base shadow-none outline-none focus-visible:ring-0 md:text-[15px] [&::-webkit-search-cancel-button]:hidden"
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return // 中文输入法选词回车不误搜
-          e.preventDefault()
-          submit()
-        }} />
-      {query && (
-        <button type="button" aria-label={t('clear')} onClick={() => setQuery('')}
-          className="hit-44 grid size-10 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground">
-          <X size={16} />
-        </button>
-      )}
-      <kbd aria-hidden className="mr-2 shrink-0 rounded-md border border-border px-[7px] py-0.5 text-[12.5px] text-faint max-sm:hidden">/</kbd>
-    </div>
+    </>
   )
 }

@@ -2,7 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Checkbox/Badge/Skeleton/Dialog 原语）
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Plus, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import { notesApi, promptsApi, skillsApi, todosApi } from '@/api/content'
 import * as navApi from '@/api/nav'
@@ -14,6 +14,9 @@ import { CopyButton } from '@/components/common/CopyButton'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { AppSelect, CheckRow, Chip, Field, FieldRow, SegControl, textareaClass } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Hint } from '@/components/common/hint'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -40,6 +43,8 @@ const META: Record<ContentKind, { title: string; desc: string; noun: string; hid
   todos: { title: '待办', desc: '待办事项、优先级与截止时间。', noun: '待办', hiddenType: 'todo' },
 }
 const APIS = { prompts: promptsApi, skills: skillsApi, notes: notesApi, todos: todosApi }
+/** 提示词/Skill 分类折叠：默认只显示计数前 N 个（已按计数降序），其余点「展开」 */
+const CAT_COLLAPSE_N = 8
 const priorityLabel = (p?: string) =>
   ({ high: '高优先级', normal: '普通', low: '低优先级' } as Record<string, string>)[p || 'normal']
 
@@ -72,6 +77,8 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine' | 'public'>('all')
   const [category, setCategory] = useState('全部')
+  const [catExpanded, setCatExpanded] = useState(false)
+  useEffect(() => { setCatExpanded(false) }, [kind])
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<PageView>(() => {
     try { return localStorage.getItem(`content-view-${kind}`) === 'list' ? 'list' : 'card' } catch { return 'card' }
@@ -134,6 +141,16 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   useEffect(() => {
     if (category !== '全部' && !categoryCounts.some(([c]) => c === category)) setCategory('全部')
   }, [categoryCounts, category])
+  /** 分类折叠（仅提示词/Skill）：折叠时显示前 N 个，当前选中的分类即使在 N 之外也保留可见 */
+  const catCollapsible = (kind === 'prompts' || kind === 'skills')
+    && categoryCounts.length > CAT_COLLAPSE_N
+  const visibleCats = !catCollapsible || catExpanded
+    ? categoryCounts
+    : [
+        ...categoryCounts.slice(0, CAT_COLLAPSE_N),
+        ...categoryCounts.slice(CAT_COLLAPSE_N).filter(([c]) => c === category),
+      ]
+  const hiddenCatCount = categoryCounts.length - visibleCats.length
 
   /* ---------- 编辑弹窗 ---------- */
   const [editing, setEditing] = useState<Row | null>(null)
@@ -271,18 +288,27 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
         </div>
         <span className="flex-1" />
         <ViewToggle value={view} onChange={changeView} />
-        <label className="relative max-w-[380px] flex-[1_1_220px] max-sm:max-w-none max-sm:flex-basis-full">
+        <Label className="font-normal relative max-w-[380px] flex-[1_1_220px] max-sm:max-w-none max-sm:flex-basis-full">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[17px] -translate-y-1/2 text-faint" />
           <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder={`搜索${meta.noun}…`} aria-label="搜索" className="rounded-full pl-10" />
-        </label>
+        </Label>
       </div>
       {(categoryCounts.length > 1 || category !== '全部') && (
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="分类筛选">
           <Chip active={category === '全部'} onClick={() => setCategory('全部')}>全部分类</Chip>
-          {categoryCounts.map(([c, n]) => (
+          {visibleCats.map(([c, n]) => (
             <Chip key={c} active={category === c} count={n} onClick={() => setCategory(c)}>{c}</Chip>
           ))}
+          {catCollapsible && (
+            <Button type="button" variant="outline" size="sm" aria-expanded={catExpanded}
+              data-cat-toggle
+              className="min-h-8 rounded-md bg-surface px-3.5 text-[13.5px] font-normal whitespace-nowrap text-muted-foreground hover:text-foreground"
+              onClick={() => setCatExpanded((v) => !v)}>
+              {catExpanded ? '收起分类' : `展开其余 ${hiddenCatCount} 个分类`}
+              <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', catExpanded && 'rotate-180')} />
+            </Button>
+          )}
         </div>
       )}
 
@@ -381,9 +407,11 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                 )}
                 <span className="flex-1" />
                 {isLoggedIn && r.visibility === 'public' && (
-                  <Button variant="outline" size="sm" title="只影响自己" onClick={() => askHide(r)}>
-                    隐藏
-                  </Button>
+                  <Hint label="只影响自己">
+                    <Button variant="outline" size="sm" onClick={() => askHide(r)}>
+                      隐藏
+                    </Button>
+                  </Hint>
                 )}
                 {manageable(r) && (
                   <Button variant="outline" size="sm" onClick={() => openEdit(r)}>编辑</Button>
@@ -511,7 +539,7 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
             ) : (
               <p className="text-[13.5px] text-faint">保存后仅自己可见（私有）。</p>
             )}
-            {formError && <p className="text-[13.5px] text-bad" role="alert">{formError}</p>}
+            {formError && <Alert variant="destructive" className="border-bad/45 bg-bad/[0.08] px-3.5 py-2.5"><AlertDescription className="text-[13.5px]">{formError}</AlertDescription></Alert>}
           </form>
         </OpsDialog>
       )}
