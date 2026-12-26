@@ -51,7 +51,7 @@ async function setupAgent2(
   env: Record<string, string> = GLOBAL_ON,
   caps: { read?: boolean; write?: boolean; terminal?: boolean } = { read: true, write: true, terminal: true },
 ) {
-  const s = setupOps({ AGENT_PUBLIC_URL: 'ws://192.168.1.12:3014', ...env });
+  const s = setupOps({ AGENT_PUBLIC_URL: 'ws://192.168.1.12:2027', ...env });
   const created: any = await s.servers.create(user, {
     name: 'agent-box2', connType: 'agent',
     agentDockerRead: caps.read ?? false,

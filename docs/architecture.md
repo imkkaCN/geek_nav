@@ -3,7 +3,7 @@
 GeekNav 是一个应用容器：React 前端静态文件、上传图片（`/uploads`）与 NestJS API（`/api`）同进程同端口，终端 WebSocket 同进程透传。MySQL 与 Redis 使用外部现有实例（独立库/账号、独立 Redis db index + key 前缀），不自带数据库容器。
 
 ```
-浏览器 ──HTTPS──> [GeekNav 容器 :3014]
+浏览器 ──HTTPS──> [GeekNav 容器 :2027]
                     ├─ 前端静态（apps/web-react 构建产物）
                     ├─ /api  NestJS（apps/api）
                     ├─ /uploads  图片文件（volume，DB 只存链接）

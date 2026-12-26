@@ -1,6 +1,6 @@
 [ 简体中文 ](README.md) | **English** | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><img src="apps/web-react/public/logo-dark.png" width="96" alt="GeekNav logo"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web-react/public/logo-dark.png"><img src="apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
 
 # GeekNav · 极客导航
 
@@ -37,7 +37,7 @@ A self-hosted server & NAS navigation panel with Docker management and monitorin
 
 ## 🐳 Deployment
 
-Zero configuration by default: SQLite (`/data/geeknav.db`) + built-in Redis, with all data in the `geeknav-data` volume (database + uploaded images). You only set the admin email and password; the admin account is created on first start, together with the default seed sites (16 folders / 225 sites with local icons). Pick any of the three options below; see the [deployment guide](docs/deployment.md) (Chinese) for details.
+Zero configuration by default: SQLite (`/data/geeknav.db`) + built-in Redis, with all data in the `geeknav-data` volume (database + uploaded images). Admin email/password are optional (auto-generated and printed to the log when unset); the admin account is created on first start, together with the default seed sites (16 folders / 225 sites with local icons). Pick any of the three options below; see the [deployment guide](docs/deployment.en.md) for details.
 
 ### Option 1: One-click install script (recommended)
 
@@ -62,39 +62,26 @@ Installs into `./geeknav` by default (the current directory if it already contai
 ```bash
 mkdir -p geeknav && cd geeknav
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
-cat > .env <<EOF
-ADMIN_EMAIL=you@example.com
-ADMIN_PASSWORD=change-me-please
-APP_PORT=2027
-MASTER_KEY=$(openssl rand -base64 32)
-EMAIL_CODE_SECRET=$(openssl rand -base64 32)
-EOF
-chmod 600 .env
 docker compose up -d
 curl http://127.0.0.1:2027/api/health
 ```
 
-Only the two admin values need editing; everything else has defaults (`DB_TYPE=sqlite`, built-in Redis service). The full `compose.yml` and configuration reference are in the [deployment guide](docs/deployment.md).
+No `.env` needed: SQLite + built-in Redis by default, and the admin account is auto-generated (`admin@example.com` + random password in `docker compose logs app`; change it after sign-in). Set your own admin via an optional `.env` or `environment:`. See the [deployment guide](docs/deployment.en.md).
 
 ### Option 3: Single container with docker run (Redis embedded in the image)
 
 ```bash
 docker run -d --name geeknav --restart unless-stopped \
-  -p 2027:3014 \
-  -v geeknav-data:/data \
-  -e ADMIN_EMAIL=you@example.com \
-  -e ADMIN_PASSWORD='change-me-please' \
-  -e MASTER_KEY="$(openssl rand -base64 32)" \
-  -e EMAIL_CODE_SECRET="$(openssl rand -base64 32)" \
+  -p 2027:2027 -v geeknav-data:/data \
   ghcr.io/imkkacn/geek_nav:latest
 ```
 
-> Save `MASTER_KEY` / `EMAIL_CODE_SECRET` and reuse the same values when recreating the container for an upgrade — do not regenerate them each time.
+> Without admin settings the account is auto-generated too — see `docker logs geeknav`. `MASTER_KEY` / `EMAIL_CODE_SECRET` are generated and persisted in the data volume when unset.
 
 ### Notes
 
 - The admin signs in with email + password; email code / Google / GitHub / Passkey are optional. The admin is created only on first start — restarting or changing `ADMIN_PASSWORD` in `.env` does not overwrite the existing password.
-- MySQL: set `DB_TYPE=mysql` plus `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` in `.env` (startup fails if any is missing). For the bundled MySQL use `DB_HOST=mysql` and start with `docker compose --profile mysql up -d`. External Redis: set `REDIS_URL=redis://...`; unset means built-in Redis.
+- MySQL: set `DB_TYPE=mysql` plus `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` in `.env` (startup fails if any is missing). Optional bundled-MySQL / external-Redis fragments are in the deployment guide; the default compose stays minimal.
 - Upgrade: re-run `install.sh`, or `docker compose pull && docker compose up -d`. Back up the `geeknav-data` volume and `.env` first (store `MASTER_KEY` separately from backups).
 - The panel domain may sit behind a CDN; the agent address `AGENT_PUBLIC_URL` must be direct, never via CDN (see the deployment guide).
 - Write operations / terminal are off by default; enable `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED` in `.env` as needed.
@@ -110,7 +97,7 @@ Admins can change site title, subtitle, icon, favicon (upload supported), footer
 
 ## 📚 Docs
 
-- [Deployment](docs/deployment.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) (Chinese)
+- [Deployment](docs/deployment.en.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) (Chinese)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## 🏖️ Community & Author
