@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Label } from '@/components/ui/label'
 import { OpsDialog, Spinner } from '@/components/ops/shared'
 
 /**
@@ -108,7 +110,7 @@ export default function AvatarCropModal({ file, busy, onClose, onConfirm }: {
         </>
       )}>
       {error ? (
-        <p className="text-[13.5px] text-bad" role="alert">{error}</p>
+        <Alert variant="destructive" className="border-bad/45 bg-bad/[0.08] px-3.5 py-2.5"><AlertDescription className="text-[13.5px]">{error}</AlertDescription></Alert>
       ) : (
         <>
           <div
@@ -140,12 +142,12 @@ export default function AvatarCropModal({ file, busy, onClose, onConfirm }: {
             <div aria-hidden
               className="pointer-events-none absolute inset-0 rounded-full border-2 border-white/85 shadow-[0_0_0_999px_rgba(0,0,0,0.45)]" />
           </div>
-          <label className="mt-4 flex items-center gap-3 text-[13.5px] text-muted-foreground">
+          <Label className="font-normal mt-4 flex items-center gap-3 text-[13.5px] text-muted-foreground">
             <span>缩放</span>
             <Slider min={minScale} max={minScale * 4} step={0.001} value={[scale]}
               aria-label="缩放" className="min-h-11 flex-1"
               onValueChange={(v) => onZoom(v[0])} />
-          </label>
+          </Label>
           <p className="mt-1.5 text-center text-[13.5px] text-muted-foreground">
             拖动图片调整位置，圆圈内即头像显示效果；上传即保存。
           </p>

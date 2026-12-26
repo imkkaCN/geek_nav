@@ -4,6 +4,8 @@ import type { NavItem } from '@/api/types'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import ItemIcon from './ItemIcon'
+import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import StatusDot from './StatusDot'
 
 export interface LinkCardProps {
@@ -22,7 +24,7 @@ export interface LinkCardProps {
   onTogglePin?: (item: NavItem) => void
 }
 
-const badgeBtn = 'grid size-[22px] cursor-pointer place-items-center bg-transparent text-muted-foreground transition-transform active:scale-[.88] [&_svg]:size-3'
+const badgeBtn = 'size-[22px] bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3'
 
 export default function LinkCard({
   item, editMode = false, manageable = false, dragState = '', inFolder = false, pinned = false,
@@ -64,10 +66,11 @@ export default function LinkCard({
             {item.title}
           </span>
           {item.lanUrl && !editMode && !inFolder && (
-            <span title={linkMode === 'lan' ? '内网优先：点击打开内网地址' : '外网优先：点击打开外网地址'}
-              className="shrink-0 rounded-full border border-brand/45 px-[7px] text-[12.5px] leading-[18px] text-brand max-sm:hidden">
-              {linkMode === 'lan' ? '内网' : '外网'}
-            </span>
+            <Hint label={linkMode === 'lan' ? '内网优先：点击打开内网地址' : '外网优先：点击打开外网地址'}>
+              <span className="shrink-0 rounded-full border border-brand/45 px-[7px] text-[12.5px] leading-[18px] text-brand max-sm:hidden">
+                {linkMode === 'lan' ? '内网' : '外网'}
+              </span>
+            </Hint>
           )}
         </span>
         {!inFolder && (item.description || host) && (
@@ -82,35 +85,44 @@ export default function LinkCard({
       {editMode && (manageable || showHide || inFolder) && (
         <span className="edit-badge absolute top-1.5 right-1.5 z-[2] flex gap-1">
           {!inFolder && (
-            <button type="button" className={badgeBtn} aria-label={pinned ? '取消置顶' : '置顶'}
-              title={pinned ? '取消置顶' : '置顶'}
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onTogglePin?.(item) }}>
-              <Pin strokeWidth={2.2} fill={pinned ? 'currentColor' : 'none'} />
-            </button>
+            <Hint label={pinned ? '取消置顶' : '置顶'}>
+              <Button type="button" variant="ghost" size="icon-xs" className={badgeBtn} aria-label={pinned ? '取消置顶' : '置顶'}
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onTogglePin?.(item) }}>
+                <Pin strokeWidth={2.2} fill={pinned ? 'currentColor' : 'none'} />
+              </Button>
+            </Hint>
           )}
           {inFolder && manageable && (
-            <button type="button" className={badgeBtn} aria-label="移出文件夹" title="移出文件夹"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEject?.(item) }}>
-              <ArrowUpFromLine strokeWidth={2.2} />
-            </button>
+            <Hint label="移出文件夹">
+              <Button type="button" variant="ghost" size="icon-xs" className={badgeBtn} aria-label="移出文件夹"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEject?.(item) }}>
+                <ArrowUpFromLine strokeWidth={2.2} />
+              </Button>
+            </Hint>
           )}
           {manageable && (
-            <button type="button" className={badgeBtn} aria-label="编辑" title="编辑"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit?.(item) }}>
-              <Pencil strokeWidth={2.2} />
-            </button>
+            <Hint label="编辑">
+              <Button type="button" variant="ghost" size="icon-xs" className={badgeBtn} aria-label="编辑"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit?.(item) }}>
+                <Pencil strokeWidth={2.2} />
+              </Button>
+            </Hint>
           )}
           {showHide && (
-            <button type="button" className={badgeBtn} aria-label="隐藏（只影响自己）" title="隐藏（只影响自己）"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onHide?.(item) }}>
-              <EyeOff strokeWidth={2.2} />
-            </button>
+            <Hint label="隐藏（只影响自己）">
+              <Button type="button" variant="ghost" size="icon-xs" className={badgeBtn} aria-label="隐藏（只影响自己）"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onHide?.(item) }}>
+                <EyeOff strokeWidth={2.2} />
+              </Button>
+            </Hint>
           )}
           {manageable && (
-            <button type="button" className={`${badgeBtn} hover:text-bad`} aria-label="删除" title="删除"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove?.(item) }}>
-              <X strokeWidth={2.4} />
-            </button>
+            <Hint label="删除">
+              <Button type="button" variant="ghost" size="icon-xs" className={`${badgeBtn} hover:text-bad`} aria-label="删除"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove?.(item) }}>
+                <X strokeWidth={2.4} />
+              </Button>
+            </Hint>
           )}
         </span>
       )}

@@ -11,6 +11,7 @@ import type { ServerDto, ServerInput } from '@/api/types'
 import { errMsg } from '@/utils/permissions'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import { Badge } from '@/components/ui/badge'
 import ServerFormModal from '@/components/ops/ServerFormModal'
 import AgentInstallModal, { AgentUninstallModal } from '@/components/ops/AgentInstallModal'
@@ -144,10 +145,13 @@ export default function ServerManager({ embedded = false }: { embedded?: boolean
           className="flex min-w-0 flex-col gap-2.5 rounded-[14px] border border-border bg-surface px-4 py-3.5">
           <div className="flex min-w-0 flex-col gap-[3px]">
             <span className="flex min-w-0 items-center gap-1.5">
-              <button type="button" ref={handleRef} aria-label={`拖动排序 ${s.name}`} title="拖动排序"
-                className="shrink-0 cursor-grab touch-none rounded p-0.5 text-muted-foreground hover:text-foreground active:cursor-grabbing">
-                <GripVertical size={16} />
-              </button>
+              <Hint label="拖动排序">
+                <Button type="button" variant="ghost" size="icon-xs" ref={handleRef}
+                  aria-label={`拖动排序 ${s.name}`}
+                  className="size-6 shrink-0 cursor-grab touch-none rounded p-0.5 text-muted-foreground hover:bg-transparent hover:text-foreground active:cursor-grabbing">
+                  <GripVertical size={16} />
+                </Button>
+              </Hint>
               <strong className="truncate">{s.name}</strong>
             </span>
             <span className="truncate text-[13.5px] text-muted-foreground">

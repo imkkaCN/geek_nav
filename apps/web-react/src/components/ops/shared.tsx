@@ -2,47 +2,57 @@
 // base: shadcn/ui + animate-ui motion（Button/Dialog/Badge/Alert 原语 + 按压/入场动效；
 // 本文件只做 ops 页共享小件，不引入 Cult 展示组件）
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, Check, Copy, LayoutGrid, List, LoaderCircle } from 'lucide-react'
+import { Bell, Check, Copy, LayoutGrid, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Card } from '@/components/ui/card'
+import { Spinner as UiSpinner } from '@/components/ui/spinner'
+import { Hint } from '@/components/common/hint'
 import { OPS_ENABLE_COMMAND } from '@/api/ops'
 import { toast } from '@/components/common/toast'
 import type { PageView } from '@/stores/settings'
 import { cn } from '@/lib/utils'
 
-/** 卡片/列表切换（对齐 Vue ViewToggle；选择持久化在 settings store prefs） */
+/** 卡片/列表切换（shadcn ToggleGroup；选择持久化在 settings store prefs） */
 export function ViewToggle({ value, onChange }: { value: PageView; onChange: (v: PageView) => void }) {
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface p-0.5" role="group" aria-label="展示方式">
+    <ToggleGroup type="single" value={value} aria-label="展示方式"
+      onValueChange={(v) => { if (v) onChange(v as PageView) }}
+      className="gap-0.5 rounded-full border border-border bg-surface p-0.5">
       {([
         { v: 'card' as const, label: '卡片', Icon: LayoutGrid },
         { v: 'list' as const, label: '列表', Icon: List },
       ]).map(({ v, label, Icon }) => (
-        <Button key={v} type="button" size="sm" variant={value === v ? 'default' : 'ghost'}
-          aria-pressed={value === v} onClick={() => onChange(v)}
-          className={cn('h-7 rounded-full px-3 text-[12.5px]', value !== v && 'shadow-none')}>
+        <ToggleGroupItem key={v} value={v} size="sm"
+          className="h-7 flex-none rounded-full px-3 text-[12.5px] data-[state=off]:hover:bg-transparent">
           <Icon />{label}
-        </Button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   )
 }
 
 /** 每项告警铃铛：已单独绑定=品牌紫+圆点，未绑定=灰（走全局配置）。点击打开绑定弹窗。 */
 export function AlertBell({ bound, label, onClick }: { bound?: boolean; label?: string; onClick: () => void }) {
   return (
-    <Button type="button" variant="ghost" size="icon-sm" onClick={(e) => { e.stopPropagation(); onClick() }}
-      aria-label={label || '告警设置'}
-      title={bound ? '已单独设置告警通道/规则，点击修改' : '告警设置（当前走全局配置）'}
-      className={cn('relative shrink-0 rounded-full text-faint hover:text-foreground',
-        bound && 'text-primary')}>
-      <Bell className="size-[17px]" />
-      {bound && <i aria-hidden className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-primary ring-2 ring-background" />}
-    </Button>
+    <Hint label={bound ? '已单独设置告警通道/规则，点击修改' : '告警设置（当前走全局配置）'}>
+      <Button type="button" variant="ghost" size="icon-sm" onClick={(e) => { e.stopPropagation(); onClick() }}
+        aria-label={label || '告警设置'}
+        className={cn('relative shrink-0 rounded-full text-faint hover:text-foreground',
+          bound && 'text-primary')}>
+        <Bell className="size-[17px]" />
+        {bound && <i aria-hidden className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-primary ring-2 ring-background" />}
+      </Button>
+    </Hint>
   )
 }
 
@@ -73,10 +83,10 @@ export function StateBadge({ kind, children, className }: { kind: StateKind; chi
 /** 空/错误/未登录状态框 */
 export function StateBox({ title, children }: { title?: string; children?: ReactNode }) {
   return (
-    <div className="nav-card-surface flex flex-col items-center gap-2 px-6 py-10 text-center">
+    <Card className="nav-card-surface items-center gap-2 px-6 py-10 text-center">
       {title && <p className="text-[15px] font-semibold">{title}</p>}
       {children}
-    </div>
+    </Card>
   )
 }
 
@@ -91,7 +101,7 @@ export function NoticeBanner({ title, children }: { title: string; children?: Re
 }
 
 export function Spinner() {
-  return <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+  return <UiSpinner aria-hidden className="size-3.5" />
 }
 
 /** 写操作/终端被服务端禁用时的开启提示：整段命令 + 一键复制（对齐 Vue OpsEnableHint） */
@@ -119,10 +129,12 @@ export function OpsEnableHint() {
         <pre className="w-full min-w-0 flex-1 overflow-wrap-anywhere rounded-[10px] border border-border bg-[#0a0b0e] px-3 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-[#d6d6de] select-text [overflow-wrap:anywhere]">
           {OPS_ENABLE_COMMAND}
         </pre>
-        <Button type="button" size="sm" variant="outline" onClick={copy} title="复制开启命令"
-          className="min-h-11 w-full shrink-0 sm:w-auto">
-          {copied ? <Check /> : <Copy />}{copied ? '已复制 ✓' : '复制命令'}
-        </Button>
+        <Hint label="复制开启命令">
+          <Button type="button" size="sm" variant="outline" onClick={copy}
+            className="min-h-11 w-full shrink-0 sm:w-auto">
+            {copied ? <Check /> : <Copy />}{copied ? '已复制 ✓' : '复制命令'}
+          </Button>
+        </Hint>
       </div>
       <Dialog open={manual} onOpenChange={setManual}>
         <DialogContent>
@@ -142,28 +154,30 @@ export function OpsEnableHint() {
   )
 }
 
-/** 写操作二次确认（对齐 Vue ConfirmModal：danger 红按钮、busy 防重复） */
+/** 写操作二次确认（shadcn AlertDialog 基座：danger 红按钮、busy 防重复/防关闭） */
 export function ConfirmDialog({ open, title, body, label, danger, busy, onClose, onConfirm, children }: {
   open: boolean; title: string; body: string; label: string; danger?: boolean; busy?: boolean
   onClose: () => void; onConfirm: () => void; children?: ReactNode
 }) {
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose() }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="text-[13.5px] leading-relaxed">{body}</DialogDescription>
-        </DialogHeader>
+    <AlertDialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose() }}>
+      <AlertDialogContent
+        onEscapeKeyDown={(e) => { if (busy) e.preventDefault() }}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription className="leading-relaxed">{body}</AlertDialogDescription>
+        </AlertDialogHeader>
         {children}
         {busy && <p className="text-[13.5px] text-muted-foreground">正在执行，请勿重复点击或关闭页面…</p>}
-        <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={onClose}>取消</Button>
-          <Button variant={danger ? 'destructive' : 'default'} disabled={busy} onClick={onConfirm}>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy} onClick={onClose}>取消</AlertDialogCancel>
+          <AlertDialogAction variant={danger ? 'destructive' : 'default'} disabled={busy}
+            onClick={(e) => { e.preventDefault(); onConfirm() }}>
             {busy && <Spinner />}{label}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

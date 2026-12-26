@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { opsApi } from '@/api/ops'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
@@ -57,7 +58,7 @@ export default function ContainerLogsModal({ serverId, containerId, containerNam
       </>}>
       <div>
         <div className="mb-3 flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-2 text-[13.5px] text-muted-foreground">
+          <Label className="font-normal inline-flex items-center gap-2 text-[13.5px] text-muted-foreground">
             最近
             <Select value={String(tail)} onValueChange={(v) => { setTail(Number(v)); tailRef.current = Number(v); void load() }}>
               <SelectTrigger aria-label="日志行数" className="h-[38px] w-[118px] text-[13.5px]">
@@ -69,7 +70,7 @@ export default function ContainerLogsModal({ serverId, containerId, containerNam
                 ))}
               </SelectContent>
             </Select>
-          </label>
+          </Label>
           <Button size="sm" variant={follow ? 'default' : 'outline'} onClick={() => setFollow(!follow)}>
             {follow && <Spinner />}{follow ? '跟随中（2s 刷新）' : '跟随刷新'}
           </Button>

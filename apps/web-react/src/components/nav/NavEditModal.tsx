@@ -6,6 +6,8 @@ import { toast } from '@/components/common/toast'
 import type { NavGroup, NavItem, Visibility } from '@/api/types'
 import { useIsAdmin } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Hint } from '@/components/common/hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -183,10 +185,12 @@ export default function NavEditModal({
                 <ImageUp />{uploading ? '上传中…' : '上传'}
               </Button>
               {icon.trim() && (
-                <Button type="button" variant="ghost" size="icon" aria-label="清除图标" title="清除图标"
-                  onClick={() => setIcon('')}>
-                  <X />
-                </Button>
+                <Hint label="清除图标">
+                  <Button type="button" variant="ghost" size="icon" aria-label="清除图标"
+                    onClick={() => setIcon('')}>
+                    <X />
+                  </Button>
+                </Hint>
               )}
             </div>
           </div>
@@ -205,7 +209,7 @@ export default function NavEditModal({
           ) : (
             <p className="text-[13.5px] text-faint">保存后仅自己可见（私有）。</p>
           )}
-          {error && <p role="alert" className="text-[13.5px] text-bad">{error}</p>}
+          {error && <Alert variant="destructive" className="border-bad/45 bg-bad/[0.08] px-3.5 py-2.5"><AlertDescription className="text-[13.5px]">{error}</AlertDescription></Alert>}
         </form>
         <DialogFooter className="flex-row items-center gap-2 sm:justify-start">
           {isEdit && (

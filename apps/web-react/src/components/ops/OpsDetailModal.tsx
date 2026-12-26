@@ -6,6 +6,7 @@ import {
 } from '@/api/ops'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { OpsDialog } from './shared'
 import { errMsg } from '@/utils/permissions'
@@ -89,7 +90,7 @@ export default function OpsDetailModal({ kind, serverId, serverHost, stack, cont
           loading
             ? <p className="text-[13.5px] text-muted-foreground">正在加载容器详情…</p>
             : error
-              ? <div role="alert" className="rounded-xl border border-bad/45 bg-bad/[0.08] px-3.5 py-2.5 text-[13.5px]">{error}</div>
+              ? <Alert variant="destructive" className="rounded-xl border-bad/45 bg-bad/[0.08] px-3.5 py-2.5"><AlertDescription className="text-[13.5px]">{error}</AlertDescription></Alert>
               : detail && <>
                 {kv([
                   ['状态', `${detail.state?.status || '—'}${detail.state?.health ? ` · ${detail.state.health}` : ''}${detail.restartCount ? ` · 重启 ${detail.restartCount} 次` : ''}`],

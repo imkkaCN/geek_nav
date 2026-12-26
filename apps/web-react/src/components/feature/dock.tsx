@@ -23,6 +23,7 @@ import {
 } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { Hint } from "@/components/common/hint"
 
 // Interface to define the types for our Dock context
 interface DockContextType {
@@ -271,12 +272,12 @@ function DockCard({ children, id, onClick, label, active }: DockCardProps) {
   return (
     <div className="flex flex-col items-center gap-1" key={id}>
       {/* Motion button for the card, handling click events and animations */}
+      <Hint label={label}>
       <motion.button
         ref={cardRef} // Reference to the button element
         className={cn("grid aspect-square place-items-center rounded-md border border-border bg-surface text-muted-foreground transition-colors duration-200 hover:text-foreground", active && "bg-foreground text-background border-foreground hover:text-background")}
         onClick={handleClick}
         aria-label={label}
-        title={label}
         style={{
           width: width, // Responsive width based on mouse distance
         }}
@@ -286,6 +287,7 @@ function DockCard({ children, id, onClick, label, active }: DockCardProps) {
         {children}{" "}
         {/* Render the children of the DockCard inside the motion button */}
       </motion.button>
+      </Hint>
 
       {/* AnimatePresence to manage the presence and layout animations of the card's indicator */}
       <AnimatePresence mode="popLayout">

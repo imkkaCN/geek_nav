@@ -13,6 +13,7 @@ import { ApiError } from '@/api/client'
 import type { ServerDto } from '@/api/types'
 import { nezhaApi, type AlertBinding } from '@/api/nezha'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -343,7 +344,9 @@ export default function MonitorPage() {
       <div className="text-[12.5px] text-faint">{label}</div>
       <div className="text-[17px] leading-[1.25] font-bold tabular-nums">{value}</div>
       {bar == null ? <div className="my-1 h-1.5" /> : meter(bar)}
-      <div className="truncate text-[12.5px] text-faint" title={subTitle || sub}>{sub}</div>
+      <Hint label={subTitle || sub}>
+        <div className="truncate text-[12.5px] text-faint">{sub}</div>
+      </Hint>
     </div>
   )
 

@@ -6,6 +6,8 @@ import {
   nezhaApi, type AlertBinding, type AlertTargetType, type NotifyChannel,
 } from '@/api/nezha'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
+import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -97,20 +99,20 @@ export default function AlertBindingModal({ targetType, targetKey, targetName, o
 
   const numField = (label: string, key: 'cpuThreshold' | 'memThreshold' | 'diskThreshold' | 'sslExpiryDays',
     prefix: string, suffix: string, min: number, max: number) => (
-    <label className="inline-flex min-h-11 flex-wrap items-center gap-2 text-[13.5px] text-muted-foreground">
+    <Label className="font-normal inline-flex min-h-11 flex-wrap items-center gap-2 text-[13.5px] text-muted-foreground">
       {prefix}
       <Input type="number" min={min} max={max} aria-label={label} value={rules[key]}
         onChange={(e) => setRules((r) => ({ ...r, [key]: Number(e.target.value) }))}
         className="h-10 w-[82px] text-center" />
       {suffix}
-    </label>
+    </Label>
   )
   const checkField = (label: string, key: 'offlineAlert' | 'serviceDownAlert' | 'containerStoppedAlert' | 'containerUnhealthyAlert') => (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13.5px]">
+    <Label className="font-normal flex min-h-11 cursor-pointer items-center gap-2.5 text-[13.5px]">
       <Checkbox checked={rules[key]} aria-label={label}
         onCheckedChange={(v) => setRules((r) => ({ ...r, [key]: v === true }))} />
       {label}
-    </label>
+    </Label>
   )
 
   return (
@@ -144,8 +146,8 @@ export default function AlertBindingModal({ targetType, targetKey, targetName, o
             {channels.length ? (
               <div className="flex flex-col gap-1.5">
                 {channels.map((c) => (
-                  <label key={c.id} className={cn(
-                    'flex min-h-11 cursor-pointer flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2',
+                  <Label key={c.id} className={cn(
+                    'font-normal flex min-h-11 cursor-pointer flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2',
                     selected.includes(c.id) && 'border-foreground/60 bg-surface-2')}>
                     <Checkbox checked={selected.includes(c.id)} aria-label={`通道 ${c.name}`}
                       onCheckedChange={() => toggleChannel(c.id)} />
@@ -154,8 +156,10 @@ export default function AlertBindingModal({ targetType, targetKey, targetName, o
                     {!c.enabled && <Badge variant="outline" className="border-warn/45 text-warn">已停用</Badge>}
                     {c.type === 'email' && !emailConfigured &&
                       <Badge variant="outline" className="border-warn/45 text-warn">邮件未配置</Badge>}
-                    <span className="min-w-0 flex-1 basis-[120px] truncate text-[12.5px] text-muted-foreground" title={c.url}>{c.url}</span>
-                  </label>
+                    <Hint label={c.url}>
+                      <span className="min-w-0 flex-1 basis-[120px] truncate text-[12.5px] text-muted-foreground">{c.url}</span>
+                    </Hint>
+                  </Label>
                 ))}
               </div>
             ) : (

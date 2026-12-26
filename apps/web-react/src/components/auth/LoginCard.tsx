@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { Fingerprint, LoaderCircle } from 'lucide-react'
+import { Fingerprint } from 'lucide-react'
 import * as authApi from '@/api/auth'
 import type { AuthUser } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -8,6 +8,11 @@ import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
+import { Spinner } from '@/components/ui/spinner'
+import { Hint } from '@/components/common/hint'
 
 /**
  * 登录卡片（登录页与顶栏弹窗共用）：邮箱密码 / 邮箱验证码 / Google / GitHub / Passkey。
@@ -100,7 +105,7 @@ export default function LoginCard({ onDone, className = '' }: {
   const subCls = 'text-[13.5px] text-muted-foreground'
   const divider = (text: string) => (
     <div className="flex items-center gap-3 text-[12.5px] text-faint">
-      <span className="h-px flex-1 bg-border" />{text}<span className="h-px flex-1 bg-border" />
+      <Separator className="flex-1" />{text}<Separator className="flex-1" />
     </div>
   )
   const googleBtn = googleConfigured ? (
@@ -111,9 +116,13 @@ export default function LoginCard({ onDone, className = '' }: {
       </a>
     </Button>
   ) : (
-    <Button variant="outline" className="w-full" disabled title="服务端未配置 Google OAuth">
-      使用 Google 登录（未配置）
-    </Button>
+    <Hint label="服务端未配置 Google OAuth">
+      <span className="block w-full">
+        <Button variant="outline" className="w-full" disabled>
+          使用 Google 登录（未配置）
+        </Button>
+      </span>
+    </Hint>
   )
   const githubIcon = (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.68 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.68.41.36.77 1.05.77 2.12v3.14c0 .3.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
@@ -123,9 +132,13 @@ export default function LoginCard({ onDone, className = '' }: {
       <a href={authApi.githubLoginUrl()}>{githubIcon}使用 GitHub 登录</a>
     </Button>
   ) : (
-    <Button variant="outline" className="w-full" disabled title="服务端未配置 GitHub OAuth">
-      {githubIcon}使用 GitHub 登录（未配置）
-    </Button>
+    <Hint label="服务端未配置 GitHub OAuth">
+      <span className="block w-full">
+        <Button variant="outline" className="w-full" disabled>
+          {githubIcon}使用 GitHub 登录（未配置）
+        </Button>
+      </span>
+    </Hint>
   )
 
   return (
@@ -160,14 +173,19 @@ export default function LoginCard({ onDone, className = '' }: {
       </div>
       <div className={fieldCls}>
         <Label htmlFor="login-code">验证码</Label>
-        <span className="flex gap-2">
-          <Input id="login-code" inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码"
-            className="min-w-0 flex-1" value={code} onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void loginByCode() }} />
+        <span className="flex flex-wrap items-center gap-2">
+          <InputOTP id="login-code" maxLength={6} inputMode="numeric" autoComplete="one-time-code"
+            aria-label="6 位验证码" value={code}
+            onChange={(v) => setCode(v.replace(/\D/g, ''))}
+            onKeyDown={(e) => { if (e.key === 'Enter') void loginByCode() }}>
+            <InputOTPGroup>
+              {[0, 1, 2, 3, 4, 5].map((i) => <InputOTPSlot key={i} index={i} />)}
+            </InputOTPGroup>
+          </InputOTP>
           <Button variant="outline" className="shrink-0" aria-busy={sending}
             disabled={busy || sending || countdown > 0 || !emailConfigured}
             onClick={() => void sendCode()}>
-            {sending ? <><LoaderCircle aria-hidden className="size-4 animate-spin" />发送中</>
+            {sending ? <><Spinner aria-hidden />发送中</>
               : countdown > 0 ? `${countdown}s` : '获取验证码'}
           </Button>
         </span>
@@ -178,7 +196,9 @@ export default function LoginCard({ onDone, className = '' }: {
       {providers && !emailConfigured && (
         <p className={subCls}>邮箱验证码尚未配置，请使用邮箱密码 / Google / GitHub / Passkey 登录。</p>
       )}
-      {notice && <p role="status" className="text-center text-[13.5px] text-warn">{notice}</p>}
+      {notice && (
+        <Alert role="status"><AlertDescription className="text-center text-warn">{notice}</AlertDescription></Alert>
+      )}
       <p className={`${subCls} text-center`}>
         登录即代表同意
         <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《用户协议》</a>
