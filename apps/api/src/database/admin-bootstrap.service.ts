@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../entities';
 import { hashPasswordBcrypt } from '../auth/password';
+import { randomBytes } from 'crypto';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -14,8 +15,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  *   （重启/升级改 .env 里的 ADMIN_PASSWORD 不会静默改掉现密码，
  *   忘密码需在个人中心改或手动重置数据库）。
  * - 无密码哈希的同邮箱用户（验证码/OAuth 建号）：补上配置的密码。
- * - 未配置 ADMIN_EMAIL：跳过（首个通过其它方式登录的用户仍自动成为管理员）。
- * - 配置了但格式不对/密码太短：启动报错，明确指出问题，不带病运行。
+ * - 未配置（无 .env 直接 docker run/compose）：空库首启自动生成管理员
+ *   admin@example.com + 随机密码并打印到日志，绝不因没配管理员起不来；
+ *   已有用户时不生成，避免给现网多开一个默认管理员。
+ * - 只配了一半/格式不对/密码太短：缺的自动生成并打印，不阻塞启动。
  */
 @Injectable()
 export class AdminBootstrapService implements OnApplicationBootstrap {
@@ -24,13 +27,24 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
     @Optional() private cfg?: ConfigService) {}
   private get(k: string) { return this.cfg?.get<string>(k) ?? process.env[k]; }
   async onApplicationBootstrap() {
-    const email = (this.get('ADMIN_EMAIL') || '').trim().toLowerCase();
-    const password = this.get('ADMIN_PASSWORD') || '';
-    if (!email && !password) return;
-    if (!EMAIL_RE.test(email))
-      throw new Error(`ADMIN_EMAIL 必须是邮箱格式，当前值不合法：${email || '(空)'}`);
-    if (password.length < 8)
-      throw new Error('ADMIN_PASSWORD 至少 8 位（首次启动用它创建管理员，之后重启不覆盖已有密码）');
+    let email = (this.get('ADMIN_EMAIL') || '').trim().toLowerCase();
+    let password = this.get('ADMIN_PASSWORD') || '';
+    const generated: string[] = [];
+    if (!email || !EMAIL_RE.test(email)) {
+      if (email) this.logger.warn(`ADMIN_EMAIL 格式不合法（${email}），改用默认管理员邮箱`);
+      email = 'admin@example.com';
+      generated.push(`email=${email}`);
+    }
+    if (password.length < 8) {
+      if (password) this.logger.warn('ADMIN_PASSWORD 少于 8 位，改用随机生成密码');
+      password = randomBytes(18).toString('base64url');
+      generated.push(`password=${password}`);
+    }
+    if (generated.length && (await this.users.count()) > 0 && !(await this.users.findOne({ where: { email } }))) {
+      // 已有用户且没明确配置管理员：不凭空多开默认管理员（现网升级安全），
+      // 但也不阻塞启动；明确配了邮箱时 generated 只含随机密码，照常建号。
+      if (generated.some((g) => g.startsWith('email='))) return;
+    }
     const exist = await this.users.findOne({ where: { email } });
     if (exist) {
       let changed = false;
@@ -55,5 +69,7 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
       sortOrder: count,
     }));
     this.logger.log(`admin created: ${email} (login with email + ADMIN_PASSWORD)`);
+    if (generated.length)
+      this.logger.warn(`默认管理员已生成，请立即登录后修改：${generated.join(' ')}（只打印这一次）`);
   }
 }
