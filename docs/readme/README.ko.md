@@ -1,13 +1,13 @@
-[ 简体中文 ](README.md) | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | **한국어** | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
+[ 简体中文 ](../../README.md) | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | **한국어** | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web-react/public/logo-dark.png"><img src="apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../apps/web-react/public/logo-dark.png"><img src="../../apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
 
 # GeekNav · 极客导航
 
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yml)
-[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](apps/web-react)
-[![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](apps/api)
-[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](.env.example)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](../../compose.yml)
+[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](../../apps/web-react)
+[![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](../../apps/api)
+[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](../../.env.example)
 
 Docker 관리와 모니터링을 갖춘 셀프호스팅 서버 / NAS 내비게이션 패널, 브라우저 홈페이지.
 
@@ -32,7 +32,7 @@ Docker 관리와 모니터링을 갖춘 셀프호스팅 서버 / NAS 내비게�
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
+| ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) |
 
 ## 🐳 배포
 

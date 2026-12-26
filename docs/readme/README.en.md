@@ -1,14 +1,14 @@
-[ 简体中文 ](README.md) | **English** | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
+[ 简体中文 ](../../README.md) | **English** | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web-react/public/logo-dark.png"><img src="apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../apps/web-react/public/logo-dark.png"><img src="../../apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
 
 # GeekNav · 极客导航
 
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yml)
-[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](apps/web-react)
-[![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](apps/api)
-[![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](docs/deployment.md)
-[![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](docs/deployment.md)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](../../compose.yml)
+[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](../../apps/web-react)
+[![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](../../apps/api)
+[![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.md)
+[![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.md)
 
 A self-hosted server & NAS navigation panel with Docker management and monitoring — your browser homepage.
 
@@ -33,11 +33,11 @@ A self-hosted server & NAS navigation panel with Docker management and monitorin
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
+| ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) |
 
 ## 🐳 Deployment
 
-Zero configuration by default: SQLite (`/data/geeknav.db`) + built-in Redis, with all data in the `geeknav-data` volume (database + uploaded images). Admin email/password are optional (auto-generated and printed to the log when unset); the admin account is created on first start, together with the default seed sites (16 folders / 225 sites with local icons). Pick any of the three options below; see the [deployment guide](docs/deployment.en.md) for details.
+Zero configuration by default: SQLite (`/data/geeknav.db`) + built-in Redis, with all data in the `geeknav-data` volume (database + uploaded images). Admin email/password are optional (auto-generated and printed to the log when unset); the admin account is created on first start, together with the default seed sites (16 folders / 225 sites with local icons). Pick any of the three options below; see the [deployment guide](../deployment.en.md) for details.
 
 ### Option 1: One-click install script (recommended)
 
@@ -66,7 +66,7 @@ docker compose up -d
 curl http://127.0.0.1:2027/api/health
 ```
 
-No `.env` needed: SQLite + built-in Redis by default, and the admin account is auto-generated (`admin@example.com` + random password in `docker compose logs app`; change it after sign-in). Set your own admin via an optional `.env` or `environment:`. See the [deployment guide](docs/deployment.en.md).
+No `.env` needed: SQLite + built-in Redis by default, and the admin account is auto-generated (`admin@example.com` + random password in `docker compose logs app`; change it after sign-in). Set your own admin via an optional `.env` or `environment:`. See the [deployment guide](../deployment.en.md).
 
 ### Option 3: Single container with docker run (Redis embedded in the image)
 
@@ -97,8 +97,8 @@ Admins can change site title, subtitle, icon, favicon (upload supported), footer
 
 ## 📚 Docs
 
-- [Deployment](docs/deployment.en.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) (Chinese)
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+- [Deployment](../deployment.en.md) · [Architecture](../architecture.md) · [Development](../development.md) (Chinese)
+- [Contributing](../../CONTRIBUTING.md) · [Security](../../SECURITY.md) · [Changelog](../../CHANGELOG.md)
 
 ## 🏖️ Community & Author
 

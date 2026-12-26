@@ -1,13 +1,13 @@
-[ 简体中文 ](README.md) | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | **Русский**
+[ 简体中文 ](../../README.md) | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | **Русский**
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web-react/public/logo-dark.png"><img src="apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../apps/web-react/public/logo-dark.png"><img src="../../apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
 
 # GeekNav · 极客导航
 
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yml)
-[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](apps/web-react)
-[![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](apps/api)
-[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](.env.example)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](../../compose.yml)
+[![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](../../apps/web-react)
+[![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](../../apps/api)
+[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](../../.env.example)
 
 Самостоятельно размещаемая панель навигации для серверов и NAS с управлением Docker и мониторингом — домашняя страница браузера.
 
@@ -32,7 +32,7 @@
 
 | Dark | Light |
 | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
+| ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) |
 
 ## 🐳 Развёртывание
 
