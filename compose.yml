@@ -58,7 +58,7 @@ services:
       # 管理本机 Docker 时取消注释（同时 .env 设 OPS_ALLOW_LOCAL_SOCKET=true）：
       # - /var/run/docker.sock:/var/run/docker.sock:ro
       # - /opt/stacks:/opt/stacks:ro
-    ports: ["${APP_PORT:-3002}:3014"]
+    ports: ["${APP_PORT:-2027}:3014"]
     depends_on:
       redis:
         condition: service_healthy

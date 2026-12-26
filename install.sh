@@ -246,7 +246,7 @@ if [ -z "$APP_PORT_VALUE" ]; then
   APP_PORT_VALUE="$EXISTING_APP_PORT"
 fi
 if [ -z "$APP_PORT_VALUE" ]; then
-  APP_PORT_VALUE="3002"
+  APP_PORT_VALUE="2027"
 fi
 valid_port "$APP_PORT_VALUE" || die "APP_PORT must be a number between 1 and 65535: $APP_PORT_VALUE"
 
@@ -340,7 +340,7 @@ services:
     volumes:
       - geeknav-data:/data
     ports:
-      - "${APP_PORT:-3002}:3014"
+      - "${APP_PORT:-2027}:3014"
     depends_on:
       redis:
         condition: service_healthy

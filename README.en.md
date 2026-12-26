@@ -52,10 +52,10 @@ Non-interactive:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=3002 sh install.sh
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=2027 sh install.sh
 ```
 
-Installs into `./geeknav` by default (the current directory if it already contains `compose.yml`, or set `INSTALL_DIR=/opt/geeknav`). Re-running upgrades in place without losing data or secrets. Then open <http://127.0.0.1:3002>.
+Installs into `./geeknav` by default (the current directory if it already contains `compose.yml`, or set `INSTALL_DIR=/opt/geeknav`). Re-running upgrades in place without losing data or secrets. Then open <http://127.0.0.1:2027>.
 
 ### Option 2: Docker Compose
 
@@ -65,13 +65,13 @@ curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
 cat > .env <<EOF
 ADMIN_EMAIL=you@example.com
 ADMIN_PASSWORD=change-me-please
-APP_PORT=3002
+APP_PORT=2027
 MASTER_KEY=$(openssl rand -base64 32)
 EMAIL_CODE_SECRET=$(openssl rand -base64 32)
 EOF
 chmod 600 .env
 docker compose up -d
-curl http://127.0.0.1:3002/api/health
+curl http://127.0.0.1:2027/api/health
 ```
 
 Only the two admin values need editing; everything else has defaults (`DB_TYPE=sqlite`, built-in Redis service). The full `compose.yml` and configuration reference are in the [deployment guide](docs/deployment.md).
@@ -80,7 +80,7 @@ Only the two admin values need editing; everything else has defaults (`DB_TYPE=s
 
 ```bash
 docker run -d --name geeknav --restart unless-stopped \
-  -p 3002:3014 \
+  -p 2027:3014 \
   -v geeknav-data:/data \
   -e ADMIN_EMAIL=you@example.com \
   -e ADMIN_PASSWORD='change-me-please' \

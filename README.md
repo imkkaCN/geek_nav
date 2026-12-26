@@ -52,10 +52,10 @@ sh install.sh
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=3002 sh install.sh
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=2027 sh install.sh
 ```
 
-脚本默认装到 `./geeknav`（当前目录已有 `compose.yml` 时用当前目录，也可用 `INSTALL_DIR=/opt/geeknav` 指定）；重跑即升级，不丢数据与密钥。装完访问 <http://127.0.0.1:3002>。
+脚本默认装到 `./geeknav`（当前目录已有 `compose.yml` 时用当前目录，也可用 `INSTALL_DIR=/opt/geeknav` 指定）；重跑即升级，不丢数据与密钥。装完访问 <http://127.0.0.1:2027>。
 
 ### 方式二：Docker Compose
 
@@ -65,13 +65,13 @@ curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
 cat > .env <<EOF
 ADMIN_EMAIL=you@example.com
 ADMIN_PASSWORD=change-me-please
-APP_PORT=3002
+APP_PORT=2027
 MASTER_KEY=$(openssl rand -base64 32)
 EMAIL_CODE_SECRET=$(openssl rand -base64 32)
 EOF
 chmod 600 .env
 docker compose up -d
-curl http://127.0.0.1:3002/api/health
+curl http://127.0.0.1:2027/api/health
 ```
 
 只需改管理员两项；其余都有默认值（`DB_TYPE=sqlite`、内置 Redis 服务）。完整 `compose.yml` 内容与配置表见 [部署文档](docs/deployment.md)。
@@ -80,7 +80,7 @@ curl http://127.0.0.1:3002/api/health
 
 ```bash
 docker run -d --name geeknav --restart unless-stopped \
-  -p 3002:3014 \
+  -p 2027:3014 \
   -v geeknav-data:/data \
   -e ADMIN_EMAIL=you@example.com \
   -e ADMIN_PASSWORD='change-me-please' \

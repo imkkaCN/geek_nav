@@ -1,6 +1,6 @@
 # 部署
 
-GeekNav 默认零配置：SQLite + 内置 Redis，只需设置管理员邮箱与密码即可启动。镜像为 `ghcr.io/imkkacn/geek_nav:latest`，容器内端口固定 `3014`，宿主机端口由 `APP_PORT` 控制（默认 `3002`）。全部数据在 `geeknav-data` 卷的 `/data` 下：SQLite 数据库 `/data/geeknav.db`、上传图片 `/data/uploads`。
+GeekNav 默认零配置：SQLite + 内置 Redis，只需设置管理员邮箱与密码即可启动。镜像为 `ghcr.io/imkkacn/geek_nav:latest`，容器内端口固定 `3014`，宿主机端口由 `APP_PORT` 控制（默认 `2027`）。全部数据在 `geeknav-data` 卷的 `/data` 下：SQLite 数据库 `/data/geeknav.db`、上传图片 `/data/uploads`。
 
 首次启动会：
 
@@ -11,7 +11,7 @@ GeekNav 默认零配置：SQLite + 内置 Redis，只需设置管理员邮箱与
 ## 前置
 
 - Docker + Docker Compose（`docker compose` 插件或 `docker-compose` 均可）
-- 一个空闲的宿主机端口（默认 `3002`）
+- 一个空闲的宿主机端口（默认 `2027`）
 
 不需要预先准备 MySQL / Redis；需要时见下文「切 MySQL」「切外部 Redis」。
 
@@ -28,7 +28,7 @@ sh install.sh
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=3002 sh install.sh
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=2027 sh install.sh
 ```
 
 行为说明：
@@ -77,7 +77,7 @@ services:
     volumes:
       - geeknav-data:/data
     ports:
-      - "${APP_PORT:-3002}:3014"
+      - "${APP_PORT:-2027}:3014"
     depends_on:
       redis:
         condition: service_healthy
@@ -141,13 +141,13 @@ mkdir -p geeknav && cd geeknav
 cat > .env <<EOF
 ADMIN_EMAIL=you@example.com
 ADMIN_PASSWORD=change-me-please
-APP_PORT=3002
+APP_PORT=2027
 MASTER_KEY=$(openssl rand -base64 32)
 EMAIL_CODE_SECRET=$(openssl rand -base64 32)
 EOF
 chmod 600 .env
 docker compose up -d
-curl http://127.0.0.1:3002/api/health
+curl http://127.0.0.1:2027/api/health
 ```
 
 仓库内克隆部署时同理：`cp .env.example .env` 后改管理员两项即可，`docker compose up -d` 会优先拉取镜像，本地构建用 `docker compose up -d --build`。
@@ -158,14 +158,14 @@ curl http://127.0.0.1:3002/api/health
 
 ```bash
 docker run -d --name geeknav --restart unless-stopped \
-  -p 3002:3014 \
+  -p 2027:3014 \
   -v geeknav-data:/data \
   -e ADMIN_EMAIL=you@example.com \
   -e ADMIN_PASSWORD='change-me-please' \
   -e MASTER_KEY="$(openssl rand -base64 32)" \
   -e EMAIL_CODE_SECRET="$(openssl rand -base64 32)" \
   ghcr.io/imkkacn/geek_nav:latest
-curl http://127.0.0.1:3002/api/health
+curl http://127.0.0.1:2027/api/health
 ```
 
 `MASTER_KEY` / `EMAIL_CODE_SECRET` 请保存好：升级重建容器时必须原样复用（建议改用 `--env-file .env` 统一管理），每次重新生成会使已加密保存的服务器凭据无法解密。
@@ -174,7 +174,7 @@ curl http://127.0.0.1:3002/api/health
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `APP_PORT` | `3002` | 宿主机端口（容器内固定 `3014`）；`docker run` 时用 `-p <APP_PORT>:3014` |
+| `APP_PORT` | `2027` | 宿主机端口（容器内固定 `3014`）；`docker run` 时用 `-p <APP_PORT>:3014` |
 | `ADMIN_EMAIL` | 无（必填） | 管理员邮箱，首次启动创建管理员；须为邮箱格式 |
 | `ADMIN_PASSWORD` | 无（必填） | 管理员密码，至少 8 位；首次启动生效，重启不覆盖已有密码 |
 | `DB_TYPE` | `sqlite` | `sqlite` 或 `mysql`；不配任何 `DB_*` 即 SQLite |
@@ -306,7 +306,7 @@ docker compose pull && docker compose up -d
 docker pull ghcr.io/imkkacn/geek_nav:latest
 docker rm -f geeknav
 docker run -d --name geeknav --restart unless-stopped \
-  -p 3002:3014 -v geeknav-data:/data --env-file .env \
+  -p 2027:3014 -v geeknav-data:/data --env-file .env \
   ghcr.io/imkkacn/geek_nav:latest
 ```
 
