@@ -69,8 +69,9 @@ services:
       REDIS_URL: ${REDIS_URL:-}
       REDIS_HOST: ${REDIS_HOST:-redis}
       UPLOAD_DIR: /data/uploads
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # 管理员必填、无默认弱口令：没在 .env 设置时 compose 直接报错提示
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?请在 .env 设置 ADMIN_EMAIL（管理员邮箱）}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 设置 ADMIN_PASSWORD（管理员密码，至少 8 位）}
       MASTER_KEY: ${MASTER_KEY:-}
       EMAIL_CODE_SECRET: ${EMAIL_CODE_SECRET:-}
     volumes:

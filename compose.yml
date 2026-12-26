@@ -24,9 +24,9 @@ services:
       PUBLIC_DIR: /app/public
       DATA_DIR: /data
       UPLOAD_DIR: /data/uploads
-      # 管理员（首次启动创建，重启不覆盖已有密码）
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-geeknav-admin}
+      # 管理员（首次启动创建，重启不覆盖已有密码；必填，不给默认值避免弱口令裸奔）
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?请在 .env 设置 ADMIN_EMAIL（管理员邮箱）}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 设置 ADMIN_PASSWORD（管理员密码，至少 8 位）}
       # 数据库：默认 sqlite 零配置；mysql 时才需要下面五项
       DB_TYPE: ${DB_TYPE:-sqlite}
       DB_PATH: ${DB_PATH:-/data/geeknav.db}
@@ -88,8 +88,9 @@ services:
     environment:
       MYSQL_DATABASE: ${DB_NAME:-geeknav}
       MYSQL_USER: ${DB_USER:-geeknav}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-geeknav-db-pass}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-geeknav-root-pass}
+      # 无默认密码：用内置 MySQL 时 .env 必须给 DB_PASSWORD（与 app 的 DB_PASSWORD 一致）
+      MYSQL_PASSWORD: ${DB_PASSWORD:-}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-authentication-plugin=mysql_native_password"]
     volumes:
       - geeknav-mysql:/var/lib/mysql

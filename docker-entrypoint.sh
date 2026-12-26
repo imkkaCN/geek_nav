@@ -15,11 +15,15 @@ if [ -z "$REDIS_URL" ] && [ "${REDIS_EMBEDDED:-true}" != "false" ]; then
   case "${REDIS_HOST:-127.0.0.1}" in
     127.0.0.1|localhost)
       if command -v redis-server >/dev/null 2>&1; then
-        # 端口已被占用（宿主真 Redis）时启动失败也不阻断，应用连现有那个
-        redis-server --daemonize yes --bind 127.0.0.1 \
-          $([ "$(id -u)" = "0" ] && echo "--user app") \
-          --port "${REDIS_PORT:-6379}" --save '' --appendonly no \
-          --dir /tmp --protected-mode no --logfile '' 2>/dev/null || true
+        # 端口已被占用（宿主真 Redis）时启动失败也不阻断，应用连现有那个。
+        # 以 app 用户运行（redis 的 --user 是 ACL 指令、不是降权，不能用）。
+        if [ "$(id -u)" = "0" ]; then
+          su -s /bin/sh app -c "redis-server --daemonize yes --bind 127.0.0.1 --port ${REDIS_PORT:-6379} --save '' --appendonly no --dir /tmp --protected-mode no --logfile ''" 2>/dev/null || true
+        else
+          redis-server --daemonize yes --bind 127.0.0.1 \
+            --port "${REDIS_PORT:-6379}" --save '' --appendonly no \
+            --dir /tmp --protected-mode no --logfile '' 2>/dev/null || true
+        fi
       fi
       ;;
   esac
