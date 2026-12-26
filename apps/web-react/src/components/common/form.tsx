@@ -76,14 +76,14 @@ export function AppSelect({ value, onChange, options, ariaLabel, disabled, class
   )
 }
 
-/** 筛选胶囊（shadcn Toggle；选中黑底白字 + 计数） */
+/** 筛选切换（shadcn Toggle；方形，选中黑底白字 + 计数） */
 export function Chip({ active, count, onClick, children }: {
   active?: boolean; count?: number; onClick: () => void; children: ReactNode
 }) {
   return (
     <Toggle pressed={!!active} onPressedChange={() => onClick()}
       className={cn(
-        'min-h-8 rounded-full border border-border bg-surface px-3.5 text-[13.5px] font-normal whitespace-nowrap text-muted-foreground shadow-none hover:border-border-strong hover:text-foreground data-[state=on]:border-foreground',
+        'min-h-8 rounded-md border border-border bg-surface px-3.5 text-[13.5px] font-normal whitespace-nowrap text-muted-foreground shadow-none hover:border-border-strong hover:text-foreground data-[state=on]:border-foreground',
       )}>
       {children}
       {count != null && (
@@ -95,7 +95,7 @@ export function Chip({ active, count, onClick, children }: {
   )
 }
 
-/** 分段选择（shadcn ToggleGroup：胶囊底 + 选中项黑底白字） */
+/** 分段选择（shadcn ToggleGroup：方形底 + 选中项黑底白字） */
 export function SegControl<T extends string>({ value, onChange, options, ariaLabel }: {
   value: T; onChange: (v: T) => void
   options: Array<{ value: T; label: string }>; ariaLabel?: string
@@ -103,10 +103,10 @@ export function SegControl<T extends string>({ value, onChange, options, ariaLab
   return (
     <ToggleGroup type="single" value={value} aria-label={ariaLabel}
       onValueChange={(v) => { if (v) onChange(v as T) }}
-      className="max-w-full gap-0.5 self-start rounded-full border border-border bg-surface p-[3px]">
+      className="max-w-full gap-0.5 self-start rounded-md border border-border bg-surface p-[3px]">
       {options.map((o) => (
         <ToggleGroupItem key={o.value} value={o.value}
-          className="min-h-8 flex-none rounded-full px-4 text-[13.5px] font-semibold whitespace-nowrap data-[state=off]:hover:bg-transparent">
+          className="min-h-8 flex-none rounded-md px-4 text-[13.5px] font-semibold whitespace-nowrap data-[state=off]:hover:bg-transparent">
           {o.label}
         </ToggleGroupItem>
       ))}

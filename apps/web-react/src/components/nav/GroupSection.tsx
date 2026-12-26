@@ -64,7 +64,7 @@ export default function GroupSection(props: GroupSectionProps) {
   const layout = useSettingsStore((s) => s.layout)
   const collapsedIds = useSettingsStore((s) => s.collapsedGroupIds)
   const toggleGroupCollapsed = useSettingsStore((s) => s.toggleGroupCollapsed)
-  // 编辑模式强制展开（要能管理卡片），折叠状态保留、退出编辑恢复
+  // 编辑时强制展开，折叠状态保留、退出恢复；搜索不联动内容区
   const collapsed = !editMode && collapsedIds.includes(Number(group.id))
   const user = useAuthStore((s) => s.user)
   const groupManageable = canManage(group, user)
@@ -119,7 +119,7 @@ export default function GroupSection(props: GroupSectionProps) {
         </h2>
         <Separator aria-hidden className="min-w-6 flex-1" />
         {editMode && (
-          <div className="glass-panel absolute top-1/2 right-0 z-[6] flex max-w-[78vw] -translate-y-1/2 flex-nowrap gap-1 overflow-x-auto rounded-full p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="glass-panel absolute top-1/2 right-0 z-[6] flex max-w-[78vw] -translate-y-1/2 flex-nowrap gap-1 overflow-x-auto rounded-md p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {groupManageable && (
               <Button size="sm" variant="ghost" className="h-[26px] shrink-0 px-[9px] text-[12.5px] whitespace-nowrap"
                 onClick={() => props.onAddItem(group)}>＋ 链接</Button>

@@ -175,6 +175,11 @@ docker logs geeknav | grep 默认管理员
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 无 | GitHub 登录 OAuth 凭据 |
 | `GITHUB_CALLBACK_URL` | 无 | GitHub 回调 `https://你的域名/api/auth/github/callback` |
 | `GITHUB_SUCCESS_REDIRECT` | `/` | GitHub 登录成功后跳转路径 |
+| `OIDC_ISSUER` | 无 | OIDC 单点登录 issuer（如 Logto `https://auth.example.com/oidc`）；与下三项齐全才启用，默认关走本地登录 |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | 无 | OIDC 客户端凭据 |
+| `OIDC_REDIRECT_URI` | 无 | OIDC 回调 `https://你的域名/api/auth/oidc/callback` |
+| `OIDC_SUCCESS_REDIRECT` | `/` | OIDC 登录成功后跳转路径 |
+| `OIDC_ACCOUNT_GITHUB_CONNECTOR_ID` | 无 | 账户中心绑定 GitHub 专用 IdP 连接器 ID（GitHub 单回调位，登录与绑定需两个 OAuth App/连接器） |
 | `OAUTH_PROXY_URL` | 无 | 直连 Google/GitHub 不通时的出站代理 `http://user:pass@host:port` |
 | `HTTPS_PROXY` | 无 | `OAUTH_PROXY_URL` 的兜底别名 |
 | `PASSKEY_RP_ID` | 从请求域名推导 | Passkey 依赖方域名，一般不用填；换域名需重新绑定 |

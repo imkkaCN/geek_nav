@@ -14,6 +14,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { motion, useReducedMotion } from 'motion/react'
 import { Card } from '@/components/ui/card'
 import { Spinner as UiSpinner } from '@/components/ui/spinner'
 import { Hint } from '@/components/common/hint'
@@ -22,18 +23,30 @@ import { toast } from '@/components/common/toast'
 import type { PageView } from '@/stores/settings'
 import { cn } from '@/lib/utils'
 
-/** 卡片/列表切换（shadcn ToggleGroup；选择持久化在 settings store prefs） */
+/** 卡片/列表切换（shadcn ToggleGroup；选择持久化在 settings store prefs）
+ * 滑块不用 animate-ui 的 surface 层（它按帧重绘 x/宽/圆角，切换中间仍闪直角），
+ * 改自绘一颗 transform-only 滑块：宽高/圆角恒定（76×28、rounded-md 6px），
+ * 只平移 x（0 ↔ 78 = 项宽 76 + gap 2），任何一帧都是完整圆角。
+ * 两项等宽 + 字重恒定 semibold，整组宽度不跳；按钮背景全透明，
+ * animate-ui surface 读到透明色不绘制，选中底色只由滑块承担。
+ * 同心圆角：外框 = 内丸 6 + 边框 1 + 内边距 2 = 9px。 */
 export function ViewToggle({ value, onChange }: { value: PageView; onChange: (v: PageView) => void }) {
+  const reduce = useReducedMotion()
   return (
     <ToggleGroup type="single" value={value} aria-label="展示方式"
       onValueChange={(v) => { if (v) onChange(v as PageView) }}
-      className="gap-0.5 rounded-full border border-border bg-surface p-0.5">
+      className="relative gap-0.5 rounded-[9px] border border-border bg-surface p-0.5">
+      <motion.span aria-hidden
+        className="pointer-events-none absolute top-0.5 left-0.5 h-7 w-[76px] rounded-md bg-foreground"
+        initial={false}
+        animate={{ x: value === 'list' ? 78 : 0 }}
+        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 42 }} />
       {([
         { v: 'card' as const, label: '卡片', Icon: LayoutGrid },
         { v: 'list' as const, label: '列表', Icon: List },
       ]).map(({ v, label, Icon }) => (
         <ToggleGroupItem key={v} value={v} size="sm"
-          className="h-7 flex-none rounded-full px-3 text-[12.5px] data-[state=off]:hover:bg-transparent">
+          className="relative z-10 h-7 w-[76px] flex-none justify-center rounded-md bg-transparent px-3 text-[12.5px] font-semibold transition-[color] hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:hover:bg-transparent data-[state=off]:hover:bg-transparent">
           <Icon />{label}
         </ToggleGroupItem>
       ))}

@@ -1,31 +1,43 @@
 'use client'
-import { useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
-import { Menu, Settings, X } from 'lucide-react'
-import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
+import { useState, type ComponentType } from 'react'
+import { Link, NavLink, useLocation } from 'react-router'
+import { Activity, Blocks, Compass, ListTodo, LogOut, Menu, NotebookPen, Settings, Sparkles, UserRound, X } from 'lucide-react'
+import { siDocker } from 'simple-icons'
+import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
 import { useSettingsStore, type FeatureKey } from '@/stores/settings'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import SettingsMenu from './SettingsMenu'
 import LoginModal from '@/components/auth/LoginModal'
+import * as authApi from '@/api/auth'
 import { useT, type MsgKey } from '@/lib/i18n'
 import SiteLogo from '@/components/common/SiteLogo'
 
-interface NavEntry { to: string; label: MsgKey | 'Docker' | 'Skill'; feature?: FeatureKey }
+type NavIcon = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>
+// Docker 鲸鱼（simple-icons siDocker；v16 起品牌图已换造型，故依赖锁 ^15 保鲸鱼）
+function DockerIcon({ size = 15, className }: { size?: number; strokeWidth?: number; className?: string }) {
+  const s = size + 3
+  return (
+    <svg role="img" aria-hidden="true" viewBox="0 0 24 24" width={s} height={s} fill="currentColor" className={className}>
+      <path d={siDocker.path} />
+    </svg>
+  )
+}
+
+interface NavEntry { to: string; label: MsgKey | 'Docker' | 'Skill'; feature?: FeatureKey; icon: NavIcon }
 const allEntries: NavEntry[] = [
-  { to: '/', label: 'nav' },
-  { to: '/docker', label: 'Docker', feature: 'docker' },
-  { to: '/monitor', label: 'monitor', feature: 'monitor' },
-  { to: '/prompts', label: 'prompts', feature: 'prompts' },
-  { to: '/skills', label: 'Skill', feature: 'skills' },
-  { to: '/notes', label: 'notes', feature: 'notes' },
-  { to: '/todos', label: 'todos', feature: 'todos' },
+  { to: '/', label: 'nav', icon: Compass },
+  { to: '/docker', label: 'Docker', feature: 'docker', icon: DockerIcon },
+  { to: '/monitor', label: 'monitor', feature: 'monitor', icon: Activity },
+  { to: '/prompts', label: 'prompts', feature: 'prompts', icon: Sparkles },
+  { to: '/skills', label: 'Skill', feature: 'skills', icon: Blocks },
+  { to: '/notes', label: 'notes', feature: 'notes', icon: NotebookPen },
+  { to: '/todos', label: 'todos', feature: 'todos', icon: ListTodo },
 ]
 
 const iconBtn = 'size-10 border border-transparent text-muted-foreground hover:border-border hover:bg-surface-2 hover:text-foreground'
@@ -34,17 +46,17 @@ export default function AppHeader() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const isLoggedIn = useIsLoggedIn()
-  const isAdmin = useIsAdmin()
   const features = useSettingsStore((s) => s.features)
   const siteTitle = useSettingsStore((s) => s.siteTitle)
   const t = useT()
   const brand = siteTitle.trim() || t('home')
   const labelOf = (l: NavEntry['label']) => (l === 'Docker' || l === 'Skill' ? l : t(l))
   const location = useLocation()
-  const navigate = useNavigate()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  // OIDC 已配置直跳 auth，不开中间弹窗；本地模式才弹登录卡
+  const openLogin = () => { void authApi.startLogin().then((jumped) => { if (!jumped) setLoginOpen(true) }) }
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
   const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to))
@@ -74,8 +86,8 @@ export default function AppHeader() {
         <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:hidden">
           {entries.map((e) => (
             <NavLink key={e.to} to={e.to}
-              className={`inline-flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-[13.5px] whitespace-nowrap ${isActive(e.to) ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
-              {labelOf(e.label)}
+              className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13.5px] whitespace-nowrap ${isActive(e.to) ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
+              <e.icon size={15} strokeWidth={2} />{labelOf(e.label)}
             </NavLink>
           ))}
         </div>
@@ -103,30 +115,17 @@ export default function AppHeader() {
                   {avatar}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={10} aria-label="账号" className="min-w-[216px] backdrop-blur-xl">
-                <DropdownMenuLabel>
-                  {user?.nickname}
-                  {user?.email && <span> · {user.email}</span>}
-                </DropdownMenuLabel>
+              <DropdownMenuContent align="end" sideOffset={10} aria-label="账号" className="min-w-[176px] backdrop-blur-xl">
                 <DropdownMenuItem asChild>
-                  <Link to="/profile">{t('profile')}</Link>
+                  <Link to="/profile"><UserRound />{t('profile')}</Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/profile#servers">{t('myServers')}</Link>
-                </DropdownMenuItem>
-                {isAdmin && (
-                  <DropdownMenuItem asChild>
-                    <Link to="/admin">{t('admin')}</Link>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => { void logout().then(() => navigate('/login')) }}>
-                  {t('logout')}
+                <DropdownMenuItem onSelect={() => { void logout() }}>
+                  <LogOut />{t('logout')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button type="button" onClick={() => setLoginOpen(true)}
+            <Button type="button" onClick={openLogin}
               className="min-h-9 px-3.5 py-1.5 font-medium">
               {t('login')}
             </Button>
@@ -152,8 +151,8 @@ export default function AppHeader() {
           <nav aria-label="抽屉菜单" className="flex flex-col gap-0.5 overflow-y-auto pt-2.5 [scrollbar-width:thin]">
             {entries.map((e) => (
               <NavLink key={e.to} to={e.to} onClick={() => setDrawerOpen(false)}
-                className={`flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-[15px] font-[550] ${isActive(e.to) ? 'bg-foreground font-semibold text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
-                {labelOf(e.label)}
+                className={`flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-[15px] font-[550] ${isActive(e.to) ? 'bg-foreground font-semibold text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
+                <e.icon size={17} strokeWidth={2} />{labelOf(e.label)}
               </NavLink>
             ))}
           </nav>
@@ -167,7 +166,7 @@ export default function AppHeader() {
               </Link>
             ) : (
               <Button className="min-h-12 w-full"
-                onClick={() => { setDrawerOpen(false); setLoginOpen(true) }}>
+                onClick={() => { setDrawerOpen(false); openLogin() }}>
                 {t('loginRegister')}
               </Button>
             )}

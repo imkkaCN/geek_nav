@@ -6,6 +6,8 @@ import AppFooter from '@/components/layout/AppFooter'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAuthStore } from '@/stores/auth'
+import AuthTransition from '@/components/auth/AuthTransition'
+import * as authApi from '@/api/auth'
 import { useSettingsStore } from '@/stores/settings'
 import HomePage from '@/pages/HomePage'
 import LoginPage from '@/pages/LoginPage'
@@ -25,11 +27,12 @@ const TodosPage = lazy(() =>
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
 const AdminPage = lazy(() => import('@/pages/AdminPage'))
 const LegalPage = lazy(() => import('@/pages/LegalPage'))
+const StatusPage = lazy(() => import('@/pages/StatusPage'))
 
 const pageLabels: Record<string, string> = {
   '/login': '登录', '/docker': 'Docker', '/monitor': '监控', '/prompts': '提示词',
   '/skills': 'Skill', '/notes': '备忘', '/todos': '待办', '/admin': '管理员面板',
-  '/profile': '个人中心', '/privacy': '隐私政策', '/terms': '用户协议', '/disclaimer': '免责声明',
+  '/profile': '个人中心', '/status': '服务状态', '/privacy': '隐私政策', '/terms': '用户协议', '/disclaimer': '免责声明',
 }
 
 function Shell() {
@@ -52,6 +55,7 @@ function Shell() {
 
   useEffect(() => {
     void useAuthStore.getState().refresh() // 首帧用缓存渲染，后台校准登录态
+    void authApi.fetchProviders() // 预热登录方式缓存，点登录不闪中间态
     void useSettingsStore.getState().loadSiteMeta()
   }, [])
   // 登录态变化后同步功能开关/prefs，以服务端为准
@@ -83,9 +87,11 @@ function Shell() {
     return () => clearInterval(timer)
   }, [location.pathname, location.hash])
 
+  // 状态页只显示状态本身（博客外链进入），不带站内顶栏/页脚，底部署名在 StatusPage 内
+  const bare = location.pathname === '/status' || location.pathname.startsWith('/status/')
   return (
     <TooltipProvider>
-      <AppHeader />
+      {!bare && <AppHeader />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
@@ -98,12 +104,15 @@ function Shell() {
         <Route path="/terminal" element={<Navigate to="/docker" replace />} />
         <Route path="/admin" element={<Suspense fallback={null}><AdminPage /></Suspense>} />
         <Route path="/profile" element={<Suspense fallback={null}><ProfilePage /></Suspense>} />
+        <Route path="/status" element={<Suspense fallback={null}><StatusPage /></Suspense>} />
+        <Route path="/status/:slug" element={<Suspense fallback={null}><StatusPage /></Suspense>} />
         <Route path="/privacy" element={<Suspense fallback={null}><LegalPage kind="privacy" /></Suspense>} />
         <Route path="/terms" element={<Suspense fallback={null}><LegalPage kind="terms" /></Suspense>} />
         <Route path="/disclaimer" element={<Suspense fallback={null}><LegalPage kind="disclaimer" /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <AppFooter />
+      {!bare && <AppFooter />}
+      <AuthTransition />
       <Toaster theme={resolvedTheme} position={isDesktop ? 'top-right' : 'top-center'} richColors closeButton />
     </TooltipProvider>
   )

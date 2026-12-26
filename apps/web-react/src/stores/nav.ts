@@ -10,6 +10,8 @@ interface NavState {
   error: string
   loaded: boolean
   editMode: boolean
+  searchQuery: string
+  setSearchQuery: (q: string) => void
   setGroups: (groups: NavGroup[]) => void
   setEditMode: (v: boolean) => void
   load: (force?: boolean) => Promise<void>
@@ -59,6 +61,8 @@ export const useNavStore = create<NavState>((set, get) => {
     error: '',
     loaded: false,
     editMode: false,
+    searchQuery: '',
+    setSearchQuery: (searchQuery) => set({ searchQuery }),
     setGroups: (groups) => set({ groups }),
     setEditMode: (editMode) => set({ editMode }),
     load,

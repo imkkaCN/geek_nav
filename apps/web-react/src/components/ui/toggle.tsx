@@ -6,7 +6,9 @@ import { cn } from "cn"
 import { Toggle as TogglePrimitive } from "@animate-ui/react/primitives/radix-ui"
 
 const toggleVariants = cva(
-  "hit-44 inline-flex cursor-pointer items-center justify-center gap-2 rounded-md text-[13.5px] font-medium whitespace-nowrap transition-colors outline-none hover:bg-surface-2 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  // 选中态不改字重：字重变化会撑宽按钮，animate-ui 滑块目标框随之跳动、圆角对不齐（直角闪烁）；
+  // 需要加粗的控件（ViewToggle/SegControl）在调用处恒定 font-semibold。
+  "hit-44 inline-flex cursor-pointer items-center justify-center gap-2 rounded-md text-[13.5px] font-medium whitespace-nowrap transition-colors outline-none hover:bg-surface-2 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

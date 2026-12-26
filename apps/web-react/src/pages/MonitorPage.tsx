@@ -459,8 +459,8 @@ export default function MonitorPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'server' | 'service')} className="mb-3.5">
         <TabsList aria-label="监控类型" className="h-11 max-w-full">
-          <TabsTrigger value="server" className="rounded-full px-[18px] text-[13.5px]">服务器监控</TabsTrigger>
-          <TabsTrigger value="service" className="rounded-full px-[18px] text-[13.5px]">服务监控</TabsTrigger>
+          <TabsTrigger value="server" className="rounded-md px-[18px] text-[13.5px]">服务器监控</TabsTrigger>
+          <TabsTrigger value="service" className="rounded-md px-[18px] text-[13.5px]">服务监控</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -553,7 +553,7 @@ export default function MonitorPage() {
               }}>
                 <TabsList aria-label="时间范围" className="h-9 max-w-full flex-wrap">
                   {RANGE_OPTIONS.map((r) => (
-                    <TabsTrigger key={r.value} value={r.value} className="rounded-full px-3 text-[13.5px]">
+                    <TabsTrigger key={r.value} value={r.value} className="rounded-md px-3 text-[13.5px]">
                       {r.label}
                     </TabsTrigger>
                   ))}
