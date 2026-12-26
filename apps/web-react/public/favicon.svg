@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GeekNav">
-  <title>GeekNav</title>
-  <rect width="512" height="512" rx="112" fill="#000000"/>
-  <path d="M342 133 A150 150 0 1 0 397 307" fill="none" stroke="#ffffff" stroke-width="52"/>
-  <rect x="300" y="281" width="132" height="52" fill="#ffffff"/>
-  <line x1="150" y1="362" x2="362" y2="150" stroke="#ffffff" stroke-width="52"/>
-  <polygon points="302,90 424,90 424,212 362,150" fill="#ffffff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="6" y="14" width="52" height="40" rx="14" fill="#6C4CF1"/><circle cx="24" cy="34" r="5" fill="#fff"/><circle cx="40" cy="34" r="5" fill="#fff"/><rect x="29" y="4" width="6" height="12" rx="3" fill="#6C4CF1"/><circle cx="32" cy="5" r="4" fill="#22d3ee"/></svg>
