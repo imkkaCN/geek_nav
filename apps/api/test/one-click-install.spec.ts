@@ -60,15 +60,30 @@ describe('admin bootstrap', () => {
     expect(users.rows).toHaveLength(1);
     expect(users.rows[0].passwordHash).toBe(hash); // 不静默覆盖
   });
-  it('未配置跳过；邮箱格式不对 / 密码太短启动报错', async () => {
+  it('未配置自动生成默认管理员；邮箱格式不对 / 密码太短不阻塞启动', async () => {
+    // 无 .env 直接 docker run/compose：空库首启生成 admin@example.com + 随机密码
     const users = fakeRepo();
     await new AdminBootstrapService(users as any, cfg({})).onApplicationBootstrap();
-    expect(users.rows).toHaveLength(0);
-    await expect(new AdminBootstrapService(users as any,
-      cfg({ ADMIN_EMAIL: 'not-an-email', ADMIN_PASSWORD: 'long-enough' })).onApplicationBootstrap())
-      .rejects.toThrow(/邮箱格式/);
-    await expect(new AdminBootstrapService(users as any,
-      cfg({ ADMIN_EMAIL: 'a@b.com', ADMIN_PASSWORD: 'short' })).onApplicationBootstrap())
-      .rejects.toThrow(/至少 8 位/);
+    expect(users.rows).toHaveLength(1);
+    expect(users.rows[0]).toMatchObject({ email: 'admin@example.com', role: 'admin' });
+    expect(users.rows[0].passwordHash).toBeTruthy();
+    const hash = users.rows[0].passwordHash;
+    // 重启仍未配置：不重复生成、不覆盖已生成的随机密码
+    await new AdminBootstrapService(users as any, cfg({})).onApplicationBootstrap();
+    expect(users.rows).toHaveLength(1);
+    expect(users.rows[0].passwordHash).toBe(hash);
+    // 邮箱格式不对：改用默认管理员邮箱，照常启动
+    const badEmail = fakeRepo();
+    await new AdminBootstrapService(badEmail as any,
+      cfg({ ADMIN_EMAIL: 'not-an-email', ADMIN_PASSWORD: 'long-enough' })).onApplicationBootstrap();
+    expect(badEmail.rows).toHaveLength(1);
+    expect(badEmail.rows[0]).toMatchObject({ email: 'admin@example.com', role: 'admin' });
+    // 密码太短：改用随机生成密码，照常建号
+    const shortPass = fakeRepo();
+    await new AdminBootstrapService(shortPass as any,
+      cfg({ ADMIN_EMAIL: 'a@b.com', ADMIN_PASSWORD: 'short' })).onApplicationBootstrap();
+    expect(shortPass.rows).toHaveLength(1);
+    expect(shortPass.rows[0]).toMatchObject({ email: 'a@b.com', role: 'admin' });
+    expect(shortPass.rows[0].passwordHash).toBeTruthy();
   });
 });
