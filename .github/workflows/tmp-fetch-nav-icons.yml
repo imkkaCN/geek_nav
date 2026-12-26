@@ -1,0 +1,74 @@
+name: tmp-fetch-nav-icons
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/one-click-install
+      - name: Download missing icons from seed list
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, time, urllib.parse, urllib.request
+          seed = json.loads(pathlib.Path('apps/api/src/database/common-sites-seed.json').read_text())
+          names = set()
+          def walk(x):
+              if isinstance(x, dict):
+                  for v in x.values(): walk(v)
+              elif isinstance(x, list):
+                  for v in x: walk(v)
+              elif isinstance(x, str) and x.startswith('/nav-icons/'):
+                  names.add(pathlib.PurePosixPath(x).name)
+          walk(seed)
+          dest = pathlib.Path('apps/web-react/public/nav-icons')
+          dest.mkdir(parents=True, exist_ok=True)
+          print(f'seed unique icons: {len(names)}')
+          failed = []
+          downloaded = 0
+          existing = 0
+          for name in sorted(names):
+              target = dest / name
+              if target.exists() and target.stat().st_size > 0:
+                  existing += 1
+                  continue
+              url = 'https://nav.imkka.cn/uploads/nav-icons/' + urllib.parse.quote(name)
+              ok = False
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                      with urllib.request.urlopen(req, timeout=30) as r:
+                          data = r.read()
+                          ctype = r.headers.get_content_type()
+                      if not data or ctype == 'text/html' or data[:15].lower().startswith((b'<!doctype', b'<html')):
+                          raise ValueError(f'bad content type={ctype} bytes={len(data)}')
+                      target.write_bytes(data)
+                      downloaded += 1
+                      ok = True
+                      break
+                  except Exception as e:
+                      print(f'attempt {attempt+1} failed {name}: {e}')
+                      time.sleep(2)
+              if not ok:
+                  failed.append(name)
+          total = len([p for p in dest.iterdir() if p.is_file()])
+          print(f'existing={existing} downloaded={downloaded} failed={len(failed)} total={total}')
+          for n in failed:
+              print('FAILED:', n)
+          pathlib.Path('/tmp/failed.txt').write_text('\n'.join(failed))
+          pathlib.Path('/tmp/total.txt').write_text(str(total))
+          PY
+      - name: Commit icons
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps/web-react/public/nav-icons
+          if git diff --cached --quiet; then echo 'nothing to commit'; else git commit -m 'chore: 补齐常用网站图标' && git push origin HEAD:feature/one-click-install; fi
+      - name: Verify count
+        run: |
+          echo "total=$(cat /tmp/total.txt)"
+          if [ -s /tmp/failed.txt ]; then echo 'Failed files:'; cat /tmp/failed.txt; exit 1; fi
+          test "$(cat /tmp/total.txt)" = "220"
