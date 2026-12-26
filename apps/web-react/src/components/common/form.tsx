@@ -1,13 +1,15 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Label/Checkbox/Select 原语；本文件只做表单排版小件）
 import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { Toggle } from '@/components/ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Hint } from '@/components/common/hint'
 
 /** 表单字段：标签 + 控件（对齐 Vue .field：13.5px muted 标签、6px 间距） */
 export function Field({ label, hint, className, children }: {
@@ -40,15 +42,16 @@ export function CheckRow({ checked, onChange, disabled, title, className, childr
   checked: boolean; onChange: (v: boolean) => void; disabled?: boolean
   title?: string; className?: string; children: ReactNode
 }) {
-  return (
-    <label title={title}
-      className={cn('flex min-h-11 cursor-pointer items-center gap-2.5 text-[13.5px]',
+  const row = (
+    <Label
+      className={cn('flex min-h-11 cursor-pointer items-center gap-2.5 text-[13.5px] font-normal',
         disabled && 'cursor-not-allowed opacity-50', className)}>
       <Checkbox checked={checked} disabled={disabled}
         onCheckedChange={(v) => onChange(v === true)} className="size-5" />
       <span className="min-w-0">{children}</span>
-    </label>
+    </Label>
   )
+  return title ? <Hint label={title}>{row}</Hint> : row
 }
 
 export interface SelectOption { value: string; label: string; disabled?: boolean }
@@ -73,15 +76,14 @@ export function AppSelect({ value, onChange, options, ariaLabel, disabled, class
   )
 }
 
-/** 筛选胶囊（选中黑底白字 + 计数） */
+/** 筛选胶囊（shadcn Toggle；选中黑底白字 + 计数） */
 export function Chip({ active, count, onClick, children }: {
   active?: boolean; count?: number; onClick: () => void; children: ReactNode
 }) {
   return (
-    <Button type="button" variant="ghost" aria-pressed={!!active} onClick={onClick}
+    <Toggle pressed={!!active} onPressedChange={() => onClick()}
       className={cn(
-        'hit-44 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13.5px] whitespace-nowrap text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground',
-        active && 'border-foreground bg-foreground font-semibold text-background hover:bg-foreground hover:text-background',
+        'min-h-8 rounded-full border border-border bg-surface px-3.5 text-[13.5px] font-normal whitespace-nowrap text-muted-foreground shadow-none hover:border-border-strong hover:text-foreground data-[state=on]:border-foreground',
       )}>
       {children}
       {count != null && (
@@ -89,29 +91,26 @@ export function Chip({ active, count, onClick, children }: {
           {count}
         </span>
       )}
-    </Button>
+    </Toggle>
   )
 }
 
-/** 分段选择（胶囊底 + 选中项黑底白字） */
+/** 分段选择（shadcn ToggleGroup：胶囊底 + 选中项黑底白字） */
 export function SegControl<T extends string>({ value, onChange, options, ariaLabel }: {
   value: T; onChange: (v: T) => void
   options: Array<{ value: T; label: string }>; ariaLabel?: string
 }) {
   return (
-    <div role="group" aria-label={ariaLabel}
-      className="inline-flex max-w-full gap-0.5 self-start rounded-full border border-border bg-surface p-[3px]">
+    <ToggleGroup type="single" value={value} aria-label={ariaLabel}
+      onValueChange={(v) => { if (v) onChange(v as T) }}
+      className="max-w-full gap-0.5 self-start rounded-full border border-border bg-surface p-[3px]">
       {options.map((o) => (
-        <Button key={o.value} type="button" variant="ghost" aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            'hit-44 min-h-8 cursor-pointer rounded-full px-4 text-[13.5px] font-semibold whitespace-nowrap text-muted-foreground transition-colors',
-            value === o.value && 'bg-foreground text-background hover:bg-foreground hover:text-background',
-          )}>
+        <ToggleGroupItem key={o.value} value={o.value}
+          className="min-h-8 flex-none rounded-full px-4 text-[13.5px] font-semibold whitespace-nowrap data-[state=off]:hover:bg-transparent">
           {o.label}
-        </Button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   )
 }
 

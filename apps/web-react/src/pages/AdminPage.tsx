@@ -13,6 +13,8 @@ import { fmtDateTime } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Hint } from '@/components/common/hint'
 import { ConfirmDialog, Spinner, StateBox } from '@/components/ops/shared'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -231,14 +233,12 @@ export default function AdminPage() {
             {users.map((u) => (
               <article key={u.id}
                 className="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-[13px]">
-                {u.avatarUrl ? (
-                  <img src={u.avatarUrl} alt=""
-                    className="size-[42px] shrink-0 rounded-full border border-border object-cover" />
-                ) : (
-                  <span className="grid size-[42px] shrink-0 place-items-center rounded-full border border-border bg-primary font-bold text-primary-foreground">
+                <Avatar className="size-[42px] shrink-0 border border-border">
+                  {u.avatarUrl && <AvatarImage src={u.avatarUrl} alt="" className="object-cover" />}
+                  <AvatarFallback className="bg-primary font-bold text-primary-foreground">
                     {(u.nickname || 'U').slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                  </AvatarFallback>
+                </Avatar>
                 <div className="flex min-w-[180px] flex-1 flex-col gap-0.5">
                   <strong className="inline-flex items-center gap-2">
                     {u.nickname}
@@ -262,15 +262,21 @@ export default function AdminPage() {
                     <Button variant="outline" size="sm" disabled={busy}
                       onClick={() => askRole(u, 'admin')}>设为管理员</Button>
                   ) : (
-                    <Button variant="outline" size="sm"
-                      disabled={busy || u.id === user?.id}
-                      title={u.id === user?.id ? '不能降级自己' : undefined}
-                      onClick={() => askRole(u, 'user')}>降为普通用户</Button>
+                    <Hint label={u.id === user?.id ? '不能降级自己' : undefined}>
+                      <span className="inline-flex">
+                        <Button variant="outline" size="sm"
+                          disabled={busy || u.id === user?.id}
+                          onClick={() => askRole(u, 'user')}>降为普通用户</Button>
+                      </span>
+                    </Hint>
                   )}
-                  <Button variant="destructive" size="sm"
-                    disabled={busy || u.id === user?.id}
-                    title={u.id === user?.id ? '不能删除自己' : undefined}
-                    onClick={() => askDelete(u)}>删除</Button>
+                  <Hint label={u.id === user?.id ? '不能删除自己' : undefined}>
+                    <span className="inline-flex">
+                      <Button variant="destructive" size="sm"
+                        disabled={busy || u.id === user?.id}
+                        onClick={() => askDelete(u)}>删除</Button>
+                    </span>
+                  </Hint>
                 </div>
               </article>
             ))}

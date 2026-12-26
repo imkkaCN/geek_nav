@@ -17,6 +17,7 @@ import type { NavGroup, NavItem } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle,
 } from '@/components/ui/dialog'
@@ -953,12 +954,14 @@ export default function HomePage() {
                 className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface py-1 pr-1.5 pl-3.5 text-[13.5px]">
                 <a href={itemHref(item)} target="_blank" rel="noopener" data-personal-id={item.id}
                   className="hit-44 inline-flex min-h-8 items-center">{item.title}</a>
-                <button type="button" aria-label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
-                  title={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
-                  className={`hit-44 grid size-8 cursor-pointer place-items-center rounded-md ${pinnedIds.has(item.id) ? 'text-brand' : 'text-faint'}`}
-                  onClick={() => void togglePin(item)}>
-                  <Pin size={13} strokeWidth={2.2} fill={pinnedIds.has(item.id) ? 'currentColor' : 'none'} />
-                </button>
+                <Hint label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}>
+                  <Button type="button" variant="ghost" size="icon-sm"
+                    aria-label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
+                    className={`hit-44 size-8 hover:bg-transparent ${pinnedIds.has(item.id) ? 'text-brand hover:text-brand' : 'text-faint'}`}
+                    onClick={() => void togglePin(item)}>
+                    <Pin size={13} strokeWidth={2.2} fill={pinnedIds.has(item.id) ? 'currentColor' : 'none'} />
+                  </Button>
+                </Hint>
               </span>
               )
               return ownerGroup

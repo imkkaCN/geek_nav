@@ -17,6 +17,8 @@ import { ApiError } from '@/api/client'
 import type { ServerDto } from '@/api/types'
 import { nezhaApi, type AlertBinding } from '@/api/nezha'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
+import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -456,60 +458,78 @@ export default function DockerPage() {
             const localOnly = p.ip === '127.0.0.1' || p.ip === '::1'
             const label = `${p.publicPort} → ${p.privatePort}${(p.type || 'tcp') !== 'tcp' ? `/${p.type}` : ''}`
             return url && !localOnly ? (
-              <a key={label} href={url} target="_blank" rel="noreferrer" data-port-link={url}
-                title={`新标签打开 ${url}`}
-                className="inline-flex h-[26px] items-center gap-1 rounded-full border border-border bg-surface px-2.5 text-[12.5px] tabular-nums hover:bg-foreground hover:text-background">
-                <ExternalLink className="size-3" />{label}
-              </a>
+              <Hint key={label} label={`新标签打开 ${url}`}>
+                <a href={url} target="_blank" rel="noreferrer" data-port-link={url}
+                  className="inline-flex h-[26px] items-center gap-1 rounded-full border border-border bg-surface px-2.5 text-[12.5px] tabular-nums hover:bg-foreground hover:text-background">
+                  <ExternalLink className="size-3" />{label}
+                </a>
+              </Hint>
             ) : (
-              <span key={label} data-port-link=""
-                title={localOnly ? '仅绑定本机，外部无法访问' : (p.type || 'tcp') !== 'tcp' ? '非 TCP 端口，浏览器无法打开' : '未配置服务器 IP/域名：个人中心编辑该服务器填写主机'}
-                className="inline-flex h-[26px] items-center rounded-full border border-border px-2.5 text-[12.5px] tabular-nums text-muted-foreground">
-                {label}
-              </span>
+              <Hint key={label}
+                label={localOnly ? '仅绑定本机，外部无法访问' : (p.type || 'tcp') !== 'tcp' ? '非 TCP 端口，浏览器无法打开' : '未配置服务器 IP/域名：个人中心编辑该服务器填写主机'}>
+                <span data-port-link=""
+                  className="inline-flex h-[26px] items-center rounded-full border border-border px-2.5 text-[12.5px] tabular-nums text-muted-foreground">
+                  {label}
+                </span>
+              </Hint>
             )
           })}
         </div>
       )}
       {tab === 'containers' ? (
         <div className="flex min-w-0 items-center gap-[3px] overflow-hidden">
-          <Button size="sm" variant="outline" title={containerWriteTitle}
-            disabled={writeEnabled === false || !!actionBusyKey || isRunning(r)}
-            onClick={() => askContainerAction(r as ContainerRow, 'start')}
-            className={cn(actionBtnCls, 'enabled:border-ok/40 enabled:text-ok enabled:hover:bg-ok/10')}>
-            {actionBusyKey === `${(r as ContainerRow).id}:start` ? <Spinner /> : <Play className="size-2.5" />}启动
-          </Button>
-          <Button size="sm" variant="outline" title={containerWriteTitle}
-            disabled={writeEnabled === false || !!actionBusyKey || !isRunning(r)}
-            onClick={() => askContainerAction(r as ContainerRow, 'stop')}
-            className={cn(actionBtnCls, 'enabled:border-bad/40 enabled:text-bad enabled:hover:bg-bad/10')}>
-            {actionBusyKey === `${(r as ContainerRow).id}:stop` ? <Spinner /> : <Square className="size-2.5" />}停止
-          </Button>
-          <Button size="sm" variant="outline" title={containerWriteTitle}
-            disabled={writeEnabled === false || !!actionBusyKey}
-            onClick={() => askContainerAction(r as ContainerRow, 'restart')}
-            className={cn(actionBtnCls, 'enabled:border-warn/40 enabled:text-warn enabled:hover:bg-warn/10')}>
-            {actionBusyKey === `${(r as ContainerRow).id}:restart` ? <Spinner /> : <RotateCw className="size-2.5" />}重启
-          </Button>
+          <Hint label={containerWriteTitle || undefined}>
+            <span className="inline-flex min-w-0 flex-1">
+              <Button size="sm" variant="outline"
+                disabled={writeEnabled === false || !!actionBusyKey || isRunning(r)}
+                onClick={() => askContainerAction(r as ContainerRow, 'start')}
+                className={cn(actionBtnCls, 'w-full', 'enabled:border-ok/40 enabled:text-ok enabled:hover:bg-ok/10')}>
+                {actionBusyKey === `${(r as ContainerRow).id}:start` ? <Spinner /> : <Play className="size-2.5" />}启动
+              </Button>
+            </span>
+          </Hint>
+          <Hint label={containerWriteTitle || undefined}>
+            <span className="inline-flex min-w-0 flex-1">
+              <Button size="sm" variant="outline"
+                disabled={writeEnabled === false || !!actionBusyKey || !isRunning(r)}
+                onClick={() => askContainerAction(r as ContainerRow, 'stop')}
+                className={cn(actionBtnCls, 'w-full', 'enabled:border-bad/40 enabled:text-bad enabled:hover:bg-bad/10')}>
+                {actionBusyKey === `${(r as ContainerRow).id}:stop` ? <Spinner /> : <Square className="size-2.5" />}停止
+              </Button>
+            </span>
+          </Hint>
+          <Hint label={containerWriteTitle || undefined}>
+            <span className="inline-flex min-w-0 flex-1">
+              <Button size="sm" variant="outline"
+                disabled={writeEnabled === false || !!actionBusyKey}
+                onClick={() => askContainerAction(r as ContainerRow, 'restart')}
+                className={cn(actionBtnCls, 'w-full', 'enabled:border-warn/40 enabled:text-warn enabled:hover:bg-warn/10')}>
+                {actionBusyKey === `${(r as ContainerRow).id}:restart` ? <Spinner /> : <RotateCw className="size-2.5" />}重启
+              </Button>
+            </span>
+          </Hint>
           <Button size="sm" variant="outline" className={actionBtnCls}
             onClick={() => setDetailTarget({ kind: 'container', container: r as ContainerRow })}><Info className="size-2.5" />详情</Button>
           <Button size="sm" variant="outline" className={actionBtnCls}
             onClick={() => setLogsTarget(r as ContainerRow)}>
             <ScrollText className="size-2.5" />日志
           </Button>
-          <Button size="sm" variant="outline" className={actionBtnCls}
-            disabled={!isRunning(r) || (isAgent && !agentTermCap)}
-            title={isAgent && !agentTermCap ? AGENT_TERM_HINT
-              : terminalFeature ? '打开容器终端' : '终端功能开关未打开，点开后可开启'}
-            onClick={() => setTerminalTarget(r as ContainerRow)}>
-            <TerminalIcon className="size-2.5" />终端
-          </Button>
+          <Hint label={isAgent && !agentTermCap ? AGENT_TERM_HINT
+            : terminalFeature ? '打开容器终端' : '终端功能开关未打开，点开后可开启'}>
+            <span className="inline-flex min-w-0 flex-1">
+              <Button size="sm" variant="outline" className={cn(actionBtnCls, 'w-full')}
+                disabled={!isRunning(r) || (isAgent && !agentTermCap)}
+                onClick={() => setTerminalTarget(r as ContainerRow)}>
+                <TerminalIcon className="size-2.5" />终端
+              </Button>
+            </span>
+          </Hint>
         </div>
       ) : (
         <div className="flex min-w-0 items-center gap-[3px] overflow-hidden">
           <Button size="sm" variant="outline" className={cn(actionBtnCls, 'flex-none px-2.5')}
             onClick={() => setDetailTarget({ kind: 'stack', stack: r as ComposeStackRow })}><Info className="size-3.5 shrink-0" strokeWidth={2.25} />详情</Button>
-          <span title={editTitle(r as ComposeStackRow)} className="inline-flex shrink-0">
+          <Hint label={editTitle(r as ComposeStackRow)}><span className="inline-flex shrink-0">
             <Button size="sm" variant="outline" className={actionBtnCls}
               disabled={!canCompose || writeEnabled === false || !!actionBusyKey
                 || (r as ComposeStackRow).id == null || !(r as ComposeStackRow).workingDir
@@ -517,12 +537,12 @@ export default function DockerPage() {
               onClick={() => setEditorState({ mode: 'edit', stack: r as ComposeStackRow })}>
               <Pencil className="size-3.5 shrink-0" strokeWidth={2.25} />编辑
             </Button>
-          </span>
+          </span></Hint>
           {isAgent && !agentWriteCap
             ? <Badge variant="outline" className="shrink-0 border-warn/45 text-warn">需 Docker 写能力</Badge>
             : !canCompose && <Badge variant="outline" className="shrink-0 border-warn/45 text-warn">编辑/部署需 SSH</Badge>}
           <span className="min-w-0 flex-1" />
-          <span title={deployTitle(r as ComposeStackRow)} className="inline-flex shrink-0">
+          <Hint label={deployTitle(r as ComposeStackRow)}><span className="inline-flex shrink-0">
             <Button size="sm" className={actionBtnCls}
               disabled={!canCompose || writeEnabled === false || !!actionBusyKey
                 || (r as ComposeStackRow).id == null || !(r as ComposeStackRow).workingDir
@@ -530,7 +550,7 @@ export default function DockerPage() {
               onClick={() => askDeploy(r as ComposeStackRow)}>
               {actionBusyKey === `deploy:${(r as ComposeStackRow).id}` ? <Spinner /> : <Upload className="size-3.5 shrink-0" strokeWidth={2.25} />}部署
             </Button>
-          </span>
+          </span></Hint>
         </div>
       )}
     </motion.article>
@@ -612,10 +632,10 @@ export default function DockerPage() {
             </Tabs>
             <span className="flex-1" />
             {tab === 'composeStacks' && (
-              <span title={createTitle} className="inline-flex shrink-0">
+              <Hint label={createTitle}><span className="inline-flex shrink-0">
                 <Button size="sm" disabled={!canCompose || writeEnabled === false}
                   onClick={() => setEditorState({ mode: 'create' })}>＋ 新建栈</Button>
-              </span>
+              </span></Hint>
             )}
           </div>
 
@@ -710,11 +730,11 @@ export default function DockerPage() {
           label={confirmState.label} danger={confirmState.danger} busy={!!actionBusyKey}
           onClose={() => setConfirmState(null)} onConfirm={() => void runConfirm()}>
           {confirmState.key.startsWith('deploy:') && (
-            <label className="flex cursor-pointer items-center gap-2.5 text-[13.5px]">
+            <Label className="font-normal flex cursor-pointer items-center gap-2.5 text-[13.5px]">
               <Checkbox checked={deployPull} disabled={!!actionBusyKey} aria-label="部署前先拉取最新镜像"
                 onCheckedChange={(v) => setDeployPull(v === true)} />
               部署前先拉取最新镜像（docker compose pull，可能较慢）
-            </label>
+            </Label>
           )}
         </ConfirmDialog>
       )}

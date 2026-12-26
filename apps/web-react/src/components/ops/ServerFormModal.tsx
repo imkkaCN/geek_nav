@@ -11,6 +11,8 @@ import {
   AppSelect, CheckRow, Field, FieldRow, textareaClass, type SelectOption,
 } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -554,14 +556,14 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
                     value={form[t.key]} className={pemClass}
                     placeholder={server?.hasTls ? '已保存，留空不修改' : t.placeholder}
                     onChange={(e) => patch({ [t.key]: e.target.value } as Partial<ServerForm>)} />
-                  <label className="inline-flex min-h-[38px] cursor-pointer items-center self-start rounded-md border border-border bg-surface px-3 text-[12.5px] font-semibold shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
+                  <Label className="font-normal inline-flex min-h-[38px] cursor-pointer items-center self-start rounded-md border border-border bg-surface px-3 text-[12.5px] font-semibold shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
                     从文件导入
                     <input type="file" accept=".pem,.crt,.cer,.key,.txt" hidden
                       onChange={(e) => {
                         void importPem(t.key, e.target.files?.[0])
                         e.target.value = ''
                       }} />
-                  </label>
+                  </Label>
                 </Field>
               ))}
             </AccordionContent>
@@ -598,7 +600,7 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
           </CheckRow>
         )}
 
-        {error && <p className="text-[13.5px] text-bad" role="alert">{error}</p>}
+        {error && <Alert variant="destructive" className="border-bad/45 bg-bad/[0.08] px-3.5 py-2.5"><AlertDescription className="text-[13.5px]">{error}</AlertDescription></Alert>}
       </form>
     </OpsDialog>
   )

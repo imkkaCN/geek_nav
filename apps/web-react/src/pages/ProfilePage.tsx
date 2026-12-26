@@ -9,9 +9,12 @@ import { fmtDateTime } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
 import { Field, textareaClass } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Hint } from '@/components/common/hint'
 import AvatarCropModal from '@/components/profile/AvatarCropModal'
 import ServerManager from '@/components/profile/ServerManager'
 import BackupPanel from '@/components/profile/BackupPanel'
@@ -121,19 +124,19 @@ export default function ProfilePage() {
           {/* 身份头卡：头像/昵称/邮箱/注册时间/角色，一眼看清 */}
           <section className="nav-card-surface flex items-center gap-3 bg-[radial-gradient(420px_180px_at_8%_-40%,var(--glow-a),transparent_65%)] p-3.5 max-sm:items-start max-sm:gap-3 max-sm:p-3">
             <div className="relative shrink-0">
-              {user?.avatarUrl ? (
-                <img src={user.avatarUrl} alt=""
-                  className="size-[56px] rounded-full border border-border object-cover max-sm:size-[52px]" />
-              ) : (
-                <span className="grid size-[56px] place-items-center rounded-full border border-border bg-primary text-[17px] font-bold text-primary-foreground max-sm:size-[52px]">
+              <Avatar className="size-[56px] border border-border max-sm:size-[52px]">
+                {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="object-cover" />}
+                <AvatarFallback className="bg-primary text-[17px] font-bold text-primary-foreground">
                   {(user?.nickname || 'U').slice(0, 1).toUpperCase()}
-                </span>
-              )}
-              <label title="更换头像" aria-label="更换头像"
-                className="hit-44 absolute -right-0.5 -bottom-0.5 grid size-7 cursor-pointer place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground">
-                <Pencil className="size-3.5" />
-                {avatarInput}
-              </label>
+                </AvatarFallback>
+              </Avatar>
+              <Hint label="更换头像">
+                <Label aria-label="更换头像"
+                  className="font-normal hit-44 absolute -right-0.5 -bottom-0.5 grid size-7 cursor-pointer place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground">
+                  <Pencil className="size-3.5" />
+                  {avatarInput}
+                </Label>
+              </Hint>
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-[9px]">
@@ -157,10 +160,10 @@ export default function ProfilePage() {
                 </p>
               )}
               <div className="mt-[11px] flex flex-wrap items-center gap-2">
-                <label className="hit-44 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[12.5px] font-semibold whitespace-nowrap shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
+                <Label className="font-normal hit-44 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[12.5px] font-semibold whitespace-nowrap shadow-[var(--inner-hl)] transition-colors hover:border-border-strong hover:bg-surface-2">
                   更换头像
                   {avatarInput}
-                </label>
+                </Label>
                 {user?.avatarUrl && (
                   <Button variant="outline" size="sm" disabled={avatarBusy} onClick={removeAvatar}>
                     {avatarBusy && <Spinner />}移除头像

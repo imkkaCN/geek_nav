@@ -14,6 +14,9 @@ import { CopyButton } from '@/components/common/CopyButton'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { AppSelect, CheckRow, Chip, Field, FieldRow, SegControl, textareaClass } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Hint } from '@/components/common/hint'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -271,11 +274,11 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
         </div>
         <span className="flex-1" />
         <ViewToggle value={view} onChange={changeView} />
-        <label className="relative max-w-[380px] flex-[1_1_220px] max-sm:max-w-none max-sm:flex-basis-full">
+        <Label className="font-normal relative max-w-[380px] flex-[1_1_220px] max-sm:max-w-none max-sm:flex-basis-full">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[17px] -translate-y-1/2 text-faint" />
           <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder={`搜索${meta.noun}…`} aria-label="搜索" className="rounded-full pl-10" />
-        </label>
+        </Label>
       </div>
       {(categoryCounts.length > 1 || category !== '全部') && (
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="分类筛选">
@@ -381,9 +384,11 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                 )}
                 <span className="flex-1" />
                 {isLoggedIn && r.visibility === 'public' && (
-                  <Button variant="outline" size="sm" title="只影响自己" onClick={() => askHide(r)}>
-                    隐藏
-                  </Button>
+                  <Hint label="只影响自己">
+                    <Button variant="outline" size="sm" onClick={() => askHide(r)}>
+                      隐藏
+                    </Button>
+                  </Hint>
                 )}
                 {manageable(r) && (
                   <Button variant="outline" size="sm" onClick={() => openEdit(r)}>编辑</Button>
@@ -511,7 +516,7 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
             ) : (
               <p className="text-[13.5px] text-faint">保存后仅自己可见（私有）。</p>
             )}
-            {formError && <p className="text-[13.5px] text-bad" role="alert">{formError}</p>}
+            {formError && <Alert variant="destructive" className="border-bad/45 bg-bad/[0.08] px-3.5 py-2.5"><AlertDescription className="text-[13.5px]">{formError}</AlertDescription></Alert>}
           </form>
         </OpsDialog>
       )}

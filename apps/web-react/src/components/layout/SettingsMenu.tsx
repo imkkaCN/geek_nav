@@ -11,6 +11,8 @@ import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { LOCALES, useT } from '@/lib/i18n'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Label } from '@/components/ui/label'
 import type { LocaleMode } from '@/stores/settings'
 
 const featureLabels: Record<FeatureKey, string> = {
@@ -45,7 +47,8 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
     } catch (err) { toast(errMsg(err, '壁纸上传失败'), 'error') }
   }
 
-  const optCls = (on: boolean) =>
+  const optCls = 'min-h-[33px] flex-1 basis-auto rounded-md border border-border px-[11px] py-1.5 text-center text-[12.5px] data-[state=on]:border-foreground'
+  const customCls = (on: boolean) =>
     `inline-flex min-h-[33px] flex-1 basis-auto cursor-pointer items-center justify-center rounded-md border px-[11px] py-1.5 text-center text-[12.5px] ${
       on
         ? 'border-foreground bg-foreground font-semibold text-background'
@@ -54,11 +57,10 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
   const groupCls = 'mb-[7px] rounded-md border border-border px-3 py-[11px]'
   const titleCls = 'mb-0.5 text-[13.5px] font-bold'
   const h4Cls = 'mx-1 mt-2 mb-[5px] text-[12.5px] font-semibold tracking-[.06em] text-faint'
-  const optsCls = 'flex flex-wrap gap-1'
+  const optsCls = 'flex w-full flex-wrap'
 
   return (
-    <div role="menu" aria-label={t('settings')}
-      className="absolute top-[calc(100%+14px)] right-[-6px] z-[60] max-h-[calc(100dvh-100px)] w-[min(356px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-3.5 text-left shadow-[var(--shadow),var(--inner-hl)] backdrop-blur-xl backdrop-saturate-150 animate-in fade-in-0 slide-in-from-top-1 duration-150 max-sm:right-[-52px]">
+    <div aria-label={t('settings')} className="text-left">
       <div className="mb-[9px] flex items-center justify-between">
         <b className="text-[15px]">{t('settings')}</b>
         <Button type="button" variant="outline" size="icon" aria-label={t('closeSettings')} onClick={onClose}
@@ -71,60 +73,59 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
         <AccordionTrigger className={titleCls + ' py-1'}>{t('appearance')}</AccordionTrigger>
         <AccordionContent className="pb-1">
         <h4 className={h4Cls}>{t('theme')}</h4>
-        <div className={optsCls}>
+        <ToggleGroup type="single" value={s.theme} className={optsCls} spacing={1} aria-label={t('theme')}
+          onValueChange={(v) => { if (v) s.update({ theme: v as ThemeMode }) }}>
           {([{ v: 'system', l: t('system') }, { v: 'dark', l: t('dark') }, { v: 'light', l: t('light') }] as Array<{ v: ThemeMode; l: string }>).map((t) => (
-            <button key={t.v} type="button" aria-pressed={s.theme === t.v}
-              className={optCls(s.theme === t.v)} onClick={() => s.update({ theme: t.v })}>{t.l}</button>
+            <ToggleGroupItem key={t.v} value={t.v} className={optCls}>{t.l}</ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         <h4 className={h4Cls}>{t('language')}</h4>
-        <div className={optsCls}>
+        <ToggleGroup type="single" value={s.locale} className={optsCls} spacing={1} aria-label={t('language')}
+          onValueChange={(v) => { if (v) s.update({ locale: v as LocaleMode }) }}>
           {([{ v: 'system', l: t('system') }, ...LOCALES.map((l) => ({ v: l.v, l: l.label, flag: l.flag }))] as Array<{ v: LocaleMode; l: string; flag?: string }>).map((o) => (
-            <button key={o.v} type="button" data-no-i18n aria-pressed={s.locale === o.v}
-              className={optCls(s.locale === o.v)} onClick={() => s.update({ locale: o.v })}>
+            <ToggleGroupItem key={o.v} value={o.v} data-no-i18n className={optCls}>
               {o.flag && (
                 <img src={`/flags/${o.flag}.svg`} alt="" aria-hidden width={18} height={14} loading="lazy"
                   className="mr-1.5 h-[14px] w-[18px] shrink-0 rounded-[3px] border border-black/15 object-cover" />
               )}{o.l}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         <h4 className={h4Cls}>{t('wallpaper')}{isLoggedIn ? '' : t('loginSync')}</h4>
-        <div className={optsCls}>
+        <ToggleGroup type="single" value={s.wallpaper} className={optsCls} spacing={1} aria-label={t('wallpaper')}
+          onValueChange={(v) => { if (v && v !== 'custom') s.setWallpaper(v as WallpaperKind) }}>
           {wallpapers.map((t) => (
-            <button key={t.v} type="button" aria-pressed={s.wallpaper === t.v}
-              className={optCls(s.wallpaper === t.v)} onClick={() => s.setWallpaper(t.v)}>
+            <ToggleGroupItem key={t.v} value={t.v} className={optCls}>
               <span aria-hidden className="mr-1.5 inline-block size-3.5 shrink-0 rounded-[4px] border border-border-strong"
                 style={{ background: t.dot }} />{t.l}
-            </button>
+            </ToggleGroupItem>
           ))}
           {isLoggedIn && (
-            <label className={optCls(s.wallpaper === 'custom')}>
+            <Label className={customCls(s.wallpaper === 'custom')}>
               <span aria-hidden className="mr-1.5 inline-block size-3.5 shrink-0 rounded-[4px] border border-border-strong"
                 style={{ background: 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)' }} />自定义
               <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
                 onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
-            </label>
+            </Label>
           )}
-        </div>
+        </ToggleGroup>
         <h4 className={h4Cls}>{t('layout')}</h4>
-        <div className={optsCls}>
+        <ToggleGroup type="single" value={s.layout} className={optsCls} spacing={1} aria-label={t('layout')}
+          onValueChange={(v) => { if (v) s.update({ layout: v as LayoutMode }) }}>
           {([{ v: 'comfortable', l: t('comfortable') }, { v: 'compact', l: t('compact') }, { v: 'list', l: t('list') }] as Array<{ v: LayoutMode; l: string }>).map((t) => (
-            <button key={t.v} type="button" aria-pressed={s.layout === t.v}
-              className={optCls(s.layout === t.v)} onClick={() => s.update({ layout: t.v })}>{t.l}</button>
+            <ToggleGroupItem key={t.v} value={t.v} className={optCls}>{t.l}</ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="link" className={groupCls}>
         <AccordionTrigger className={titleCls + ' py-1'}>{t('linkDetect')}</AccordionTrigger>
         <AccordionContent className="pb-1">
-        <div className={optsCls}>
-          <button type="button" aria-pressed={s.linkMode === 'lan'}
-            className={optCls(s.linkMode === 'lan')} onClick={() => s.update({ linkMode: 'lan' })}>{t('lanFirst')}</button>
-          <button type="button" aria-pressed={s.linkMode === 'wan'}
-            className={optCls(s.linkMode === 'wan')} onClick={() => s.update({ linkMode: 'wan' })}>{t('wanFirst')}</button>
-        </div>
+        <ToggleGroup type="single" value={s.linkMode} className={optsCls} spacing={1} aria-label={t('linkDetect')}
+          onValueChange={(v) => { if (v === 'lan' || v === 'wan') s.update({ linkMode: v }) }}>
+          <ToggleGroupItem value="lan" className={optCls}>{t('lanFirst')}</ToggleGroupItem>
+          <ToggleGroupItem value="wan" className={optCls}>{t('wanFirst')}</ToggleGroupItem>
+        </ToggleGroup>
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="features" className={groupCls}>
@@ -132,7 +133,7 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
         <AccordionContent className="pb-1">
         {(Object.entries(featureLabels) as Array<[FeatureKey, string]>).map(([key, label]) => (
           <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
-            <label htmlFor={`feature-${key}`} className="flex-1 cursor-pointer">{label}</label>
+            <Label htmlFor={`feature-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
             <Switch id={`feature-${key}`} checked={s.features[key]}
               aria-label={`${label}功能`} onCheckedChange={() => void toggle(key)} />
           </div>

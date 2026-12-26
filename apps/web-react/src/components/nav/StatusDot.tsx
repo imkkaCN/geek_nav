@@ -1,4 +1,6 @@
+'use client'
 import type { ItemStatus } from '@/api/types'
+import { Hint } from '@/components/common/hint'
 
 const labels: Record<ItemStatus, string> = { online: '在线', offline: '离线', unknown: '状态未知' }
 const colors: Record<ItemStatus, string> = {
@@ -8,6 +10,10 @@ const colors: Record<ItemStatus, string> = {
 }
 
 export default function StatusDot({ status }: { status: ItemStatus }) {
-  return <span title={labels[status]} aria-label={labels[status]}
-    className={`size-2 shrink-0 rounded-full ${colors[status]}`} />
+  return (
+    <Hint label={labels[status]}>
+      <span role="img" aria-label={labels[status]}
+        className={`block size-2 shrink-0 rounded-full ${colors[status]}`} />
+    </Hint>
+  )
 }

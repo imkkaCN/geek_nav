@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import AppHeader from '@/components/layout/AppHeader'
 import AppFooter from '@/components/layout/AppFooter'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import HomePage from '@/pages/HomePage'
@@ -83,7 +84,7 @@ function Shell() {
   }, [location.pathname, location.hash])
 
   return (
-    <>
+    <TooltipProvider>
       <AppHeader />
       <Routes>
         <Route path="/" element={<HomePage />} />
@@ -104,7 +105,7 @@ function Shell() {
       </Routes>
       <AppFooter />
       <Toaster theme={resolvedTheme} position={isDesktop ? 'top-right' : 'top-center'} richColors closeButton />
-    </>
+    </TooltipProvider>
   )
 }
 

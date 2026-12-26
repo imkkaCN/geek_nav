@@ -63,7 +63,7 @@ export default function AppFooter() {
               GeekNav<ExternalLink size={12} aria-hidden="true" />
             </a>
           </span>
-          <a href="https://hexkk.com" target="_blank" rel="noopener"
+          <a href="https://imkka.cn" target="_blank" rel="noopener"
             className="inline-flex min-h-11 items-center gap-0.5 whitespace-nowrap hover:text-foreground hover:underline hover:underline-offset-4">
             作者主页<ExternalLink size={12} aria-hidden="true" />
           </a>

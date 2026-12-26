@@ -5,6 +5,8 @@ import { Link } from 'react-router'
 import { nezhaApi, type AlertBinding, type ServiceMonitor } from '@/api/nezha'
 import { opsApi, type RetentionUsage } from '@/api/ops'
 import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
+import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
@@ -147,9 +149,11 @@ export function ServicePanel() {
         <span className="flex gap-[3px] overflow-hidden" aria-label="最近检查信号灯" data-signal-dots={recent.length}>
           {dots.map((c, i) => c == null
             ? <i key={i} aria-hidden className="size-[6px] shrink-0 rounded-full bg-border" />
-            : <i key={i} aria-hidden title={`${new Date(c.ts).toLocaleTimeString('zh-CN', { hour12: false })} ${c.status === 'up' ? '正常' : '不可用'}${c.latencyMs != null ? ` ${c.latencyMs}ms` : ''}`}
-                className={cn('size-[6px] shrink-0 rounded-full', gradeCls[grade(c.status, c.latencyMs)],
-                  grade(c.status, c.latencyMs) === 'bad' && 'opacity-60')} />)}
+            : <Hint key={i} label={`${new Date(c.ts).toLocaleTimeString('zh-CN', { hour12: false })} ${c.status === 'up' ? '正常' : '不可用'}${c.latencyMs != null ? ` ${c.latencyMs}ms` : ''}`}>
+                <i aria-hidden
+                  className={cn('size-[6px] shrink-0 rounded-full', gradeCls[grade(c.status, c.latencyMs)],
+                    grade(c.status, c.latencyMs) === 'bad' && 'opacity-60')} />
+              </Hint>)}
         </span>
       </span>
     )
@@ -164,11 +168,11 @@ export function ServicePanel() {
         <OpsDialog title={editingId ? `${t('svcEdit')} · ${form.name}` : t('svcAdd')} wide={false}
           onClose={cancelEdit}>
           <form noValidate id="service-form" onSubmit={submit} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-[13.5px]">{t('svcName')}
+            <Label className="font-normal flex flex-col gap-1 text-[13.5px]">{t('svcName')}
               <Input value={form.name} placeholder={t('svcName')} aria-label={t('svcName')} autoFocus
                 onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-[38px] text-[13.5px]" />
-            </label>
-            <label className="flex flex-col gap-1 text-[13.5px]">{t('checkType')}
+            </Label>
+            <Label className="font-normal flex flex-col gap-1 text-[13.5px]">{t('checkType')}
               <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
                 <SelectTrigger aria-label={t('checkType')} className="h-[38px] w-full text-[13.5px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -176,25 +180,25 @@ export function ServicePanel() {
                   <SelectItem value="ping">Ping</SelectItem><SelectItem value="ssl">{t('sslCert')}</SelectItem>
                 </SelectContent>
               </Select>
-            </label>
-            <label className="flex flex-col gap-1 text-[13.5px]">{t('svcTarget')}
+            </Label>
+            <Label className="font-normal flex flex-col gap-1 text-[13.5px]">{t('svcTarget')}
               <Input value={form.target} placeholder={t('svcTarget')} aria-label={t('svcTarget')}
                 onChange={(e) => setForm({ ...form, target: e.target.value })} className="h-[38px] text-[13.5px]" />
-            </label>
-            <label className="flex flex-col gap-1 text-[13.5px]">Icon URL
+            </Label>
+            <Label className="font-normal flex flex-col gap-1 text-[13.5px]">Icon URL
               <Input value={form.iconUrl} placeholder="Icon URL" aria-label="Icon URL"
                 onChange={(e) => setForm({ ...form, iconUrl: e.target.value })} className="h-[38px] text-[13.5px]" />
-            </label>
+            </Label>
             <div className="flex gap-3">
-              <label className="flex flex-1 flex-col gap-1 text-[13.5px]">{t('svcPort')}
+              <Label className="font-normal flex flex-1 flex-col gap-1 text-[13.5px]">{t('svcPort')}
                 <Input value={form.port} placeholder={t('svcPort')} inputMode="numeric" aria-label={t('svcPort')}
                   onChange={(e) => setForm({ ...form, port: e.target.value })} className="h-[38px] text-[13.5px]" />
-              </label>
-              <label className="flex flex-1 flex-col gap-1 text-[13.5px]">{t('intervalSec')}
+              </Label>
+              <Label className="font-normal flex flex-1 flex-col gap-1 text-[13.5px]">{t('intervalSec')}
                 <Input type="number" min={10} aria-label={t('intervalSec')} value={form.intervalSec}
                   onChange={(e) => setForm({ ...form, intervalSec: Number(e.target.value) })}
                   className="h-[38px] text-center text-[13.5px]" />
-              </label>
+              </Label>
             </div>
             <div className="flex justify-end gap-2 pt-1">
               <Button type="button" variant="outline" onClick={cancelEdit}>{t('svcCancel')}</Button>
@@ -224,19 +228,22 @@ export function ServicePanel() {
                       : <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-surface-2 font-bold">{s.name.slice(0, 1)}</span>}
                     <div className="min-w-0 flex-1">
                       <b className="block truncate">{s.name}</b>
-                      <span className="block truncate text-[12.5px] text-muted-foreground"
-                        title={`${s.type.toUpperCase()} ${s.target}${s.port ? ':' + s.port : ''}`}>
-                        {s.type.toUpperCase()} {s.target}{s.port ? ':' + s.port : ''}
-                      </span>
+                      <Hint label={`${s.type.toUpperCase()} ${s.target}${s.port ? ':' + s.port : ''}`}>
+                        <span className="block truncate text-[12.5px] text-muted-foreground">
+                          {s.type.toUpperCase()} {s.target}{s.port ? ':' + s.port : ''}
+                        </span>
+                      </Hint>
                     </div>
                     <AlertBell bound={!!bindings[String(s.id)]} label={`告警设置 ${s.name}`}
                       onClick={() => setBellTarget(s)} />
                   </div>
                   <Signal s={s} />
                   {(s.lastMessage || s.sslExpiresAt) && (
-                    <p className="truncate text-[12.5px] text-muted-foreground" title={s.lastMessage || ''}>
-                      {s.lastMessage || ''}{s.sslExpiresAt ? ` · ${fmtDateTime(s.sslExpiresAt)}` : ''}
-                    </p>
+                    <Hint label={s.lastMessage || undefined}>
+                      <p className="truncate text-[12.5px] text-muted-foreground">
+                        {s.lastMessage || ''}{s.sslExpiresAt ? ` · ${fmtDateTime(s.sslExpiresAt)}` : ''}
+                      </p>
+                    </Hint>
                   )}
                   <div className="mt-auto flex items-center gap-1.5 pt-1">
                     <Button size="sm" variant="outline" className="flex-1" disabled={busyId === s.id}
@@ -315,25 +322,25 @@ export function AlertPanel({ scope }: { scope: 'server' | 'service' }) {
 
   const num = (label: string, key: 'cpuThreshold' | 'memThreshold' | 'diskThreshold' | 'sslExpiryDays',
     prefix: string, suffix: string, min: number, max: number) => (
-    <label className="inline-flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
+    <Label className="font-normal inline-flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
       {prefix}
       <Input type="number" min={min} max={max} aria-label={label} value={cfg[key]}
         onChange={(e) => setCfg({ ...cfg, [key]: Number(e.target.value) })}
         className="h-10 w-[78px] flex-none text-center" />
       {suffix}
-    </label>
+    </Label>
   )
 
   return (
     <section className="nav-card-surface mt-4 min-w-0 px-4 py-3.5">
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="flex-1 text-[15px] font-semibold">{isServer ? '服务器告警（全局）' : '服务告警（全局）'}</h2>
-        <label className="flex cursor-pointer items-center gap-2 text-[13.5px]">
+        <Label className="font-normal flex cursor-pointer items-center gap-2 text-[13.5px]">
           <Switch checked={isServer ? cfg.serverGlobalEnabled : cfg.serviceGlobalEnabled}
             aria-label={isServer ? '服务器全局告警开关' : '服务全局告警开关'}
             onCheckedChange={(v) => setCfg({ ...cfg, ...(isServer ? { serverGlobalEnabled: v } : { serviceGlobalEnabled: v }) })} />
           {(isServer ? cfg.serverGlobalEnabled : cfg.serviceGlobalEnabled) ? '已开启' : '已关闭'}
-        </label>
+        </Label>
         <Link to="/profile#alert-channels" className="inline-flex min-h-9 items-center px-0.5 text-[13.5px] text-primary">
           管理通知通道 →
         </Link>
@@ -356,17 +363,17 @@ export function AlertPanel({ scope }: { scope: 'server' | 'service' }) {
                 {num('CPU 阈值', 'cpuThreshold', 'CPU ≥', '%', 1, 100)}
                 {num('内存阈值', 'memThreshold', '内存 ≥', '%', 1, 100)}
                 {num('磁盘阈值', 'diskThreshold', '磁盘 ≥', '%', 1, 100)}
-                <label className="flex cursor-pointer items-center gap-2 text-[13.5px]">
+                <Label className="font-normal flex cursor-pointer items-center gap-2 text-[13.5px]">
                   <Checkbox checked={cfg.offlineAlert} aria-label="离线告警"
                     onCheckedChange={(v) => setCfg({ ...cfg, offlineAlert: v === true })} />
                   离线告警
-                </label>
+                </Label>
               </> : <>
-                <label className="flex cursor-pointer items-center gap-2 text-[13.5px]">
+                <Label className="font-normal flex cursor-pointer items-center gap-2 text-[13.5px]">
                   <Checkbox checked={cfg.serviceDownAlert} aria-label="服务不可用告警"
                     onCheckedChange={(v) => setCfg({ ...cfg, serviceDownAlert: v === true })} />
                   服务不可用告警
-                </label>
+                </Label>
                 {num('SSL 提前天数', 'sslExpiryDays', 'SSL 到期提前', '天提醒（0 = 关闭）', 0, 365)}
               </>}
               <Button type="submit" disabled={saving} className="max-sm:min-h-11 max-sm:w-full">
@@ -428,13 +435,13 @@ export function RetentionPanel({ embedded = false }: { embedded?: boolean } = {}
   }
 
   const field = (label: string, key: 'rawDays' | 'm5Days' | 'h1Days') => (
-    <label className="inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap text-muted-foreground">
+    <Label className="font-normal inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap text-muted-foreground">
       {label}
       <Input type="number" min={limits[key][0]} max={limits[key][1]} aria-label={`${label}保留天数`}
         value={cfg[key]} onChange={(e) => setCfg({ ...cfg, [key]: Number(e.target.value) })}
         className="h-[38px] w-[76px] flex-none text-center max-sm:w-[68px]" />
       天
-    </label>
+    </Label>
   )
 
   return (

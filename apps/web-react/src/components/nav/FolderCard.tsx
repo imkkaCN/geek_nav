@@ -6,6 +6,8 @@ import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import ItemIcon from './ItemIcon'
+import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/common/hint'
 import LinkCard from './LinkCard'
 import SortableWrap from './SortableWrap'
 import NavContextMenu from './NavContextMenu'
@@ -26,7 +28,7 @@ export interface FolderCardProps {
   onEjectChild?: (folder: NavItem, item: NavItem) => void
 }
 
-const badgeBtn = 'grid size-[22px] cursor-pointer place-items-center bg-transparent text-muted-foreground [&_svg]:size-3'
+const badgeBtn = 'size-[22px] bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3'
 
 export default function FolderCard({
   item, group, editMode = false, manageable = false, dragState = '',
@@ -52,10 +54,10 @@ export default function FolderCard({
 
   return (
     <div className="h-full min-w-0" data-manageable={manageable ? 1 : 0}>
-      <button type="button" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
+      <Button type="button" variant="ghost" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
         onClick={() => setOpen(true)} onDragStart={(e) => e.preventDefault()}
         aria-label={`文件夹 ${item.title}，${item.children.length} 个链接`}
-        className={`nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center gap-[11px] overflow-hidden text-left transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+        className={`nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[11px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
         {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐 */}
         <span className={`grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
           {item.children.length ? (
@@ -88,27 +90,32 @@ export default function FolderCard({
         {editMode && (manageable || showHide) && (
           <span className="edit-badge absolute top-1.5 right-1.5 z-[2] flex gap-[5px]">
             {manageable && (
-              <button type="button" className={badgeBtn} aria-label="编辑文件夹" title="编辑文件夹"
-                onClick={(e) => { e.stopPropagation(); onEdit?.(item) }}>
-                <Pencil strokeWidth={2.2} />
-              </button>
+              <Hint label="编辑文件夹">
+                <Button type="button" variant="ghost" size="icon-xs" className={badgeBtn} aria-label="编辑文件夹"
+                  onClick={(e) => { e.stopPropagation(); onEdit?.(item) }}>
+                  <Pencil strokeWidth={2.2} />
+                </Button>
+              </Hint>
             )}
             {showHide && (
-              <button type="button" className={badgeBtn} aria-label="隐藏（只影响自己）" title="隐藏（只影响自己）"
-                onClick={(e) => { e.stopPropagation(); onHide?.(item) }}>
-                <EyeOff strokeWidth={2.2} />
-              </button>
+              <Hint label="隐藏（只影响自己）">
+                <Button type="button" variant="ghost" size="icon-xs" className={badgeBtn} aria-label="隐藏（只影响自己）"
+                  onClick={(e) => { e.stopPropagation(); onHide?.(item) }}>
+                  <EyeOff strokeWidth={2.2} />
+                </Button>
+              </Hint>
             )}
             {manageable && (
-              <button type="button" className={`${badgeBtn} hover:text-bad`} aria-label="解散文件夹"
-                title="解散文件夹（条目保留）"
-                onClick={(e) => { e.stopPropagation(); onRemove?.(item) }}>
-                <X strokeWidth={2.4} />
-              </button>
+              <Hint label="解散文件夹（条目保留）">
+                <Button type="button" variant="ghost" size="icon-xs" className={`${badgeBtn} hover:text-bad`} aria-label="解散文件夹"
+                  onClick={(e) => { e.stopPropagation(); onRemove?.(item) }}>
+                  <X strokeWidth={2.4} />
+                </Button>
+              </Hint>
             )}
           </span>
         )}
-      </button>
+      </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent closeOnOutside className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
