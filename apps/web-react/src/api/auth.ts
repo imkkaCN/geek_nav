@@ -25,6 +25,12 @@ export async function loginByEmailCode(email: string, code: string): Promise<Aut
   })
   return user
 }
+export async function loginByPassword(email: string, password: string): Promise<AuthUser> {
+  const { user } = await apiFetch<{ user: AuthUser }>('/auth/password/login', {
+    method: 'POST', ...jsonBody({ email, password }),
+  })
+  return user
+}
 export function googleLoginUrl(): string { return `${API_BASE}/auth/google` }
 export function githubLoginUrl(): string { return `${API_BASE}/auth/github` }
 

@@ -6,7 +6,7 @@ import { EmailCodeService } from './email-code.service';
 import { GoogleService } from './google.service';
 import { GithubService } from './github.service';
 import { PasskeyService } from './passkey.service';
-import { EmailLoginDto, SendCodeDto } from './dto';
+import { EmailLoginDto, LoginDto, SendCodeDto } from './dto';
 import { CurrentUser, RequireAuth, SESSION_COOKIE, publicUser } from '../common/auth.guard';
 import { User } from '../entities';
 
@@ -28,6 +28,14 @@ export class AuthController {
   }
   @Get('me') @RequireAuth()
   me(@CurrentUser() me: User) { return { user: publicUser(me) }; }
+
+  // ---- 邮箱+密码（管理员首启账号 / 已设密码用户；无 SMTP/OAuth 也能登）----
+  @Post('password/login') @HttpCode(200)
+  async passwordLogin(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const { user, token } = await this.auth.login(dto, req.ip ?? 'unknown');
+    res.cookie(SESSION_COOKIE, token, this.auth.cookieOpts());
+    return { user };
+  }
 
   // ---- 邮箱验证码：未配置（RESEND_API_KEY/MAIL_FROM/EMAIL_CODE_SECRET）明确 503 + EMAIL_NOT_CONFIGURED ----
   @Post('email/send-code') @HttpCode(200)

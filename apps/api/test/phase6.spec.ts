@@ -178,19 +178,23 @@ describe('phase6 SEED_MODE 种子策略', () => {
   });
   it('SEED_MODE=off 不种；seededCommonSites=1 不重种；空库种一次并标记', async () => {
     const groups = fakeRepo(); const items = fakeRepo(); const meta = fakeRepo();
+    const folders = fakeRepo(); const folderItems = fakeRepo();
     const off = new SeedService(groups as any, items as any, meta as any, fakeCfg({ SEED_MODE: 'off' }));
     await off.onApplicationBootstrap();
     expect(groups.rows.length).toBe(0);
-    const on = new SeedService(groups as any, items as any, meta as any, fakeCfg({ SEED_MODE: 'staging' }));
+    const on = new SeedService(groups as any, items as any, meta as any, fakeCfg({ SEED_MODE: 'staging' }), folders as any, folderItems as any);
     await on.onApplicationBootstrap();
     expect(groups.rows.length).toBe(1);
     expect(groups.rows[0].icon).toBeFalsy(); // 默认分组图标不外链，前端显示 lucide
-    expect(items.rows.length).toBe(14);
+    expect(folders.rows.length).toBe(16); // 常用网站 16 文件夹
+    expect(items.rows.length).toBe(225); // 225 站，图标本地 /nav-icons/
+    expect(items.rows.every((i: any) => i.iconUrl?.startsWith('/nav-icons/'))).toBe(true);
+    expect(folderItems.rows.length).toBe(225);
     expect(meta.rows.find((m: any) => m.key === 'seededCommonSites')?.value).toBe('1');
     await on.onApplicationBootstrap();
     expect(groups.rows.length).toBe(1); // 不重种
     // 迁移库：分组被删但标记在 -> 永不复活
-    groups.rows.length = 0; items.rows.length = 0;
+    groups.rows.length = 0; items.rows.length = 0; folders.rows.length = 0; folderItems.rows.length = 0;
     await on.onApplicationBootstrap();
     expect(groups.rows.length).toBe(0);
   });
