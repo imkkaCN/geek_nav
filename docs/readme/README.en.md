@@ -1,6 +1,6 @@
 [ 简体中文 ](../../README.md) | **English** | [ 日本語 ](README.ja.md) | [ 한국어 ](README.ko.md) | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../../apps/web-react/public/logo-dark.png"><img src="../../apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
+<p align="center"><img src="../../apps/web-react/public/logo-dark.png#gh-dark-mode-only" width="96" alt="GeekNav logo"><img src="../../apps/web-react/public/logo-light.png#gh-light-mode-only" width="96" alt="GeekNav logo"></p>
 
 # GeekNav · 极客导航
 
@@ -26,14 +26,14 @@ A self-hosted server & NAS navigation panel with Docker management and monitorin
 - 📈 Server & service monitoring: CPU/memory/disk/network charts, signal lights, alert channels
 - 🤖 Agent reverse-connection or SSH to add servers, one-command install, capability tiers
 - 🧩 Prompts / Skills / Notes / Todos with card & list views
-- 🔐 Admin email + password sign-in; optional email code, Google, GitHub and Passkey sign-in (accounts auto-created, no sign-up step)
+- 🔐 Local sign-in (email password / email code / Google / GitHub / Passkey) or external OIDC SSO (e.g. Logto)
 - 🌍 9 UI languages (简体中文 / English / 日本語 / 한국어 / Español / Français / Deutsch / Português / Русский)
 
 ## 🖼️ Preview Screenshots
 
-| Dark | Light |
-| --- | --- |
-| ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) |
+| Desktop Dark | Desktop Light | Mobile |
+| --- | --- | --- |
+| ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | <img src="../assets/home-mobile.png" width="220" alt="GeekNav mobile"> |
 
 ## 🐳 Deployment
 
@@ -80,11 +80,38 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ### Notes
 
-- The admin signs in with email + password; email code / Google / GitHub / Passkey are optional. The admin is created only on first start — restarting or changing `ADMIN_PASSWORD` in `.env` does not overwrite the existing password.
+- 🔐 Local sign-in is the default; setting all four OIDC parameters switches to SSO. See Authentication above and the deployment guide. The admin is created only on first start — restarting or changing `ADMIN_PASSWORD` in `.env` does not overwrite the existing password.
 - MySQL: set `DB_TYPE=mysql` plus `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME` in `.env` (startup fails if any is missing). Optional bundled-MySQL / external-Redis fragments are in the deployment guide; the default compose stays minimal.
 - Upgrade: re-run `install.sh`, or `docker compose pull && docker compose up -d`. Back up the `geeknav-data` volume and `.env` first (store `MASTER_KEY` separately from backups).
 - The panel domain may sit behind a CDN; the agent address `AGENT_PUBLIC_URL` must be direct, never via CDN (see the deployment guide).
 - Write operations / terminal are off by default; enable `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED` in `.env` as needed.
+
+## 🔐 Authentication
+
+By default GeekNav uses built-in local sign-in, with no external account system required:
+
+- Email + password (enter email, then choose password or code)
+- Email verification code (requires SMTP or Resend)
+- Google / GitHub OAuth (account auto-created on first sign-in)
+- Passkey (WebAuthn; relying-party settings are derived from the current domain by default)
+
+You can instead connect a standard OIDC identity provider for SSO (Logto is tested). SSO is enabled only when all four OIDC parameters are set; sign-in then redirects straight to the IdP and the local login card is hidden. Identity and profile (avatar, nickname) are managed by the IdP, while GeekNav maps the verified email to a local shadow account that stores navigation, monitoring and other app data. Without OIDC configuration, local sign-in is used automatically — ideal for one-click installs and self-hosting.
+
+| Parameter | Purpose |
+| --- | --- |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | First admin; auto-generated and printed to the log when unset |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` | Email-code sending via SMTP (preferred) |
+| `RESEND_API_KEY` / `MAIL_FROM` | Email-code sending via Resend |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` | Google sign-in; callback `https://your-domain/api/auth/google/callback` |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_CALLBACK_URL` | GitHub sign-in; callback `https://your-domain/api/auth/github/callback` |
+| `OIDC_ISSUER` | IdP issuer, e.g. Logto `https://auth.example.com/oidc` |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | OIDC client credentials |
+| `OIDC_REDIRECT_URI` | OIDC callback `https://your-domain/api/auth/oidc/callback`; register it in the IdP |
+| `OIDC_SUCCESS_REDIRECT` | Redirect path after OIDC sign-in, default `/` |
+| `OIDC_ACCOUNT_GITHUB_CONNECTOR_ID` | Optional bind-only GitHub connector ID for the account center |
+| `PASSKEY_RP_ID` / `PASSKEY_ORIGIN` / `PASSKEY_RP_NAME` | Passkey settings; usually unset, re-bind after changing domain |
+
+See the [deployment guide](../deployment.en.md) for the full parameter list and defaults.
 
 ## 🎨 Site Customization
 

@@ -1,6 +1,6 @@
 **简体中文** | [ English ](docs/readme/README.en.md) | [ 日本語 ](docs/readme/README.ja.md) | [ 한국어 ](docs/readme/README.ko.md) | [ Español ](docs/readme/README.es.md) | [ Français ](docs/readme/README.fr.md) | [ Deutsch ](docs/readme/README.de.md) | [ Português ](docs/readme/README.pt.md) | [ Русский ](docs/readme/README.ru.md)
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web-react/public/logo-dark.png"><img src="apps/web-react/public/logo-light.png" width="96" alt="GeekNav logo"></picture></p>
+<p align="center"><img src="apps/web-react/public/logo-dark.png#gh-dark-mode-only" width="96" alt="GeekNav logo"><img src="apps/web-react/public/logo-light.png#gh-light-mode-only" width="96" alt="GeekNav logo"></p>
 
 # GeekNav · 极客导航
 
@@ -26,14 +26,14 @@
 - 📈 服务器与服务监控：CPU/内存/磁盘/网络曲线、信号灯、告警通道
 - 🤖 Agent 反连或 SSH 接入服务器，一条命令安装，能力分级授权
 - 🧩 提示词 / Skill / 备忘 / 待办，卡片与列表双视图
-- 🔐 管理员邮箱 + 密码登录；另可配置邮箱验证码、Google、GitHub、Passkey 无感登录（未注册自动建号）
+- 🔐 本地登录（邮箱密码 / 邮箱验证码 / Google / GitHub / Passkey）或外接 OIDC 单点登录（如 Logto），二选一
 - 🌍 9 种界面语言（简体中文 / English / 日本語 / 한국어 / Español / Français / Deutsch / Português / Русский）
 
 ## 🖼️ 预览截图
 
-| Dark | Light |
-| --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) |
+| Desktop Dark | Desktop Light | Mobile |
+| --- | --- | --- |
+| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) | <img src="docs/assets/home-mobile.png" width="220" alt="GeekNav mobile"> |
 
 ## 🐳 部署
 
@@ -80,11 +80,38 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ### 说明
 
-- 管理员用邮箱 + 密码登录；邮箱验证码 / Google / GitHub / Passkey 为可选配置，见部署文档。管理员只在首次启动创建，重启或改 `.env` 的 `ADMIN_PASSWORD` 不会覆盖已有密码。
+- 默认本地登录；配置 OIDC 四项后切换为单点登录，鉴权参数见上文与部署文档。管理员只在首次启动创建，重启或改 `.env` 的 `ADMIN_PASSWORD` 不会覆盖已有密码。
 - 切 MySQL：`.env` 设 `DB_TYPE=mysql` 与 `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`（缺项启动报错）；内置 MySQL / 外部 Redis 的可选片段见部署文档，默认 compose 不含。
 - 升级：重跑 `install.sh`，或 `docker compose pull && docker compose up -d`。升级前备份 `geeknav-data` 卷与 `.env`（`MASTER_KEY` 与备份分开保存）。
 - 面板域名可走 CDN；Agent 反连地址 `AGENT_PUBLIC_URL` 必须直连，不能走 CDN（见部署文档）。
 - 写操作 / 终端默认关闭，按需在 `.env` 打开 `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED`。
+
+## 🔐 鉴权与登录
+
+默认使用 GeekNav 自带本地登录，不依赖外部账号系统：
+
+- 邮箱 + 密码（输入邮箱后选择密码或验证码）
+- 邮箱验证码（需配置 SMTP 或 Resend）
+- Google / GitHub OAuth（首次登录自动建号）
+- Passkey（WebAuthn，默认按当前域名推导，一般不用填参数）
+
+也可以外接标准 OIDC 身份提供商做单点登录（已实测 Logto）。四项参数齐全才启用；启用后点登录直接跳 IdP，不再显示本地登录卡。身份与头像、昵称等资料由 IdP 管理，GeekNav 按已验证邮箱映射本地影子账号保存导航、监控等业务数据。未配置 OIDC 时自动使用上面的本地登录，适合一键安装和开源自托管。
+
+| 参数 | 说明 |
+| --- | --- |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 首个管理员；不配自动生成并打印到日志 |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` | 邮箱验证码发信（SMTP 优先） |
+| `RESEND_API_KEY` / `MAIL_FROM` | 不用 SMTP 时的验证码发信 |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` | Google 登录；回调 `https://你的域名/api/auth/google/callback` |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_CALLBACK_URL` | GitHub 登录；回调 `https://你的域名/api/auth/github/callback` |
+| `OIDC_ISSUER` | IdP issuer，如 Logto 的 `https://auth.example.com/oidc` |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | OIDC 客户端凭据 |
+| `OIDC_REDIRECT_URI` | OIDC 回调 `https://你的域名/api/auth/oidc/callback`，需在 IdP 后台登记 |
+| `OIDC_SUCCESS_REDIRECT` | OIDC 登录成功后跳转路径，默认 `/` |
+| `OIDC_ACCOUNT_GITHUB_CONNECTOR_ID` | 可选；账户中心绑定 GitHub 专用连接器 ID（GitHub 单回调位，登录与绑定需两个连接器） |
+| `PASSKEY_RP_ID` / `PASSKEY_ORIGIN` / `PASSKEY_RP_NAME` | Passkey 参数，一般不用填；换域名后需重新绑定 |
+
+完整参数、默认值与部署注意事项见 [部署文档](docs/deployment.md)。
 
 ## 🎨 站点自定义
 
