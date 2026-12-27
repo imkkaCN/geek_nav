@@ -148,6 +148,11 @@ Everything is optional. Set values in an optional `.env`, in compose `environmen
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | unset | GitHub OAuth credentials |
 | `GITHUB_CALLBACK_URL` | unset | `https://your-domain/api/auth/github/callback` |
 | `GITHUB_SUCCESS_REDIRECT` | `/` | Redirect path after GitHub sign-in |
+| `OIDC_ISSUER` | unset | OIDC SSO issuer (e.g. Logto `https://auth.example.com/oidc`); enabled only when the next three are also set, otherwise local sign-in |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | unset | OIDC client credentials |
+| `OIDC_REDIRECT_URI` | unset | `https://your-domain/api/auth/oidc/callback` |
+| `OIDC_SUCCESS_REDIRECT` | `/` | Redirect path after OIDC sign-in |
+| `OIDC_ACCOUNT_GITHUB_CONNECTOR_ID` | unset | Bind-only GitHub connector ID in the IdP account center (GitHub OAuth Apps allow one callback, so sign-in and binding need separate connectors) |
 | `OAUTH_PROXY_URL` | unset | Outbound proxy for Google/GitHub, `http://user:pass@host:port` |
 | `HTTPS_PROXY` | unset | Fallback alias of `OAUTH_PROXY_URL` |
 | `PASSKEY_RP_ID` | derived from request host | Passkey relying-party domain; changing domain requires re-binding |
