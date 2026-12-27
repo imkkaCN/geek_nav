@@ -1,7 +1,8 @@
 name: geeknav
 services:
-  app:
+  geeknav:
     image: ghcr.io/imkkacn/geek_nav:latest
+    container_name: geeknav
     restart: unless-stopped
     env_file:
       - path: .env
@@ -9,14 +10,7 @@ services:
     environment:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      REDIS_HOST: ${REDIS_HOST:-redis}
     ports: ["${APP_PORT:-2027}:2027"]
     volumes: [geeknav-data:/data]
-    depends_on: [redis]
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes: [geeknav-redis:/data]
 volumes:
   geeknav-data:
-  geeknav-redis:

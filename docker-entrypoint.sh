@@ -1,8 +1,8 @@
 #!/bin/sh
 # GeekNav 容器入口：零配置默认 SQLite + 内嵌 Redis，数据落 /data 卷。
 # - REDIS_URL 配了用外部 Redis，不启动内嵌；
-# - REDIS_HOST 指向其它主机（compose 内置 redis 服务 / 外部实例）时不启动内嵌；
-# - 否则（docker run 单容器）内嵌启动 redis-server，仅监听 127.0.0.1。
+# - REDIS_HOST 指向其它主机（外部实例）时不启动内嵌；
+# - 否则（单容器默认）内嵌启动 redis-server，仅监听 127.0.0.1。
 set -e
 DATA_DIR="${DATA_DIR:-/data}"
 mkdir -p "$DATA_DIR" "${UPLOAD_DIR:-$DATA_DIR/uploads}" 2>/dev/null || true
