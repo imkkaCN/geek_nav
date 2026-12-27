@@ -90,4 +90,4 @@ UI построен на [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https
 
 ## 📄 Лицензия
 
-Пока не определена; будет опубликована вместе с репозиторием при открытии кода.
+[Apache License 2.0](../../LICENSE) © 2026 imkkaCN

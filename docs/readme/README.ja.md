@@ -90,4 +90,4 @@ UI は [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)
 
 ## 📄 ライセンス
 
-未定。正式なオープンソース公開時に公表します。
+[Apache License 2.0](../../LICENSE) © 2026 imkkaCN

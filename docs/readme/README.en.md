@@ -100,4 +100,4 @@ Author: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](http
 
 ## 📄 License
 
-To be decided; published with the repository when it goes open source.
+[Apache License 2.0](../../LICENSE) © 2026 imkkaCN
