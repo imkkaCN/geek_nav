@@ -21,8 +21,9 @@ sh install.sh
 ```yaml
 name: geeknav
 services:
-  app:
+  geeknav:
     image: ghcr.io/imkkacn/geek_nav:latest
+    container_name: geeknav
     restart: unless-stopped
     env_file:
       - path: .env
@@ -30,24 +31,17 @@ services:
     environment:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      REDIS_HOST: ${REDIS_HOST:-redis}
     ports: ["${APP_PORT:-2027}:2027"]
     volumes: [geeknav-data:/data]
-    depends_on: [redis]
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes: [geeknav-redis:/data]
 volumes:
   geeknav-data:
-  geeknav-redis:
 ```
 
 ```bash
 mkdir -p geeknav && cd geeknav
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
 docker compose up -d
-docker compose logs app | grep admin
+docker compose logs geeknav | grep admin
 ```
 
 ## Option 3: Single container (docker run)
@@ -102,7 +96,7 @@ Everything is optional. Set values in an optional `.env`, compose `environment:`
 | Variable | Default | Purpose |
 |---|---|---|
 | `REDIS_URL` | unset (built-in) | External Redis, e.g. `redis://:password@host:6379/0`, `rediss://...` for TLS |
-| `REDIS_HOST` | `redis` in compose, `127.0.0.1` single container | Redis host (without `REDIS_URL`) |
+| `REDIS_HOST` | `127.0.0.1` (embedded Redis) | Redis host (without `REDIS_URL`) |
 | `REDIS_PORT` | `6379` | Redis port |
 | `REDIS_DB` | `0` | Redis database index (isolation when sharing) |
 | `REDIS_PASSWORD` | unset | Redis password (without `REDIS_URL`) |
@@ -169,7 +163,7 @@ Everything is optional. Set values in an optional `.env`, compose `environment:`
 | `MONITOR_RETENTION_INTERVAL_MS` | `600000` | Monitor retention job interval (ms) |
 | `NEZHA_CHECKER_DISABLED` | `false` | `true` disables the service monitor checker |
 
-> With `DB_TYPE=mysql`, missing any of `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME` fails startup; see `docker compose logs app`. Never enable `DB_SYNCHRONIZE` in production.
+> With `DB_TYPE=mysql`, missing any of `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME` fails startup; see `docker compose logs geeknav`. Never enable `DB_SYNCHRONIZE` in production.
 
 ## Authentication
 
@@ -199,7 +193,7 @@ Bundled MySQL: set `DB_TYPE=mysql`, `DB_HOST=mysql`, `DB_PORT=3306`, `DB_USER=ge
 
 External MySQL (5.7+ / 8.0): create a dedicated database and user; same `DB_*` vars, with `DB_HOST` reachable from the container (not `127.0.0.1` — that is the container itself).
 
-External Redis: set `REDIS_URL=redis://:password@redis.example.com:6379/0` in `.env`; with Compose you may then delete the `redis` service, `depends_on` and the `geeknav-redis` volume.
+External Redis: set `REDIS_URL=redis://:password@redis.example.com:6379/0` in `.env`; the embedded Redis is then disabled automatically.
 
 ```bash
 docker compose up -d
@@ -207,7 +201,7 @@ docker compose up -d
 
 ## Backup / Upgrade
 
-Back up the `geeknav-data` volume plus `.env` (store `MASTER_KEY` separately from backups); bundled MySQL also needs the `geeknav-mysql` volume. `geeknav-redis` needs no backup.
+Back up the `geeknav-data` volume plus `.env` (store `MASTER_KEY` separately from backups); bundled MySQL also needs the `geeknav-mysql` volume.
 
 ```bash
 # Backup

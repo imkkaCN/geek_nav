@@ -21,8 +21,9 @@ sh install.sh
 ```yaml
 name: geeknav
 services:
-  app:
+  geeknav:
     image: ghcr.io/imkkacn/geek_nav:latest
+    container_name: geeknav
     restart: unless-stopped
     env_file:
       - path: .env
@@ -30,24 +31,17 @@ services:
     environment:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      REDIS_HOST: ${REDIS_HOST:-redis}
     ports: ["${APP_PORT:-2027}:2027"]
     volumes: [geeknav-data:/data]
-    depends_on: [redis]
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes: [geeknav-redis:/data]
 volumes:
   geeknav-data:
-  geeknav-redis:
 ```
 
 ```bash
 mkdir -p geeknav && cd geeknav
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
 docker compose up -d
-docker compose logs app | grep 默认管理员
+docker compose logs geeknav | grep 默认管理员
 ```
 
 ## 方式三：docker run 单容器
@@ -102,7 +96,7 @@ docker logs geeknav | grep 默认管理员
 | 变量 | 默认 | 作用 |
 |---|---|---|
 | `REDIS_URL` | 无（内置 Redis） | 外部 Redis，如 `redis://:密码@host:6379/0`、`rediss://...`（TLS）；设了就不用内置 |
-| `REDIS_HOST` | compose 内 `redis`，单容器 `127.0.0.1` | Redis 主机（不用 `REDIS_URL` 时） |
+| `REDIS_HOST` | `127.0.0.1`（镜像内嵌 Redis） | Redis 主机（不用 `REDIS_URL` 时） |
 | `REDIS_PORT` | `6379` | Redis 端口 |
 | `REDIS_DB` | `0` | Redis 数据库编号（多实例共用时隔离） |
 | `REDIS_PASSWORD` | 无 | Redis 密码（不用 `REDIS_URL` 时） |
@@ -169,7 +163,7 @@ docker logs geeknav | grep 默认管理员
 | `MONITOR_RETENTION_INTERVAL_MS` | `600000` | 监控保留任务间隔（毫秒） |
 | `NEZHA_CHECKER_DISABLED` | `false` | 设 `true` 关服务监控检查器 |
 
-> `DB_TYPE=mysql` 时 `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME` 缺一即启动报错，看 `docker compose logs app`。生产禁用 `DB_SYNCHRONIZE`。
+> `DB_TYPE=mysql` 时 `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME` 缺一即启动报错，看 `docker compose logs geeknav`。生产禁用 `DB_SYNCHRONIZE`。
 
 ## 鉴权
 
@@ -199,7 +193,7 @@ docker logs geeknav | grep 默认管理员
 
 外部 MySQL（5.7+ / 8.0）：建独立库与专用账号，`.env` 同上但 `DB_HOST` 填容器可达的主机（不要填 `127.0.0.1`，那是容器自身）。
 
-外部 Redis：`.env` 设 `REDIS_URL=redis://:密码@redis.example.com:6379/0`；Compose 可同时删掉 `redis` 服务、`depends_on` 与 `geeknav-redis` 卷。
+外部 Redis：`.env` 设 `REDIS_URL=redis://:密码@redis.example.com:6379/0`，内嵌 Redis 自动停用。
 
 ```bash
 docker compose up -d
@@ -207,7 +201,7 @@ docker compose up -d
 
 ## 备份 / 升级
 
-备份对象：`geeknav-data` 卷 + `.env`（`MASTER_KEY` 与备份分开存）；内置 MySQL 另备份 `geeknav-mysql` 卷。`geeknav-redis` 无需备份。
+备份对象：`geeknav-data` 卷 + `.env`（`MASTER_KEY` 与备份分开存）；内置 MySQL 另备份 `geeknav-mysql` 卷。
 
 ```bash
 # 备份
