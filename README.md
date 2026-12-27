@@ -1,6 +1,6 @@
 **简体中文** | [ English ](docs/readme/README.en.md) | [ 日本語 ](docs/readme/README.ja.md) | [ 한국어 ](docs/readme/README.ko.md) | [ Español ](docs/readme/README.es.md) | [ Français ](docs/readme/README.fr.md) | [ Deutsch ](docs/readme/README.de.md) | [ Português ](docs/readme/README.pt.md) | [ Русский ](docs/readme/README.ru.md)
 
-![GeekNav logo](docs/assets/logo-dark.png#gh-dark-mode-only)![GeekNav logo](docs/assets/logo-light.png#gh-light-mode-only)
+![GeekNav logo](docs/assets/logo-dark.png)
 
 # GeekNav · 极客导航
 
