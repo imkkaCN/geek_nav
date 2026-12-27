@@ -7,64 +7,81 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](../../compose.yml)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](../../apps/web-react)
 [![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](../../apps/api)
-[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](../../.env.example)
+[![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.md)
+[![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.md)
 
-Panneau de navigation auto-hébergé pour serveurs et NAS, avec gestion Docker et supervision : votre page d'accueil.
+Panneau de navigation auto-hébergé pour serveur et NAS, avec gestion Docker et supervision : votre page d’accueil.
 
 > [!IMPORTANT]
-> Le projet se prépare à l'open source ; le dépôt n'est pas encore public et les fonctions/le déploiement peuvent changer selon les versions.
+> En préparation pour l’open source ; le dépôt n’est pas encore public et les fonctions/déploiement peuvent changer selon les versions.
 
 ## 😎 Fonctionnalités
 
-- 🍉 Interface noir et blanc minimaliste, thème sombre/clair/système, mobile
-- 🧭 Groupes + dossiers, glisser pour trier, menus contextuels, appui long pour éditer
-- 🔀 Adresses LAN / WAN basculables en un clic, état des liens
-- 🌐 Ressources publiques + privées isolées par utilisateur ; le public peut être masqué par utilisateur
-- 🔍 La recherche lance le moteur choisi avec Entrée ; import des favoris du navigateur
-- 🐳 Gestion Docker : conteneurs / Compose, journaux, terminal, déploiement
-- 📈 Supervision serveurs et services : courbes CPU/mémoire/disque/réseau, voyants, canaux d'alerte
-- 🤖 Agent en connexion inverse ou SSH, installation en une commande, niveaux de capacité
-- 🧩 Prompts / Skills / Notes / Tâches en cartes et en liste
-- 🔐 Code e-mail, Google, GitHub et Passkey (compte créé automatiquement)
-- 🌍 Interface en 9 langues
+- 🍉 UI noir et blanc, clair/sombre, adaptée au mobile
+- 🧭 Groupes + dossiers, glisser pour trier, appui long pour éditer
+- 🔀 Adresses LAN / WAN, bascule en un clic
+- 🌐 Ressources publiques + privées, isolation multi-utilisateur
+- 🔍 Recherche web, import des favoris
+- 🐳 Gestion Docker : démarrer/arrêter, logs, terminal, déploiement
+- 📈 Supervision serveurs et services, alertes, page de statut publique
+- 🤖 Agent en connexion inverse ou SSH, installation en une commande
+- 🧩 Prompts / Skills / Notes / Tâches
+- 🔐 Connexion locale ou OIDC SSO, 9 langues d’UI
 
-## 🖼️ Captures d'écran
+## 🖼️ Aperçu
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | <img src="../assets/home-mobile.png" width="220" alt="GeekNav mobile"> |
 
-## 🐳 Déploiement
+## 🐳 Déploiement rapide
 
-Déploiement en un seul conteneur (frontend + API sur un port) ; base de données et Redis utilisent vos instances existantes (MySQL 5.7+ / Redis, base et compte dédiés) :
+Zéro configuration par défaut : SQLite + Redis intégré, sans `.env` ; l’admin est généré automatiquement et affiché dans les logs. Ouvrez <http://127.0.0.1:2027>.
+
+### Script d’installation en un clic (recommandé)
 
 ```bash
-cp .env.example .env   # MySQL / Redis / MASTER_KEY / AGENT_PUBLIC_URL ...
-docker compose up -d --build
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
+sh install.sh
 ```
 
-- Le domaine du panneau peut passer par un CDN ; l'adresse de l'agent `AGENT_PUBLIC_URL` doit être directe, jamais via CDN (voir `.env.example`).
-- Écriture / terminal désactivés par défaut ; activez `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED` dans `.env` au besoin.
-- Socket Docker local désactivé par défaut ; `OPS_ALLOW_LOCAL_SOCKET=true` si nécessaire.
-- `MASTER_KEY` chiffre les identifiants des serveurs : conservez-la séparément des sauvegardes.
+### Docker Compose
 
-## 🎨 Personnalisation du site
+```bash
+mkdir -p geeknav && cd geeknav
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
+docker compose up -d
+```
 
-L'admin peut modifier titre, sous-titre, icône, favicon (envoi possible), pied de page, numéros d'enregistrement, contact et l'option/API hitokoto dans Profil → Admin → Paramètres du site. Le crédit du dépôt GeekNav et de la page de l'auteur en bas du pied ne peut pas être supprimé ni modifié pour l'instant.
+### Conteneur unique (docker run)
 
-## 🧱 Structure du projet
+```bash
+docker run -d --name geeknav --restart unless-stopped \
+  -p 2027:2027 -v geeknav-data:/data \
+  ghcr.io/imkkacn/geek_nav:latest
+```
 
-- `apps/web-react` — React + TypeScript + Tailwind + UI trois couches shadcn/Animate/Cult
-- `apps/api` — NestJS + TypeORM (MySQL) + Redis ; agent en connexion inverse (Python / binaire statique Go)
+## 🔐 Authentification
 
-## 🏖️ Communauté et auteur
+Connexion locale (mot de passe / code e-mail / Google / GitHub / Passkey) ou OIDC SSO (uniquement avec `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI`, callback `/api/auth/oidc/callback`). Détails dans le [guide de déploiement](../deployment.md).
 
-Auteur：**imkkaCN** · [Dépôt](https://github.com/imkkaCN/geek_nav) · [Page de l'auteur](https://hexkk.com)
+## 📚 Documentation
+
+- [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)
+- [Contributing](../../CONTRIBUTING.md) · [Security](../../SECURITY.md) · [Changelog](../../CHANGELOG.md)
 
 ## ❤️ Remerciements
 
-La forme de navigation s'inspire de panneaux auto-hébergés comme [Sun-Panel](https://github.com/hslr-s/sun-panel).
+Forme et fonctions inspirées de ces projets open source ; le code est une implémentation indépendante :
+
+- [Sun-Panel](https://github.com/hslr-s/sun-panel)
+- [Nezha（哪吒监控）](https://github.com/naiba/nezha)
+- [Uptime Kuma](https://github.com/louislam/uptime-kuma)
+
+UI construite avec [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
+
+Auteur: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://hexkk.com)
 
 ## 📄 Licence
 
-À déterminer ; elle sera publiée avec le dépôt lors de l'ouverture du code.
+À décider ; publiée avec le dépôt lors de l’ouverture du code.

@@ -1,6 +1,8 @@
-# GeekNav Deployment Guide
+# Deployment
 
-Zero configuration by default: SQLite + built-in Redis, no `.env` required. The admin account and secrets are auto-generated on first start. Copy the compose file and run it as-is; change only what you need (full parameter table below). Chinese version: [deployment.md](deployment.md).
+中文：[deployment.md](deployment.md)
+
+Prerequisites: Docker + Docker Compose and a free port (default `2027`). Zero configuration by default: SQLite + built-in Redis, no `.env` required; the admin is auto-generated (`admin@example.com` + random password) and printed to the log when unset. Data lives in the `geeknav-data` volume at `/data` (database, uploads, generated secrets).
 
 ## Option 1: One-click install script (recommended)
 
@@ -9,17 +11,12 @@ curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
 sh install.sh
 ```
 
-Interactive mode asks only for the admin email and password; everything else is generated. Non-interactive:
-
-```bash
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=change-me-please APP_PORT=2027 sh install.sh
-```
-
-Installs into `./geeknav` by default (`INSTALL_DIR=/opt/geeknav` to change; the current directory if it already contains `compose.yml`). Re-running upgrades in place, keeping `.env`, secrets and data. Then open <http://127.0.0.1:2027>.
+- Interactive mode asks only for the admin email and password; other secrets are generated into `.env` (mode `600`)
+- Non-interactive: `ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='change-me-please' APP_PORT=2027 sh install.sh`
+- Installs into `./geeknav` (`INSTALL_DIR=/opt/geeknav` to change); re-running upgrades in place
+- Then open <http://127.0.0.1:2027>
 
 ## Option 2: Docker Compose
-
-Copy this `compose.yml` as-is — no edits and no `.env` needed. The admin account is auto-generated (`admin@example.com` + random password printed once in `docker compose logs app`; **change the password right after first sign-in**). To set your own admin, write `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `environment:` or in an optional `.env`.
 
 ```yaml
 name: geeknav
@@ -50,30 +47,23 @@ volumes:
 mkdir -p geeknav && cd geeknav
 curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
 docker compose up -d
-curl http://127.0.0.1:2027/api/health
-docker compose logs app | grep -A0 admin   # generated admin email/password
-# Optional: set your own admin (or put them in an optional .env)
-# ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=change-me-please docker compose up -d
+docker compose logs app | grep admin
 ```
 
-## Option 3: Single container with docker run
+## Option 3: Single container (docker run)
 
-Redis is embedded in the image; no `.env` and no admin settings required:
+Redis is embedded in the image; no extra container needed:
 
 ```bash
 docker run -d --name geeknav --restart unless-stopped \
   -p 2027:2027 -v geeknav-data:/data \
   ghcr.io/imkkacn/geek_nav:latest
-curl http://127.0.0.1:2027/api/health
 docker logs geeknav | grep admin
-# Optional: set your own admin with -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD=change-me-please
 ```
 
-`MASTER_KEY` / `EMAIL_CODE_SECRET` are generated and persisted in the data volume (`/data/.master-key`, etc.) when unset; if you set them yourself, keep and reuse the same values.
+## Configuration
 
-## Configuration parameters (all env vars)
-
-Everything is optional. Set values in an optional `.env`, in compose `environment:`, or with `docker run -e`.
+Everything is optional. Set values in an optional `.env`, compose `environment:`, or `docker run -e`.
 
 ### Basics and admin
 
@@ -179,13 +169,20 @@ Everything is optional. Set values in an optional `.env`, in compose `environmen
 | `MONITOR_RETENTION_INTERVAL_MS` | `600000` | Monitor retention job interval (ms) |
 | `NEZHA_CHECKER_DISABLED` | `false` | `true` disables the service monitor checker |
 
-With `DB_TYPE=mysql`, missing any of `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME` fails startup with a clear error; see `docker compose logs app`.
+> With `DB_TYPE=mysql`, missing any of `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME` fails startup; see `docker compose logs app`. Never enable `DB_SYNCHRONIZE` in production.
 
-## Optional: MySQL
+## Authentication
 
-Switching database type does not migrate existing data; back up first.
+- Local sign-in by default: email password / email code (SMTP or Resend) / Google / GitHub / Passkey, account auto-created on first sign-in
+- The admin is created on first start only; restarts and later `.env` changes never overwrite the password
+- OIDC SSO (e.g. Logto): enabled only when `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI` are all set; sign-in then redirects straight to the IdP. Callback: `https://your-domain/api/auth/oidc/callback` — register it in the IdP
 
-Bundled MySQL: set in `.env` (or `environment:`) `DB_TYPE=mysql`, `DB_HOST=mysql`, `DB_PORT=3306`, `DB_USER=geeknav`, `DB_PASSWORD=<strong password>`, `DB_NAME=geeknav`, `DB_MIGRATIONS_RUN=true`, then add this fragment under `services:` in `compose.yml` and `geeknav-mysql:` under `volumes:`:
+## MySQL / Redis
+
+> [!WARNING]
+> Switching database type does not migrate data: MySQL starts empty (re-seeded), SQLite data stays in the volume. Back up first.
+
+Bundled MySQL: set `DB_TYPE=mysql`, `DB_HOST=mysql`, `DB_PORT=3306`, `DB_USER=geeknav`, `DB_PASSWORD=<strong password>`, `DB_NAME=geeknav`, `DB_MIGRATIONS_RUN=true` in `.env`, add this fragment under `services:` in `compose.yml` and `geeknav-mysql:` under `volumes:`:
 
 ```yaml
   mysql:
@@ -200,23 +197,43 @@ Bundled MySQL: set in `.env` (or `environment:`) `DB_TYPE=mysql`, `DB_HOST=mysql
     volumes: [geeknav-mysql:/var/lib/mysql]
 ```
 
-External MySQL (5.7+ / 8.0): create a dedicated database and user, set the same `DB_*` vars with `DB_HOST` pointing at your server (not `127.0.0.1` — that is the container itself), then `docker compose up -d`.
+External MySQL (5.7+ / 8.0): create a dedicated database and user; same `DB_*` vars, with `DB_HOST` reachable from the container (not `127.0.0.1` — that is the container itself).
 
-## Optional: external Redis
+External Redis: set `REDIS_URL=redis://:password@redis.example.com:6379/0` in `.env`; with Compose you may then delete the `redis` service, `depends_on` and the `geeknav-redis` volume.
 
-Set `REDIS_URL=redis://:password@redis.example.com:6379/0` in `.env` or `environment:`. With Compose you may then delete the `redis` service, `depends_on: [redis]` and the `geeknav-redis` volume. With `docker run`, add `-e REDIS_URL=...` and the embedded Redis will not start.
+```bash
+docker compose up -d
+```
 
-## Admin and sign-in
+## Backup / Upgrade
 
-- The admin is created on first start from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, or auto-generated when unset. Restarts and later `.env` changes never overwrite the existing password.
-- Email code, Google, GitHub and Passkey are optional; first sign-in auto-creates the account, no sign-up step.
+Back up the `geeknav-data` volume plus `.env` (store `MASTER_KEY` separately from backups); bundled MySQL also needs the `geeknav-mysql` volume. `geeknav-redis` needs no backup.
 
-## Backup and upgrade
+```bash
+# Backup
+docker compose stop app
+docker run --rm -v geeknav-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/geeknav-data-$(date +%F).tar.gz -C /data .
+docker compose start app
 
-Back up the `geeknav-data` volume (SQLite + uploads + generated secrets) and your `.env` if you have one. Upgrade by re-running `install.sh`, or `docker compose pull && docker compose up -d`, or pull and recreate the single container reusing the volume.
+# Restore into an empty volume
+docker volume create geeknav-data
+docker run --rm -v geeknav-data:/data -v "$PWD":/backup alpine \
+  tar xzf /backup/geeknav-data-YYYY-MM-DD.tar.gz -C /data
 
-## Reverse proxy and Docker management gates
+# Upgrade (either)
+sh install.sh
+docker compose pull && docker compose up -d
+```
 
-- The panel domain may sit behind a CDN/proxy; set `COOKIE_SECURE=true`, `TRUST_PROXY=1`, `CORS_ORIGINS=https://your-domain` for HTTPS.
-- **The agent address `AGENT_PUBLIC_URL` must be direct**, never via CDN.
-- Write operations, terminal and local-socket management are off by default (`OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED` / `OPS_ALLOW_LOCAL_SOCKET`).
+## Reverse Proxy
+
+- The panel domain may sit behind a CDN/proxy; for HTTPS set `COOKIE_SECURE=true`, `TRUST_PROXY=1`, `CORS_ORIGINS=https://your-domain`
+- `AGENT_PUBLIC_URL` must be direct, never via CDN; use `wss://` with a valid certificate in public; never a LAN IP (use `AGENT_LAN_URL` for LAN, admin-only)
+
+## Security Gates (all off by default)
+
+- `OPS_WRITE_ENABLED`: container/Compose write operations (still confirmed + audited)
+- `OPS_TERMINAL_ENABLED`: container terminal
+- `OPS_ALLOW_LOCAL_SOCKET`: manage the host's own Docker (mount docker.sock into the app container)
+- Add managed servers in the profile center: one-command Agent install, or SSH; monitoring on by default, Docker read/write/terminal off
