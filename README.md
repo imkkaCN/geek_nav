@@ -15,6 +15,8 @@
 > [!IMPORTANT]
 > 项目向开源方向整理中，仓库暂未公开，功能与部署方式可能随版本变化。
 
+🌐 效果站点：[nav.imkka.cn](https://nav.imkka.cn) · [公开状态页](https://nav.imkka.cn/status/imkka)
+
 ## 😎 特点
 
 - 🍉 黑白极简界面，深/浅色，移动端适配
@@ -90,7 +92,7 @@ docker run -d --name geeknav --restart unless-stopped \
 
 UI 基于 [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
 
-作者：**imkkaCN** · [GitHub](https://github.com/imkkaCN) · [仓库](https://github.com/imkkaCN/geek_nav) · [作者主页](https://hexkk.com)
+作者：**imkkaCN** · [GitHub](https://github.com/imkkaCN) · [仓库](https://github.com/imkkaCN/geek_nav) · [作者主页](https://imkka.cn)
 
 ## 📄 许可
 

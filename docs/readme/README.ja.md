@@ -15,6 +15,8 @@ Docker 管理と監視を備えたセルフホスト型サーバー / NAS ナビ
 > [!IMPORTANT]
 > オープンソース化に向けて整理中。リポジトリはまだ非公開で、機能やデプロイ方法はバージョンにより変わる場合があります。
 
+🌐 デモサイト：[nav.imkka.cn](https://nav.imkka.cn) · [公開ステータスページ](https://nav.imkka.cn/status/imkka)
+
 ## 😎 機能
 
 - 🍉 黒白ミニマル UI、ダーク/ライト、モバイル対応
@@ -80,7 +82,7 @@ docker run -d --name geeknav --restart unless-stopped \
 
 UI は [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
 
-作者: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://hexkk.com)
+作者: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://imkka.cn)
 
 ## 📄 ライセンス
 

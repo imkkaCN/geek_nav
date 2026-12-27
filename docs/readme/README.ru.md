@@ -15,6 +15,8 @@
 > [!IMPORTANT]
 > Готовится к открытию исходного кода; репозиторий пока не публичный, функции и развёртывание могут меняться между версиями.
 
+🌐 Живое демо: [nav.imkka.cn](https://nav.imkka.cn) · [Публичная страница статуса](https://nav.imkka.cn/status/imkka)
+
 ## 😎 Возможности
 
 - 🍉 Чёрно-белый интерфейс, тёмная/светлая тема, мобильная версия
@@ -80,7 +82,7 @@ docker run -d --name geeknav --restart unless-stopped \
 
 UI построен на [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
 
-Автор: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://hexkk.com)
+Автор: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://imkka.cn)
 
 ## 📄 Лицензия
 
