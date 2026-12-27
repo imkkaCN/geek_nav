@@ -1,6 +1,6 @@
 **简体中文** | [ English ](docs/readme/README.en.md) | [ 日本語 ](docs/readme/README.ja.md) | [ 한국어 ](docs/readme/README.ko.md) | [ Español ](docs/readme/README.es.md) | [ Français ](docs/readme/README.fr.md) | [ Deutsch ](docs/readme/README.de.md) | [ Português ](docs/readme/README.pt.md) | [ Русский ](docs/readme/README.ru.md)
 
-<p align="center"><img src="apps/web-react/public/logo-dark.png#gh-dark-mode-only" width="96" alt="GeekNav logo"><img src="apps/web-react/public/logo-light.png#gh-light-mode-only" width="96" alt="GeekNav logo"></p>
+![GeekNav logo](docs/assets/logo-dark.png#gh-dark-mode-only)![GeekNav logo](docs/assets/logo-light.png#gh-light-mode-only)
 
 # GeekNav · 极客导航
 
@@ -34,7 +34,7 @@
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
-| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) | <img src="docs/assets/home-mobile.png" width="220" alt="GeekNav mobile"> |
+| ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) | ![GeekNav mobile](docs/assets/home-mobile.png) |
 
 ## 🐳 快速部署
 

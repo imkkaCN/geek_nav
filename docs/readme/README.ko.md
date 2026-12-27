@@ -1,6 +1,6 @@
 [ 简体中文 ](../../README.md) | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | **한국어** | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
-<p align="center"><img src="../../apps/web-react/public/logo-dark.png#gh-dark-mode-only" width="96" alt="GeekNav logo"><img src="../../apps/web-react/public/logo-light.png#gh-light-mode-only" width="96" alt="GeekNav logo"></p>
+![GeekNav logo](../assets/logo-dark.png#gh-dark-mode-only)![GeekNav logo](../assets/logo-light.png#gh-light-mode-only)
 
 # GeekNav · 极客导航
 
@@ -34,7 +34,7 @@ Docker 관리와 모니터링을 갖춘 셀프호스팅 서버 / NAS 내비게�
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
-| ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | <img src="../assets/home-mobile.png" width="220" alt="GeekNav mobile"> |
+| ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
 
 ## 🐳 빠른 배포
 
