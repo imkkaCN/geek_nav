@@ -11,7 +11,7 @@ export class RedisService implements OnModuleDestroy {
   constructor(private cfg: ConfigService) {
     if (cfg.get<string>('DISABLE_REDIS') === 'true') return;
     // REDIS_URL 配了用外部 Redis（redis://[user:pass@]host:port[/db]）；
-    // 没配用内部 Redis：compose 内置 redis 服务（REDIS_HOST=redis），
+    // 没配用内部 Redis：镜像内嵌 Redis（REDIS_HOST=127.0.0.1），
     // docker run 单容器由镜像 entrypoint 内嵌启动（127.0.0.1:6379）。
     // 都连不上时降级内存（见下方 fallback），不阻塞启动。
     const common = {
