@@ -24,6 +24,7 @@ export interface AccountProfile {
   avatar?: string | null
   hasPassword?: boolean
   identities?: Record<string, AccountIdentity>
+  customData?: { bio?: string | null; [k: string]: unknown } | null
 }
 export interface MfaVerification {
   id: string
@@ -48,7 +49,7 @@ export function fetchAuthFreshness(): Promise<{ fresh: boolean; authAgeSec: numb
 export function fetchAccountProfile(): Promise<AccountProfile> {
   return apiFetch('/auth/account')
 }
-export function updateAccountProfile(patch: { name?: string | null; avatar?: string | null }): Promise<AccountProfile> {
+export function updateAccountProfile(patch: { name?: string | null; avatar?: string | null; customData?: { bio?: string | null } }): Promise<AccountProfile> {
   return apiFetch('/auth/account', { method: 'PATCH', ...jsonBody(patch) })
 }
 export async function changeAccountPassword(password: string): Promise<void> {
