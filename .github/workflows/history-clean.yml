@@ -1,0 +1,19 @@
+name: History Clean
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rewrite commit messages
+        run: |
+          git config user.name "imkkaCN"
+          git config user.email "58614043+imkkaCN@users.noreply.github.com"
+          git fetch origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/develop:refs/remotes/origin/develop' '+refs/tags/*:refs/tags/*'
+          FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch -f --msg-filter 'sed -e "s/Sun-Panel //g" -e "s/Logto OIDC/OIDC/g"' --tag-name-filter cat -- refs/remotes/origin/main refs/remotes/origin/develop refs/tags/v0.3.0
+          git push --force origin refs/remotes/origin/main:refs/heads/main refs/remotes/origin/develop:refs/heads/develop refs/tags/v0.3.0:refs/tags/v0.3.0
