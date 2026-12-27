@@ -123,9 +123,11 @@ export class AuthController {
   @Patch('account') @RequireAuth()
   accountUpdateProfile(@CurrentUser() me: User, @SessionHash() sessionHash: string | undefined, @Body() body: Record<string, unknown>,
     @Res({ passthrough: true }) res: Response) {
-    // 只允许昵称/头像/用户名，customData/profile 等不透传
+    // 只允许昵称/头像/用户名/简介（customData.bio，全站统一），其余不透传
     const patch: Record<string, unknown> = {};
     for (const k of ['name', 'avatar', 'username']) if (k in (body ?? {})) patch[k] = body[k];
+    const bio = (body?.customData as { bio?: unknown } | undefined)?.bio;
+    if (typeof bio === 'string' || bio === null) patch.customData = { bio: typeof bio === 'string' ? bio.slice(0, 255) : null };
     return this.account(me, res, 'PATCH', 'my-account', patch, sessionHash);
   }
   @Post('account/password') @RequireAuth()

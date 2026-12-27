@@ -108,6 +108,7 @@ export default function AccountCenter() {
         accountApi.fetchSocialConnectors().catch(() => [] as SocialConnector[]),
       ])
       setProfile(p)
+      setBio(p.customData?.bio || useAuthStore.getState().user?.bio || '')
       setName(p.name || '')
       setAvatar(p.avatar || '')
       setPasskeyError(mfaError)
@@ -167,7 +168,7 @@ export default function AccountCenter() {
           handleError(e, '绑定失败，请重试')
         }
       }
-      setBio(useAuthStore.getState().user?.bio || '')
+      setBio('') // 简介以 auth customData 为准，load 后填充
       const loaded = await load()
       // 账户信息没加载成功（需重新登录等）不消费任何意图，绝不自动跳转；
       // 意图过期/旧版残留同样丢弃（takeIntent 内处理）
@@ -204,6 +205,7 @@ export default function AccountCenter() {
     await accountApi.updateAccountProfile({
       name: name.trim() || null,
       avatar: avatar.trim() || null,
+      customData: { bio: bio.trim() || null },
     })
     useAuthStore.getState().setUser(await authApi.updateProfile({ bio: bio.trim() }))
     await useAuthStore.getState().refresh()
@@ -377,8 +379,19 @@ export default function AccountCenter() {
     </Dialog>
   )
 
+  const accountUrl = authApi.readProvidersCache()?.oidc?.accountUrl
   return (
     <div className="flex flex-col">
+      <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-md border border-border px-3 py-2.5">
+        <span className="min-w-0 flex-1 text-[12.5px] text-muted-foreground">
+          昵称、头像、简介、邮箱、密码、Passkey 与绑定统一在 GeekAuth 维护，改一次全站同步显示。
+        </span>
+        {accountUrl && (
+          <Button variant="outline" size="sm" asChild>
+            <a href={accountUrl} target="_blank" rel="noreferrer">去 GeekAuth 维护</a>
+          </Button>
+        )}
+      </div>
       {relogin && (
         <Alert className="mb-3">
           <KeyRound className="size-4" />

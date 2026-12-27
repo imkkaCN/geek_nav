@@ -120,7 +120,7 @@ export default function ProfilePage() {
 
   const menu = [
     ...(oidcConfigured
-      ? [{ id: 'account', label: '账户中心', icon: UserRound }]
+      ? [{ id: 'account', label: '账号资料', icon: UserRound }]
       : [
           { id: 'profile', label: '资料', icon: UserRound },
           { id: 'password', label: '修改密码', icon: KeyRound },
@@ -199,7 +199,7 @@ export default function ProfilePage() {
           </aside>
 
           {/* 右内容 */}
-          {active === 'account' && oidcConfigured && <Panel title="账户中心"><AccountCenter /></Panel>}
+          {active === 'account' && oidcConfigured && <Panel title="账号资料"><AccountCenter /></Panel>}
           {active === 'profile' && !oidcConfigured && (
             <Panel title="资料"><div className="flex flex-col gap-2">
               <div className="flex items-center gap-3 pb-1">
