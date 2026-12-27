@@ -90,4 +90,4 @@ UI 기반 [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.c
 
 ## 📄 라이선스
 
-미정. 정식 오픈소스 공개 시 함께 발표합니다.
+[Apache License 2.0](../../LICENSE) © 2026 imkkaCN

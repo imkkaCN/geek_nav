@@ -90,4 +90,4 @@ Auteur: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](http
 
 ## 📄 Licence
 
-À décider ; publiée avec le dépôt lors de l’ouverture du code.
+[Apache License 2.0](../../LICENSE) © 2026 imkkaCN

@@ -100,4 +100,4 @@ UI 基于 [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.c
 
 ## 📄 许可
 
-暂未确定，正式开源时随仓库一并公布。
+[Apache License 2.0](LICENSE) © 2026 imkkaCN
