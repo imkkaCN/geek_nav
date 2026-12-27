@@ -1,6 +1,10 @@
 [ 简体中文 ](../../README.md) | [ English ](README.en.md) | [ 日本語 ](README.ja.md) | **한국어** | [ Español ](README.es.md) | [ Français ](README.fr.md) | [ Deutsch ](README.de.md) | [ Português ](README.pt.md) | [ Русский ](README.ru.md)
 
+<div align="center">
+
 ![GeekNav logo](../assets/logo-dark.png)
+
+</div>
 
 # GeekNav · 极客导航
 
