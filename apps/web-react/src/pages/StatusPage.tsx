@@ -77,9 +77,9 @@ export default function StatusPage() {
       {error && !data && <p className="mt-5 text-[13.5px] text-bad">{error}</p>}
       {data && (
         <>
-          <Card className="mt-5 flex items-center gap-3 px-5 py-4">
+          <Card className="mt-5 flex flex-col items-center gap-2 px-5 py-5 text-center">
             <meta.Icon size={26} aria-hidden className={cn('shrink-0', meta.cls)} />
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-col items-center">
               <b className="block text-[17px]">{data.label}</b>
               <span className="text-[12.5px] text-muted-foreground">
                 {data.total > 0 ? `${data.up}/${data.total} 个服务正常 · ` : ''}
