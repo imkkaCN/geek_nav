@@ -5,11 +5,11 @@
 ## 开发环境
 
 - Node.js 20+（生产镜像使用 Node 22）
-- MySQL 5.7+、Redis（独立库/账号与独立 db index，见 [docs/deployment.md](docs/deployment.md)）
+- 默认 SQLite + 内置 Redis 零配置；MySQL 5.7+ / 外部 Redis 可选（独立库/账号，见 [docs/deployment.md](docs/deployment.md)）
 - Docker / Docker Compose（部署与 Agent 容器版验证）
 
 ```bash
-cp .env.example .env   # 填本地 MySQL / Redis / MASTER_KEY
+cp .env.example .env   # 可选：切 MySQL / 外部 Redis 时才需要
 npm --prefix apps/api ci && npm --prefix apps/web-react ci
 npm run dev:api        # NestJS API
 npm run dev:web        # Vite 前端
@@ -17,7 +17,7 @@ npm run dev:web        # Vite 前端
 
 ## 开发规范
 
-1. **一个产品一个应用容器**：前端静态、`/uploads`、API 同容器同端口；MySQL/Redis 用外部现有实例，不新增 per-project 数据库容器。
+1. **一个产品一个应用容器**：前端静态、`/uploads`、API 同容器同端口；默认 SQLite + 内置 Redis，MySQL/外部 Redis 可选。
 2. **数据库**：只用 TypeORM migration 改表，禁止 `DB_SYNCHRONIZE=true` 上生产；新表/新列写中文注释，查询字段建复合索引；图片落磁盘，数据库只存链接。
 3. **前端三层 UI**：shadcn/ui 基座 → Animate UI 只加动效 → Cult UI 特色组件；一套 token、深/浅色、无障碍（焦点、aria、键盘）齐全；能用 UI 库组件就不手搓原生控件。
 4. **权限模型**：公共资源访客可见、用户只能隐藏；私有资源按用户隔离；非管理员不能创建公共内容、不能提权。新增接口必须做归属校验（他人资源统一 404）。

@@ -7,63 +7,80 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](../../compose.yml)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](../../apps/web-react)
 [![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?logo=nestjs&logoColor=white)](../../apps/api)
-[![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](../../.env.example)
+[![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.md)
+[![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.md)
 
-Panel de navegación autoalojado para servidores y NAS, con gestión de Docker y monitorización: tu página de inicio.
+Panel de navegación autoalojado para servidor y NAS, con gestión Docker y monitorización: tu página de inicio.
 
 > [!IMPORTANT]
-> El proyecto se está preparando para ser de código abierto; el repositorio aún no es público y las funciones/despliegue pueden cambiar entre versiones.
+> En preparación para código abierto; el repositorio aún no es público y las funciones/despliegue pueden cambiar entre versiones.
 
 ## 😎 Características
 
-- 🍉 Interfaz mínima en blanco y negro, tema oscuro/claro/sistema, apta para móvil
-- 🧭 Grupos + carpetas, arrastrar para ordenar, menú contextual, edición con pulsación larga
-- 🔀 Direcciones LAN / WAN con cambio en un clic y comprobación de estado
-- 🌐 Recursos públicos + privados con aislamiento multiusuario; lo público se puede ocultar por usuario
-- 🔍 El buscador ejecuta el motor elegido con Enter; importación de marcadores del navegador
-- 🐳 Gestión de Docker: contenedores / Compose, registros, terminal, despliegue
-- 📈 Monitorización de servidores y servicios: gráficas de CPU/memoria/disco/red, semáforos, canales de alerta
-- 🤖 Agente con conexión inversa o SSH, instalación con un comando, niveles de capacidad
-- 🧩 Prompts / Skills / Notas / Tareas con vista de tarjetas y lista
-- 🔐 Código por correo, Google, GitHub y Passkey (cuenta automática, sin registro)
-- 🌍 Interfaz en 9 idiomas
+- 🍉 UI en blanco y negro, claro/oscuro, apta para móvil
+- 🧭 Grupos + carpetas, arrastrar para ordenar, pulsación larga para editar
+- 🔀 Direcciones LAN / WAN, cambio con un clic
+- 🌐 Recursos públicos + privados, aislamiento multiusuario
+- 🔍 Busca en la web, importa marcadores
+- 🐳 Gestión Docker: iniciar/detener, logs, terminal, despliegue
+- 📈 Monitorización de servidores y servicios, alertas, página de estado pública
+- 🤖 Agente con conexión inversa o SSH, instalación con un comando
+- 🧩 Prompts / Skills / Notas / Tareas
+- 🔐 Inicio local u OIDC SSO, 9 idiomas de UI
 
-## 🖼️ Capturas
+## 🖼️ Vista previa
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | <img src="../assets/home-mobile.png" width="220" alt="GeekNav mobile"> |
 
-## 🐳 Despliegue
+## 🐳 Despliegue rápido
 
-Despliegue en un solo contenedor (frontend + API en un puerto); la base de datos y Redis usan tus instancias existentes (MySQL 5.7+ / Redis, base y cuenta dedicadas):
+Cero configuración por defecto: SQLite + Redis integrado, sin `.env`; el administrador se genera automáticamente y se imprime en el log. Abre <http://127.0.0.1:2027>.
+
+### Script de instalación con un clic (recomendado)
 
 ```bash
-cp .env.example .env   # MySQL / Redis / MASTER_KEY / AGENT_PUBLIC_URL ...
-docker compose up -d --build
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/install.sh
+sh install.sh
 ```
 
-- El dominio del panel puede ir tras un CDN; la dirección del agente `AGENT_PUBLIC_URL` debe ser directa, nunca vía CDN (ver `.env.example`).
-- Las operaciones de escritura / terminal están desactivadas por defecto; activa `OPS_WRITE_ENABLED` / `OPS_TERMINAL_ENABLED` en `.env` si hace falta.
-- El socket local de Docker está desactivado por defecto; usa `OPS_ALLOW_LOCAL_SOCKET=true` si lo necesitas.
-- `MASTER_KEY` cifra las credenciales de servidores: guárdala separada de las copias de la base de datos.
+### Docker Compose
 
-## 🎨 Personalización del sitio
+```bash
+mkdir -p geeknav && cd geeknav
+curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
+docker compose up -d
+```
 
-El administrador puede cambiar título, subtítulo, icono, favicon (con subida), pie de página, números de registro, contacto y el interruptor/API de hitokoto en Perfil → Admin → Ajustes del sitio. El crédito del repositorio GeekNav y la página del autor al final del pie no se puede eliminar ni editar por ahora.
+### Contenedor único (docker run)
 
-## 🧱 Estructura del proyecto
+```bash
+docker run -d --name geeknav --restart unless-stopped \
+  -p 2027:2027 -v geeknav-data:/data \
+  ghcr.io/imkkacn/geek_nav:latest
+```
 
-- `apps/web-react` — React + TypeScript + Tailwind + UI de tres capas shadcn/Animate/Cult
-- `apps/api` — NestJS + TypeORM (MySQL) + Redis; agente con conexión inversa (Python / binario estático Go)
+## 🔐 Autenticación
 
-## 🏖️ Comunidad y autor
+Inicio local (contraseña / código por correo / Google / GitHub / Passkey) u OIDC SSO (solo con `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI`, callback `/api/auth/oidc/callback`). Detalles en la [guía de despliegue](../deployment.md).
 
-Autor：**imkkaCN** · [Repositorio](https://github.com/imkkaCN/geek_nav) · [Página del autor](https://hexkk.com)
+## 📚 Documentación
+
+- [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)
+- [Contributing](../../CONTRIBUTING.md) · [Security](../../SECURITY.md) · [Changelog](../../CHANGELOG.md)
 
 ## ❤️ Agradecimientos
 
-La forma de navegación se inspiró en paneles autoalojados como [Sun-Panel](https://github.com/hslr-s/sun-panel).
+Forma y funciones inspiradas en estos proyectos de código abierto; el código es una implementación independiente:
+
+- [Sun-Panel](https://github.com/hslr-s/sun-panel)
+- [Nezha（哪吒监控）](https://github.com/naiba/nezha)
+- [Uptime Kuma](https://github.com/louislam/uptime-kuma)
+
+UI construida con [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
+
+Autor: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://hexkk.com)
 
 ## 📄 Licencia
 
