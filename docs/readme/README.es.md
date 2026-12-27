@@ -15,6 +15,8 @@ Panel de navegación autoalojado para servidor y NAS, con gestión Docker y moni
 > [!IMPORTANT]
 > En preparación para código abierto; el repositorio aún no es público y las funciones/despliegue pueden cambiar entre versiones.
 
+🌐 Demo en vivo: [nav.imkka.cn](https://nav.imkka.cn) · [Página de estado pública](https://nav.imkka.cn/status/imkka)
+
 ## 😎 Características
 
 - 🍉 UI en blanco y negro, claro/oscuro, apta para móvil
@@ -80,7 +82,7 @@ Forma y funciones inspiradas en estos proyectos de código abierto; el código e
 
 UI construida con [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
 
-Autor: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://hexkk.com)
+Autor: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://imkka.cn)
 
 ## 📄 Licencia
 

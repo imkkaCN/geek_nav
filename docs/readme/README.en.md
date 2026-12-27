@@ -15,6 +15,8 @@ A self-hosted server & NAS navigation panel with Docker management and monitorin
 > [!IMPORTANT]
 > Being prepared for open source; the repository is not public yet and features/deployment may change between versions.
 
+🌐 Live demo: [nav.imkka.cn](https://nav.imkka.cn) · [Public status page](https://nav.imkka.cn/status/imkka)
+
 ## 😎 Features
 
 - 🍉 Black-and-white UI, dark/light, mobile-ready
@@ -90,7 +92,7 @@ Form and features inspired by these open-source projects; the code is an indepen
 
 UI built on [shadcn/ui](https://ui.shadcn.com)、[Animate UI](https://animate-ui.com)、[Cult UI](https://www.cult-ui.com)、[Radix UI](https://www.radix-ui.com)、[Motion](https://motion.dev)、[Lucide](https://lucide.dev)、[Tailwind CSS](https://tailwindcss.com)。
 
-Author: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://hexkk.com)
+Author: **imkkaCN** · [GitHub](https://github.com/imkkaCN) · [Repository](https://github.com/imkkaCN/geek_nav) · [Homepage](https://imkka.cn)
 
 ## 📄 License
 
