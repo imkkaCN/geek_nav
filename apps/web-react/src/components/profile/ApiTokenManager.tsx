@@ -27,14 +27,25 @@ function scopeLabel(scopes: string): string {
   }).join('、')
 }
 
-export default function ApiTokenManager() {
+/** 令牌到期文案：永不过期（旧令牌无 expiresAt 同样兼容）/ 还剩 N 天 / 已过期 */
+function expiryLabel(t: ApiTokenDto): string {
+  if (!t.expiresAt) return '永不过期'
+  const ms = new Date(t.expiresAt).getTime() - Date.now()
+  if (ms <= 0) return `已过期（${fmtDateTimeShort(t.expiresAt)}）`
+  const days = Math.ceil(ms / 86400000)
+  return `${fmtDateTimeShort(t.expiresAt)} 过期，还剩 ${days} 天`
+}
+
+export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boolean }) {
   const [tokens, setTokens] = useState<ApiTokenDto[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState('')
   const [created, setCreated] = useState<{ token: string; scopes: string[] } | null>(null)
   const [scopes, setScopes] = useState<string[]>(ALL_SCOPES)
-  const [expiryDays, setExpiryDays] = useState('0')
+  // 有效期像 GitHub：默认 90 天，可选 7/30/60/90/自定义日期/永不过期
+  const [expiry, setExpiry] = useState('90')
+  const [customDate, setCustomDate] = useState('')
   const [revoking, setRevoking] = useState<ApiTokenDto | null>(null)
 
   const load = useCallback(async () => {
@@ -52,12 +63,22 @@ export default function ApiTokenManager() {
   async function create() {
     if (!name.trim()) { toast('请填写令牌名称', 'error'); return }
     if (!scopes.length) { toast('至少勾选一项权限范围', 'error'); return }
+    let expiresAt: string | undefined
+    if (expiry === 'custom') {
+      if (!customDate) { toast('请选择过期日期', 'error'); return }
+      const end = new Date(`${customDate}T23:59:59`)
+      if (Number.isNaN(end.getTime()) || end.getTime() <= Date.now()) {
+        toast('过期日期必须在今天之后', 'error'); return
+      }
+      expiresAt = end.toISOString()
+    } else if (expiry !== 'never') {
+      expiresAt = new Date(Date.now() + parseInt(expiry, 10) * 86400000).toISOString()
+    }
     setBusy(true)
     try {
-      const days = parseInt(expiryDays, 10)
       const res = await apiTokensApi.create({
         name: name.trim(), scopes,
-        ...(days > 0 ? { expiresAt: new Date(Date.now() + days * 86400000).toISOString() } : {}),
+        ...(expiresAt ? { expiresAt } : {}),
       })
       setCreated({ token: res.token, scopes: res.scopes.split(',') })
       setName('')
@@ -79,15 +100,24 @@ export default function ApiTokenManager() {
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void create() }} />
         </Field>
-        <Field label="过期" className="w-[130px]">
-          <AppSelect value={expiryDays} onChange={setExpiryDays} ariaLabel="令牌过期"
+        <Field label="有效期" className="w-[150px]">
+          <AppSelect value={expiry} onChange={setExpiry} ariaLabel="令牌有效期"
             options={[
-              { value: '0', label: '永不过期' },
+              { value: '7', label: '7 天' },
               { value: '30', label: '30 天' },
-              { value: '90', label: '90 天' },
-              { value: '365', label: '365 天' },
+              { value: '60', label: '60 天' },
+              { value: '90', label: '90 天（推荐）' },
+              { value: 'custom', label: '自定义日期' },
+              { value: 'never', label: '永不过期' },
             ]} />
         </Field>
+        {expiry === 'custom' && (
+          <Field label="过期日期" className="w-[170px]">
+            <Input type="date" value={customDate}
+              min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+              onChange={(e) => setCustomDate(e.target.value)} />
+          </Field>
+        )}
         <Button disabled={busy} onClick={create}>
           {busy ? <Spinner /> : <Plus />}创建令牌
         </Button>
@@ -128,10 +158,11 @@ export default function ApiTokenManager() {
                 <KeyRound className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{t.name}</p>
+                  <p className="text-[12.5px] text-faint">{scopeLabel(t.scopes)}</p>
                   <p className="text-[12.5px] text-faint">
-                    {scopeLabel(t.scopes)} · 创建 {fmtDateTimeShort(t.createdAt)}
+                    创建 {fmtDateTimeShort(t.createdAt)}
                     {t.lastUsedAt ? ` · 最后使用 ${fmtDateTimeShort(t.lastUsedAt)}` : ' · 未使用'}
-                    {t.expiresAt ? ` · 过期 ${fmtDateTimeShort(t.expiresAt)}` : ''}
+                    {` · ${expiryLabel(t)}`}
                   </p>
                 </div>
                 <Badge variant="outline">{t.revokedAt ? '已吊销' : dead ? '已过期' : '有效'}</Badge>
@@ -177,7 +208,7 @@ export default function ApiTokenManager() {
         </OpsDialog>
       )}
 
-      <ApiDocs />
+      {!hideDocs && <ApiDocs />}
 
       <ConfirmDialog open={!!revoking} title="吊销令牌？"
         body={`「${revoking?.name ?? ''}」吊销后立即失效，使用它的工具将无法再读写知识库。`}

@@ -433,6 +433,12 @@ export class ContentService {
     let scopes: string[];
     try { scopes = normalizeScopes(dto.scopes); }
     catch (e) { throw new BadRequestException(e instanceof Error ? e.message : '权限范围不合法'); }
+    // 有效期像 GitHub：可设过期时间，但必须在未来；不传为永不过期
+    if (dto.expiresAt) {
+      const exp = new Date(dto.expiresAt);
+      if (Number.isNaN(exp.getTime()) || exp.getTime() <= Date.now())
+        throw new BadRequestException('过期时间必须在未来');
+    }
     const plain = `gk_${randomBytes(32).toString('base64url')}`;
     const row = await this.apiTokens.save(this.apiTokens.create({
       ownerId: user.id, name: dto.name.trim(),

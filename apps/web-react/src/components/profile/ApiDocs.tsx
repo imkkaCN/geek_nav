@@ -341,30 +341,59 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
   )
 }
 
-/** 个人中心 API 令牌区下方的文档展开区 + 一键复制完整文档/指令。 */
-export default function ApiDocs() {
+/**
+ * API 文档 / Skill 安装区。part=docs：一键复制完整文档 + 文档展开区；
+ * part=skill：下载 Skill + 一句话让 AI 自己装；part=all：全部（兼容旧用法）。
+ */
+export default function ApiDocs({ part = 'all' }: { part?: 'docs' | 'skill' | 'all' }) {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <CopyButton variant="outline" label="一键复制 API 文档（给 AI 工具）"
-          getText={() => buildAiInstruction(origin)}
-          okMsg="完整文档已复制，把令牌占位符换成你的令牌后发给 AI 工具即可直接用"
-          fallbackTitle="复制 API 文档" />
-        <Button variant="outline" asChild>
-          <a href="/api/downloads/geeknav-skill.zip" download="geeknav-skill.zip">下载 Skill</a>
-        </Button>
-        <CopyButton variant="outline" label="复制一句话给 AI（自己装 Skill）"
-          getText={() => buildSkillInstallInstruction(origin)}
-          okMsg="已复制，把令牌占位符换成你的令牌后发给 AI，它就能自己装好"
-          fallbackTitle="复制一句话给 AI" />
-        <span className="text-[12.5px] text-muted-foreground">
-          复制出来就是完整文档+使用指令，粘贴给任何 AI 工具、再给它令牌就能直接调。刚创建令牌时弹窗里可复制带真实令牌的版本，真一键可用。
-          也可以下载 Skill 装到 AI 工具的 skills 目录，配环境变量 GEEKNAV_BASE_URL / GEEKNAV_TOKEN 后，
-          把一堆链接、待办、文档丢给它说「整理放进 nav」就能直接归位。
-        </span>
-      </div>
+      {part !== 'skill' && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <CopyButton variant="outline" label="一键复制 API 文档（给 AI 工具）"
+            getText={() => buildAiInstruction(origin)}
+            okMsg="完整文档已复制，把令牌占位符换成你的令牌后发给 AI 工具即可直接用"
+            fallbackTitle="复制 API 文档" />
+          <span className="text-[12.5px] text-muted-foreground">
+            复制出来就是完整文档+使用指令，粘贴给任何 AI 工具、再给它令牌就能直接调，不用它再查链接。
+            刚创建令牌时弹窗里可复制带真实令牌的版本，真一键可用。适合临时用、网页版 AI。
+          </span>
+        </div>
+      )}
+      {part !== 'docs' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-[13.5px] leading-relaxed text-muted-foreground">
+            Skill 适合长期用、装在电脑上的 AI 工具：装一次、配好钥匙，以后每次打开都能直接整理，
+            不用再粘贴文档。两种装法任选：
+          </p>
+          <ol className="list-decimal flex flex-col gap-2 pl-5 text-[13.5px] leading-relaxed text-muted-foreground">
+            <li>
+              <span className="text-foreground">复制一句话给 AI（推荐）</span>：粘贴到 AI 工具对话框发过去，
+              它自己下载安装、配环境变量。刚创建令牌时弹窗里可复制带真实令牌的版本。
+            </li>
+            <li>
+              <span className="text-foreground">下载 zip 自己装</span>：解压到 AI 工具的 skills 目录（解压后是 geeknav/ 文件夹），
+              设置环境变量 <code className="font-mono text-[12.5px]">GEEKNAV_BASE_URL={origin}</code> 和
+              <code className="font-mono text-[12.5px]"> GEEKNAV_TOKEN=你的令牌</code>。
+            </li>
+          </ol>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <CopyButton variant="outline" label="复制一句话给 AI（自己装 Skill）"
+              getText={() => buildSkillInstallInstruction(origin)}
+              okMsg="已复制，把令牌占位符换成你的令牌后发给 AI，它就能自己装好"
+              fallbackTitle="复制一句话给 AI" />
+            <Button variant="outline" asChild>
+              <a href="/api/downloads/geeknav-skill.zip" download="geeknav-skill.zip">下载 Skill</a>
+            </Button>
+          </div>
+          <p className="text-[12.5px] text-muted-foreground">
+            装好后把一堆链接、待办、文档丢给它说「整理放进 nav」就能直接归位。令牌只放环境变量，不要写进文件。
+          </p>
+        </div>
+      )}
 
+      {part !== 'skill' && (
       <Accordion type="single" collapsible className="w-full min-w-0 max-w-full rounded-md border border-border bg-surface px-3.5">
         <AccordionItem value="api-docs">
           <AccordionTrigger>
@@ -407,6 +436,7 @@ export default function ApiDocs() {
           </AccordionContent>
         </AccordionItem>
       </Accordion>
+      )}
     </div>
   )
 }

@@ -164,8 +164,12 @@ describe('api tokens', () => {
     await svc.revokeApiToken(user, created.id);
     const revoked = ctx('/api/notes', 'GET', bearer);
     await expect(guard.canActivate(revoked.ctx)).rejects.toMatchObject({ status: 401 });
-    // 过期 401
-    const exp = await svc.createApiToken(user, { name: 'exp', expiresAt: new Date(Date.now() - 1000).toISOString() });
+    // 过期 401（创建时过期时间必须在未来，造过期令牌靠回拨行内时间）
+    await expect(svc.createApiToken(user, { name: 'past', expiresAt: new Date(Date.now() - 1000).toISOString() }))
+      .rejects.toMatchObject({ status: 400 });
+    const exp = await svc.createApiToken(user, { name: 'exp', expiresAt: new Date(Date.now() + 3600000).toISOString() });
+    const expRow = repos.tokens.rows.find((r: any) => r.id === exp.id);
+    expRow.expiresAt = new Date(Date.now() - 1000);
     const expired = ctx('/api/notes', 'GET', `Bearer ${exp.token}`);
     await expect(guard.canActivate(expired.ctx)).rejects.toMatchObject({ status: 401 });
   });

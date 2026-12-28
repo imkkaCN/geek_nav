@@ -83,16 +83,16 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ## 🤖 AI 集成
 
-个人中心 → API 令牌，创建令牌（知识库 / 书签 / 提示词 / Skill / 待办五类读写勾选，服务器相关永远不开放），两种方式让 AI 工具帮你整理内容：
+顶栏右上角「AI 接入」→ API 令牌，创建令牌（知识库 / 书签 / 提示词 / Skill / 待办五类读写勾选、有效期可选 7/30/60/90 天/自定义/永不过期，服务器相关永远不开放），两种方式让 AI 工具帮你整理内容：
 
 1. **一键复制 API 文档**：复制出来就是完整文档+使用指令，粘贴给任何 AI 工具、再给它令牌就能直接调；刚创建令牌时可复制带真实令牌的版本。
 2. **装 Skill**：下载 [`skills/geeknav`](skills/geeknav)（站内令牌区也可下载 zip），放到 AI 工具的 skills 目录，配环境变量 `GEEKNAV_BASE_URL` / `GEEKNAV_TOKEN`。之后把一堆链接、待办、文档丢给它说「整理放进 nav」，它会分类去重、批量写入五类内容。
 
-接口细节见[个人内容 API 文档](docs/knowledge-base-api.md)。
+不知道怎么和 AI 说？看[AI 接入使用指南](docs/ai-guide.md)：快速开始三步、场景话术库（整理书签/导入链接/提取待办/文档进知识库等）、安全与恢复、常见问题。接口细节见[个人内容 API 文档](docs/knowledge-base-api.md)。
 
 ## 📚 文档
 
-- [部署](docs/deployment.md) · [架构](docs/architecture.md) · [本地开发](docs/development.md) · [个人内容 API](docs/knowledge-base-api.md)
+- [部署](docs/deployment.md) · [架构](docs/architecture.md) · [本地开发](docs/development.md) · [AI 接入使用指南](docs/ai-guide.md) · [个人内容 API](docs/knowledge-base-api.md)
 - [参与开发](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [更新日志](CHANGELOG.md) · [路线图](ROADMAP.md)
 
 ## ❤️ 致谢
