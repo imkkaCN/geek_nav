@@ -84,6 +84,20 @@ See the [deployment guide](../deployment.en.md) for all sign-in and configuratio
 
 Three ways to let AI organize your content — pick one: **Paste import** for chat AIs (copy a prompt, paste the result back, preview and confirm; free, no token), **built-in assistant** (bring your own model key, chat in-site, writes need your confirmation), or **API token / Skill** for AI tools (scoped tokens for bookmarks/prompts/Skills/todos/knowledge base, one-click copy of the full API docs, or install the GeekNav Skill; sync local Skills as full packages with source files). Bulk writes auto-snapshot first and are idempotent.
 
+## 🗺️ Roadmap (planned)
+
+Features planned after v0.5.0, **with no promised dates or order** — priority discussion welcome in Issues. See [ROADMAP.md](../../ROADMAP.md) for details (Chinese).
+
+- AI organize preview & confirm diff before bulk changes land
+- Browser extension one-click save + mobile PWA share target, AI auto-classifies
+- Remote MCP server for MCP-capable AI tools
+- Semantic search / Q&A over bookmarks and knowledge base, with citations
+- Dead-link detection with cleanup suggestions
+- Duplicate merge suggestions for bookmarks and notes
+- Daily digest: new items, due todos, service status
+- More importers: Raindrop / Notion / Obsidian / browser history
+- AI operation timeline: per-token write history tied to snapshots
+
 ## 📚 Docs
 
 - [Deployment](../deployment.en.md) · [Personal Content API](../knowledge-base-api.en.md) · [Architecture](../architecture.md) · [Development](../development.md) (Chinese)

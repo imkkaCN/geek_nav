@@ -83,6 +83,10 @@ Vor jedem Massen-Schreibvorgang wird automatisch ein Snapshot gespeichert: Geht 
 
 Beispiele im [KI-Integrations-Guide](../ai-guide.md) (Chinesisch), API-Details in der [Personal Content API](../knowledge-base-api.en.md) (Englisch).
 
+## 🗺️ Roadmap (geplant)
+
+Nach v0.5.0 geplante Funktionen, **ohne zugesagte Termine oder Reihenfolge**. Details in [ROADMAP.md](../../ROADMAP.md) (Chinesisch): Vorschau und Bestätigung vor KI-Umorganisation, Browser-Erweiterung zum Speichern mit einem Klick, Remote-MCP, semantische Suche/Fragen, Erkennung toter Links, Vorschläge zum Zusammenführen von Duplikaten, tägliche Zusammenfassung, Importe aus Raindrop/Notion/Obsidian und KI-Aktionsverlauf.
+
 ## 📚 Dokumentation
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)

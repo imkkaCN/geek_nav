@@ -83,6 +83,10 @@ Antes de cada escritura en lote se guarda una instantánea automática: si la or
 
 Ejemplos de uso en la [guía de integración con IA](../ai-guide.md) (en chino); detalle de la API en [Personal Content API](../knowledge-base-api.en.md) (en inglés).
 
+## 🗺️ Hoja de ruta (planificado)
+
+Funciones previstas después de v0.5.0, **sin fechas ni orden prometidos**. Detalles en [ROADMAP.md](../../ROADMAP.md) (en chino): vista previa de organización con IA, extensión del navegador para guardar con un clic, MCP remoto, búsqueda semántica y preguntas, detección de enlaces muertos, sugerencias de fusión de duplicados, resumen diario, importadores Raindrop/Notion/Obsidian y línea de tiempo de operaciones de IA.
+
 ## 📚 Documentación
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)

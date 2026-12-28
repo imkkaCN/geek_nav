@@ -90,6 +90,20 @@ docker run -d --name geeknav --restart unless-stopped \
 
 不知道怎么和 AI 说？看[AI 接入使用指南](docs/ai-guide.md)：快速开始三步、场景话术库（整理书签/导入链接/提取待办/文档进知识库等）、安全与恢复、常见问题。接口细节见[个人内容 API 文档](docs/knowledge-base-api.md)。
 
+## 🗺️ 路线图（计划中）
+
+v0.5.0 之后想做的 feature，**不承诺具体时间与顺序**，欢迎在 Issue 里讨论优先级。完整说明见 [ROADMAP.md](ROADMAP.md)。
+
+- AI 整理预览确认 diff：批量整理前先看移动/重命名/删除清单，确认再落库
+- 浏览器扩展一键收藏 + 移动端 PWA 分享，AI 自动归类
+- 远程 MCP：支持 MCP 的 AI 工具原生调用五类收藏
+- 语义搜索 / 问答：自然语言提问，引用原文出处
+- 死链检测：定期检查书签可达性，标记失效并给建议
+- 重复合并建议：重复/近似书签与知识条目一键合并
+- 每日摘要：新增内容、待办到期、服务状态汇总
+- 更多导入源：Raindrop / Notion / Obsidian / 浏览器历史
+- AI 操作时间线：每个令牌的写入历史与对应快照，可审计回溯
+
 ## 📚 文档
 
 - [部署](docs/deployment.md) · [架构](docs/architecture.md) · [本地开发](docs/development.md) · [AI 接入使用指南](docs/ai-guide.md) · [个人内容 API](docs/knowledge-base-api.md)

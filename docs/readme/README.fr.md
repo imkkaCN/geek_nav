@@ -83,6 +83,10 @@ Avant chaque écriture en lot, un instantané automatique est enregistré : si l
 
 Exemples d'usage dans le [guide d'intégration IA](../ai-guide.md) (en chinois) ; détail de l'API dans [Personal Content API](../knowledge-base-api.en.md) (en anglais).
 
+## 🗺️ Feuille de route (prévu)
+
+Fonctionnalités prévues après la v0.5.0, **sans dates ni ordre promis**. Détails dans [ROADMAP.md](../../ROADMAP.md) (en chinois) : aperçu de confirmation avant réorganisation par IA, extension navigateur en un clic, MCP distant, recherche sémantique et questions-réponses, détection de liens morts, suggestions de fusion de doublons, résumé quotidien, importeurs Raindrop/Notion/Obsidian et historique des opérations IA.
+
 ## 📚 Documentation
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)

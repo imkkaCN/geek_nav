@@ -83,6 +83,10 @@ docker run -d --name geeknav --restart unless-stopped \
 
 사용 예시는 [AI 연동 가이드](../ai-guide.md)(중국어), API 상세는 [Personal Content API](../knowledge-base-api.en.md)(영어) 참조.
 
+## 🗺️ 로드맵 (계획 중)
+
+v0.5.0 이후 계획 중인 기능으로, **일정과 순서는 약속하지 않습니다**. 자세한 내용은 [ROADMAP.md](../../ROADMAP.md)(중국어)를 참고하세요. AI 정리 미리보기 확인, 브라우저 확장 원클릭 저장, 원격 MCP, 시맨틱 검색/Q&A, 죽은 링크 검사, 중복 병합 제안, 일일 요약, Raindrop/Notion/Obsidian 가져오기, AI 작업 타임라인.
+
 ## 📚 문서
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)

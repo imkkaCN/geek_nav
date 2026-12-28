@@ -83,6 +83,10 @@ Antes de cada escrita em lote é guardado um snapshot automático: se a organiza
 
 Exemplos de uso no [guia de integração com IA](../ai-guide.md) (em chinês); detalhe da API em [Personal Content API](../knowledge-base-api.en.md) (em inglês).
 
+## 🗺️ Roteiro (planeado)
+
+Funcionalidades previstas depois da v0.5.0, **sem datas nem ordem prometidas**. Detalhes em [ROADMAP.md](../../ROADMAP.md) (em chinês): pré-visualização de confirmação antes da reorganização por IA, extensão do navegador para guardar com um clique, MCP remoto, pesquisa semântica e perguntas, deteção de ligações mortas, sugestões de fusão de duplicados, resumo diário, importadores Raindrop/Notion/Obsidian e linha do tempo de operações de IA.
+
 ## 📚 Documentação
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)
