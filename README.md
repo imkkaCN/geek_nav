@@ -39,6 +39,10 @@
 | --- | --- |
 | ![AI 接入](docs/assets/ai-dialog.png) | ![Skill 文件树](docs/assets/skill-files.png) |
 
+| 服务器监控 |
+| --- |
+| ![服务器监控](docs/assets/monitor.png) |
+
 ## 🐳 快速部署
 
 默认零配置：SQLite + 内置 Redis，无 `.env` 也能启动；管理员未配时自动生成并打印到日志，访问 <http://127.0.0.1:2027>。

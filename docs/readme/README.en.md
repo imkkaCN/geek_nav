@@ -39,6 +39,10 @@ A self-hosted navigation panel where AI manages your collections — bookmarks, 
 | --- | --- |
 | ![AI access](../assets/ai-dialog.png) | ![Skill file tree](../assets/skill-files.png) |
 
+| Server monitoring |
+| --- |
+| ![Server monitoring](../assets/monitor.png) |
+
 ## 🐳 Quick Deploy
 
 Zero configuration by default: SQLite + built-in Redis, no `.env` required; the admin is auto-generated and printed to the log when unset. Open <http://127.0.0.1:2027>.
