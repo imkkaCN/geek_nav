@@ -179,6 +179,54 @@ html[data-theme='dark'] {
     box-shadow: 0 0 0 1px rgba(167,139,250,.25), 0 2px 14px rgba(96,165,250,.28), 0 2px 18px rgba(244,114,182,.18);
   }
   @media (prefers-reduced-motion: reduce) { .ai-accent-btn { transition: none; } }
+
+  /* AI 接入弹窗：Apple Intelligence 式四周彩色流光边框。彩色只在边框环+外圈光晕，
+     本体黑白灰不变；打开时光晕扩散后收敛，之后沿边框缓慢流动。 */
+  @property --ai-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+  @keyframes ai-border-flow { to { --ai-angle: 360deg; } }
+  @keyframes ai-dialog-enter {
+    0% { box-shadow: 0 0 0 2px rgba(167,139,250,.55), 0 0 90px 34px rgba(96,165,250,.45), 0 0 140px 60px rgba(244,114,182,.30); }
+    55% { box-shadow: 0 0 0 2px rgba(167,139,250,.35), 0 0 56px 16px rgba(96,165,250,.30), 0 0 90px 30px rgba(251,146,60,.20); }
+    100% { box-shadow: var(--shadow), 0 0 0 1px rgba(167,139,250,.18), 0 0 34px 4px rgba(96,165,250,.20), 0 0 54px 8px rgba(244,114,182,.14); }
+  }
+  @keyframes ai-ring-enter {
+    0% { opacity: 0; filter: saturate(1.7) brightness(1.35); }
+    35% { opacity: 1; }
+    100% { opacity: .95; filter: saturate(1) brightness(1); }
+  }
+  .ai-dialog-glow {
+    border-color: transparent !important;
+    animation: ai-dialog-enter 1.5s cubic-bezier(.22,.8,.3,1) both;
+  }
+  /* 流光环：mask 只留 2px 边框，conic 渐变角度动画沿四周流动 */
+  .ai-dialog-glow::before {
+    content: ''; position: absolute; inset: 0; z-index: 40; pointer-events: none;
+    border-radius: inherit; padding: 2px;
+    background: conic-gradient(from var(--ai-angle),
+      #a78bfa, #60a5fa 22%, #22d3ee 38%, #f472b6 58%, #fb923c 76%, #a78bfa);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: ai-border-flow 9s linear infinite, ai-ring-enter 1.5s ease-out both;
+  }
+  /* 内侧柔光：同色环放大模糊，只在边缘晕开，不盖内容 */
+  .ai-dialog-glow::after {
+    content: ''; position: absolute; inset: 0; z-index: 39; pointer-events: none;
+    border-radius: inherit; padding: 5px; opacity: .32; filter: blur(11px);
+    background: conic-gradient(from var(--ai-angle),
+      #a78bfa, #60a5fa 22%, #22d3ee 38%, #f472b6 58%, #fb923c 76%, #a78bfa);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: ai-border-flow 9s linear infinite;
+  }
+  /* 移动端全屏：边框贴屏幕边缘，加粗一档才看得出流光 */
+  @media (max-width: 767px) {
+    .ai-dialog-glow::before { padding: 3px; }
+    .ai-dialog-glow::after { padding: 8px; opacity: .45; filter: blur(14px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-dialog-glow, .ai-dialog-glow::before, .ai-dialog-glow::after { animation: none; }
+    .ai-dialog-glow { box-shadow: var(--shadow), 0 0 0 1px rgba(167,139,250,.25), 0 0 30px 2px rgba(96,165,250,.18); }
+  }
   /* 编辑模式抖动（与 Vue 版一致；拖拽中停抖） */
   @keyframes card-wiggle { from { transform: rotate(-.45deg); } to { transform: rotate(.45deg); } }
   [data-card-id], [data-folder-child-id] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
