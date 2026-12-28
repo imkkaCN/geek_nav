@@ -76,6 +76,28 @@ export class ContentController {
   @Get('skills') listSkills(@CurrentUser() me: User | null, @Query('q') q?: string) { return this.list('skill', 'skills', me, q); }
   @Post('skills/reorder') @RequireAuth() @HttpCode(200) reorderSkills(@CurrentUser() me: User, @ViaApiToken() via: boolean, @ApiTokenName() tn: string | null, @Body() dto: D.ContentReorderDto) { return this.guardWrite(me, 'skills', '批量排序Skill', via, tn, () => this.content.reorder('skill', me, dto.entries, via)); }
   @Post('skills/import') @RequireAuth() @HttpCode(200) importSkills(@CurrentUser() me: User, @ApiTokenName() tn: string | null, @Headers('idempotency-key') key: string | undefined, @Body() dto: D.ImportSkillsDto) { return this.batch(me, 'skills', `批量导入 Skill ${dto.entries.length} 条`, key ?? dto.batch_id, tn, () => this.content.importContent('skill', me, dto.entries as any)); }
+  /** Skill 导入预览（粘贴/链接/zip，不写库）；确认走 POST skills/import（快照+幂等） */
+  @Post('skills/import/preview') @RequireAuth() @HttpCode(200) previewSkillImport(@CurrentUser() me: User, @Body() dto: D.SkillImportPreviewDto) { return this.content.previewSkillImport(me, dto); }
+  /** 检查开源来源更新（只读）；确认更新前自动快照 */
+  @Post('skills/:id/check-update') @RequireAuth() @HttpCode(200) checkSkillUpdate(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.checkSkillUpdate(me, id); }
+  @Post('skills/:id/apply-update') @RequireAuth() @HttpCode(200) async applySkillUpdate(@CurrentUser() me: User, @ApiTokenName() tn: string | null, @Param('id', ParseIntPipe) id: number, @Body() dto: D.SkillApplyUpdateDto) {
+    await this.snapshots.capture(me, 'skills', `更新 Skill #${id}（${dto.mode === 'save-as' ? '另存上游版' : '覆盖'}）`, tn);
+    return this.content.applySkillUpdate(me, id, dto.mode);
+  }
+  @Get('skills/:id/export.md') async exportSkillMd(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number, @Res() res: any) {
+    const { slug, md } = await this.content.exportSkill(me, id);
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${slug}-SKILL.md"`);
+    res.send(md);
+  }
+  @Get('skills/:id/export.zip') async exportSkillZip(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number, @Res() res: any) {
+    const { slug, md, sourceNote } = await this.content.exportSkill(me, id);
+    const entries = [{ name: `${slug}/SKILL.md`, data: Buffer.from(md, 'utf8') }];
+    if (sourceNote) entries.push({ name: `${slug}/SOURCE.md`, data: Buffer.from(sourceNote, 'utf8') });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${slug}-skill.zip"`);
+    res.send(makeZip(entries));
+  }
   @Get('skills/:id') getSkill(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number) { return this.content.get('skill', me, id); }
   @Post('skills') @RequireAuth() createSkill(@CurrentUser() me: User, @ViaApiToken() via: boolean, @Body() dto: D.CreateSkillDto) { return this.content.create('skill', me, dto, via); }
   @Patch('skills/:id') @RequireAuth() updateSkill(@CurrentUser() me: User, @ViaApiToken() via: boolean, @Param('id', ParseIntPipe) id: number, @Body() dto: D.UpdateSkillDto) { return this.content.update('skill', me, id, dto, via); }

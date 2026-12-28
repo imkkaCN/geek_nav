@@ -1,14 +1,16 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Checkbox/Badge/Skeleton/Dialog 原语）
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { ChevronDown, Plus, Search } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ChevronDown, Download, Eye, Import, Plus, RefreshCw, Search } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
-import { notesApi, promptsApi, skillsApi, todosApi } from '@/api/content'
+import { notesApi, promptsApi, skillImportApi, skillsApi, todosApi } from '@/api/content'
+import { API_BASE } from '@/api/client'
+import { SkillImportDialog, SkillUpdateDialog } from './SkillImport'
 import * as navApi from '@/api/nav'
 import type { Visibility } from '@/api/types'
 import { canManage, errMsg, isMine as isMineRow } from '@/utils/permissions'
-import { fmtDateTimeShort } from '@/utils/datetime'
+import { fmtDateTime, fmtDateTimeShort } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
 import { CopyButton } from '@/components/common/CopyButton'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
@@ -31,7 +33,8 @@ export type ContentKind = 'prompts' | 'skills' | 'notes' | 'todos'
 interface Row {
   id: number; title: string; visibility: Visibility; ownerId: number | null; sort: number
   content?: string; description?: string | null; category?: string | null; tags?: string | null
-  sourceUrl?: string | null; version?: string | null
+  name?: string | null; sourceUrl?: string | null; licenseUrl?: string | null
+  importCommit?: string | null; version?: string | null
   pinned?: boolean; remindAt?: string | null
   done?: boolean; dueAt?: string | null; priority?: 'low' | 'normal' | 'high'
   updatedAt?: string
@@ -65,6 +68,8 @@ const toLocalInput = (iso?: string | null) => (iso ? iso.slice(0, 16) : '')
  * 非管理员不传 visibility（后端默认私有且强制），UI 也不渲染选择器。
  */
 export default function ContentPage({ kind }: { kind: ContentKind }) {
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const user = useAuthStore((s) => s.user)
   const isLoggedIn = useIsLoggedIn()
   const isAdmin = useIsAdmin()
@@ -79,6 +84,11 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const [category, setCategory] = useState('全部')
   const [catExpanded, setCatExpanded] = useState(false)
   useEffect(() => { setCatExpanded(false) }, [kind])
+  /** 待办轻量展开查看（不做详情页）：点卡片展开备注/截止/状态，再点收起 */
+  const [expandedTodoId, setExpandedTodoId] = useState<number | null>(null)
+  /** 从详情页跳来编辑（?edit=id&return=/skills/id）：保存/取消后回到详情 */
+  const [returnTo, setReturnTo] = useState('')
+  const handledEditRef = useRef('')
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<PageView>(() => {
     try { return localStorage.getItem(`content-view-${kind}`) === 'list' ? 'list' : 'card' } catch { return 'card' }
@@ -160,7 +170,13 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const patch = (p: Partial<FormState>) => setForm((f) => ({ ...f, ...p }))
 
   function openCreate() {
+    setReturnTo('')
     setEditing(null); setForm(emptyForm()); setFormError(''); setShowForm(true)
+  }
+  /** 关闭编辑弹窗；从详情页跳来的编辑，取消后回到详情 */
+  function closeForm() {
+    setShowForm(false)
+    if (returnTo) { const to = returnTo; setReturnTo(''); navigate(to) }
   }
   function openEdit(r: Row) {
     setEditing(r)
@@ -173,6 +189,25 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
     })
     setFormError(''); setShowForm(true)
   }
+  /** 详情页「编辑」跳回列表自动打开现有编辑弹窗（?edit=id&return=详情路径） */
+  useEffect(() => {
+    const editId = searchParams.get('edit')
+    if (!editId || loading) return
+    const key = `${kind}:${editId}`
+    if (handledEditRef.current === key) return
+    const row = rows.find((r) => r.id === Number(editId))
+    handledEditRef.current = key
+    const back = searchParams.get('return') || ''
+    setSearchParams({}, { replace: true })
+    if (row && manageable(row)) {
+      // return 只允许站内详情路径，防开放重定向
+      setReturnTo(/^\/(skills|prompts)\/\d+$/.test(back) ? back : '')
+      openEdit(row)
+    } else if (row) {
+      toast('没有编辑权限', 'error')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, rows, loading, kind])
   const guard = useCallback(async (fn: () => Promise<void>, ok?: string) => {
     setBusy(true)
     try { await fn(); if (ok) toast(ok) }
@@ -208,6 +243,7 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
       else await api.create(payload)
       setShowForm(false)
       await load()
+      if (returnTo) { const to = returnTo; setReturnTo(''); navigate(to) }
     }, '已保存')
   }
 
@@ -215,10 +251,13 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const [confirmState, setConfirmState] = useState<{
     title: string; body: string; label: string; run: () => Promise<void>
   } | null>(null)
-  const askDelete = (r: Row) => setConfirmState({
-    title: `删除${meta.noun}？`, body: `「${r.title}」将被删除，此操作不可恢复。`, label: '删除',
-    run: async () => { await api.remove(r.id); await load() },
-  })
+  const askDelete = (r: Row) => {
+    setReturnTo('') // 删除后留在列表，不回已删详情
+    setConfirmState({
+      title: `删除${meta.noun}？`, body: `「${r.title}」将被删除，此操作不可恢复。`, label: '删除',
+      run: async () => { await api.remove(r.id); await load() },
+    })
+  }
   const askHide = (r: Row) => setConfirmState({
     title: '隐藏公共内容？',
     body: `「${r.title}」只会对你隐藏，其他人仍能看到，可在「已隐藏」中恢复。`, label: '隐藏',
@@ -255,6 +294,31 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
     if (showHidden && !hiddenRows.length) setShowHidden(false)
   }, [showHidden, hiddenRows.length])
 
+  /* ---------- Skill 导入 / 更新检查 ---------- */
+  const [showSkillImport, setShowSkillImport] = useState(false)
+  const [updateTarget, setUpdateTarget] = useState<Row | null>(null)
+  const [updateMarks, setUpdateMarks] = useState<Record<number, 'update' | 'latest' | 'error'>>({})
+  const [checkingAll, setCheckingAll] = useState('')
+  async function checkAllUpdates() {
+    const targets = rows.filter((r) => r.sourceUrl && manageable(r))
+    if (!targets.length) { toast('没有带开源来源的 Skill 可检查'); return }
+    let updates = 0; let failed = 0
+    for (let i = 0; i < targets.length; i++) {
+      setCheckingAll(`检查中 ${i + 1}/${targets.length}`)
+      try {
+        const r = await skillImportApi.checkUpdate(targets[i].id)
+        setUpdateMarks((m) => ({ ...m, [targets[i].id]: r.status === 'update-available' ? 'update' : 'latest' }))
+        if (r.status === 'update-available') updates++
+      } catch {
+        failed++
+        setUpdateMarks((m) => ({ ...m, [targets[i].id]: 'error' }))
+      }
+      if (i + 1 < targets.length) await new Promise((res) => setTimeout(res, 300))
+    }
+    setCheckingAll('')
+    toast(updates ? `${updates} 个 Skill 有更新${failed ? `，${failed} 个检查失败` : ''}` : `全部已是最新${failed ? `，${failed} 个检查失败` : ''}`)
+  }
+
   const bodyOf = (r: Row) => (kind === 'todos'
     ? r.description || ''
     : kind === 'skills' ? r.description || r.content || '' : r.content || '')
@@ -271,6 +335,16 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
             <Button variant="outline" onClick={() => setShowHidden(true)}>
               已隐藏 {hiddenRows.length}
             </Button>
+          )}
+          {kind === 'skills' && isLoggedIn && (
+            <>
+              <Button variant="outline" disabled={!!checkingAll} onClick={checkAllUpdates}>
+                <RefreshCw />{checkingAll || '检查全部更新'}
+              </Button>
+              <Button variant="outline" onClick={() => setShowSkillImport(true)}>
+                <Import />导入 Skill
+              </Button>
+            </>
           )}
           {isLoggedIn
             ? <Button onClick={openCreate}><Plus />新建{meta.noun}</Button>
@@ -347,12 +421,18 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
           : 'mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1'}>
           {visible.map((r) => (
             <article key={r.id} data-view={view}
-              className={cn('nav-card-surface flex min-w-0 flex-col gap-[7px] p-3.5',
+              title={kind === 'todos' ? '点击展开查看' : `点击查看${meta.noun}详情`}
+              onClick={() => {
+                if (kind === 'todos') setExpandedTodoId((cur) => (cur === r.id ? null : r.id))
+                else navigate(`/${kind}/${r.id}`)
+              }}
+              className={cn('nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-[7px] p-3.5 transition-colors hover:border-border-strong',
                 view === 'list' && 'gap-2 p-3 sm:flex-row sm:items-center sm:gap-3')}>
               <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
               <div className="flex items-start gap-2.5">
                 {kind === 'todos' && (
-                  <span className="-mt-1 -ml-1.5 grid size-8 shrink-0 place-items-center">
+                  <span className="-mt-1 -ml-1.5 grid size-8 shrink-0 place-items-center"
+                    onClick={(e) => e.stopPropagation()}>
                     <Checkbox checked={!!r.done} disabled={!manageable(r) || busy}
                       aria-label={r.done ? '标为未完成' : '标为已完成'}
                       onCheckedChange={() => toggleTodo(r)} className="size-[21px]" />
@@ -362,13 +442,21 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                   kind === 'todos' && r.done && 'text-muted-foreground line-through')}>
                   {r.title}
                 </h2>
+                {kind === 'skills' && updateMarks[r.id] === 'update' && (
+                  <Badge variant="outline" className="shrink-0 border-bad/50 text-bad">
+                    <span aria-hidden className="size-1.5 rounded-full bg-bad" />有更新
+                  </Badge>
+                )}
+                {kind === 'skills' && updateMarks[r.id] === 'error' && (
+                  <Badge variant="outline" className="shrink-0">检查失败</Badge>
+                )}
                 <Badge variant="outline"
                   className={cn('shrink-0', r.visibility === 'public' &&
                     'border-foreground/40 bg-surface-2 text-foreground')}>
                   {r.visibility === 'public' ? '公共' : '我的'}
                 </Badge>
               </div>
-              {bodyOf(r) && (
+              {bodyOf(r) && !(kind === 'todos' && expandedTodoId === r.id) && (
                 <p className={cn('text-[13.5px] whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]',
                   view === 'list' ? 'line-clamp-2' : 'line-clamp-5')}>
                   {bodyOf(r)}
@@ -387,14 +475,69 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                 )}
                 {kind === 'skills' && r.sourceUrl && (
                   <a href={r.sourceUrl} target="_blank" rel="noopener"
+                    onClick={(e) => e.stopPropagation()}
                     className="inline-flex min-h-8 items-center text-[13.5px] font-medium text-foreground underline-offset-4 hover:underline">
                     来源 ↗
                   </a>
                 )}
+                {kind === 'skills' && r.licenseUrl && (
+                  <a href={r.licenseUrl} target="_blank" rel="noopener"
+                    className="inline-flex min-h-8 items-center text-[13.5px] font-medium text-foreground underline-offset-4 hover:underline">
+                    许可证 ↗
+                  </a>
+                )}
               </div>
+              {kind === 'todos' && expandedTodoId === r.id && (
+                <div className="mt-1 rounded-md border border-border bg-surface-2/50 px-3 py-2.5 text-[13.5px]"
+                  onClick={(e) => e.stopPropagation()}>
+                  <dl className="grid gap-1.5">
+                    <div className="flex flex-wrap gap-x-2">
+                      <dt className="shrink-0 text-muted-foreground">状态</dt>
+                      <dd className="font-medium">
+                        {r.done ? '已完成'
+                          : r.dueAt && new Date(r.dueAt).getTime() < Date.now() ? '已逾期' : '未完成'}
+                      </dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-2">
+                      <dt className="shrink-0 text-muted-foreground">优先级</dt>
+                      <dd>{priorityLabel(r.priority)}</dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-2">
+                      <dt className="shrink-0 text-muted-foreground">截止</dt>
+                      <dd className={cn(!r.done && r.dueAt && new Date(r.dueAt).getTime() < Date.now() && 'font-medium text-destructive')}>
+                        {r.dueAt ? fmtDateTime(r.dueAt) : '未设置'}
+                      </dd>
+                    </div>
+                    <div className="flex flex-wrap gap-x-2">
+                      <dt className="shrink-0 text-muted-foreground">备注</dt>
+                      <dd className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        {r.description?.trim() || '暂无备注'}
+                      </dd>
+                    </div>
+                  </dl>
+                  {manageable(r) && (
+                    <Button variant="outline" size="sm" className="mt-2.5" disabled={busy}
+                      onClick={() => toggleTodo(r)}>
+                      {r.done ? '标为未完成' : '标为已完成'}
+                    </Button>
+                  )}
+                </div>
+              )}
               </div>
-              <div className={cn('mt-auto flex flex-wrap items-center gap-2 pt-1',
+              <div onClick={(e) => e.stopPropagation()}
+                className={cn('mt-auto flex flex-wrap items-center gap-2 pt-1',
                 view === 'list' && 'mt-0 shrink-0 flex-nowrap pt-0 max-sm:flex-wrap')}>
+                {kind === 'todos' ? (
+                  <Button variant="outline" size="sm" aria-expanded={expandedTodoId === r.id}
+                    onClick={() => setExpandedTodoId((cur) => (cur === r.id ? null : r.id))}>
+                    <Eye />{expandedTodoId === r.id ? '收起' : '查看'}
+                    <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', expandedTodoId === r.id && 'rotate-180')} />
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/${kind}/${r.id}`)}>
+                    <Eye />查看
+                  </Button>
+                )}
                 {kind !== 'todos' && (
                   <CopyButton variant="outline" size="sm" label="复制"
                     text={r.content || r.description || r.title} okMsg="已复制"
@@ -404,6 +547,23 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                   <Button variant="outline" size="sm" disabled={busy} onClick={() => togglePin(r)}>
                     {r.pinned ? '取消置顶' : '置顶'}
                   </Button>
+                )}
+                {kind === 'skills' && r.sourceUrl && manageable(r) && (
+                  <Button variant="outline" size="sm" onClick={() => setUpdateTarget(r)}>
+                    <RefreshCw />检查更新
+                  </Button>
+                )}
+                {kind === 'skills' && (
+                  <>
+                    <Button variant="outline" size="sm" asChild>
+                      <a href={`${API_BASE}/skills/${r.id}/export.md`} download>
+                        <Download />导出 .md
+                      </a>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <a href={`${API_BASE}/skills/${r.id}/export.zip`} download>导出 zip</a>
+                    </Button>
+                  </>
                 )}
                 <span className="flex-1" />
                 {isLoggedIn && r.visibility === 'public' && (
@@ -426,14 +586,14 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
       )}
 
       {showForm && (
-        <OpsDialog title={`${editing ? '编辑' : '新建'}${meta.noun}`} onClose={() => setShowForm(false)}
+        <OpsDialog title={`${editing ? '编辑' : '新建'}${meta.noun}`} onClose={closeForm}
           footer={(
             <>
               {editing && (
                 <Button variant="destructive" disabled={busy} onClick={() => askDelete(editing)}>删除</Button>
               )}
               <span className="flex-1" />
-              <Button variant="outline" disabled={busy} onClick={() => setShowForm(false)}>取消</Button>
+              <Button variant="outline" disabled={busy} onClick={closeForm}>取消</Button>
               <Button disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</Button>
             </>
           )}>
@@ -568,6 +728,18 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
             {!hiddenRows.length && <p className="text-muted-foreground">没有已隐藏的内容。</p>}
           </div>
         </OpsDialog>
+      )}
+
+      {kind === 'skills' && showSkillImport && (
+        <SkillImportDialog onClose={() => setShowSkillImport(false)} onDone={() => void load()} />
+      )}
+      {kind === 'skills' && updateTarget && (
+        <SkillUpdateDialog skillId={updateTarget.id} title={updateTarget.title}
+          onClose={() => setUpdateTarget(null)}
+          onDone={() => {
+            setUpdateMarks((m) => ({ ...m, [updateTarget.id]: 'latest' }))
+            void load()
+          }} />
       )}
 
       <ConfirmDialog

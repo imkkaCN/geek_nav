@@ -3,13 +3,13 @@
 // 精简版：默认只露三步卡片 + 话术卡片网格，技巧/安全/FAQ 手风琴折叠。
 // 内容与 docs/ai-guide.md 同步维护。
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, KeyRound, MessageSquareText, Sparkles } from 'lucide-react'
+import { ChevronDown, ClipboardPaste, KeyRound, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { CopyButton } from '@/components/common/CopyButton'
 import { cn } from '@/lib/utils'
 
-export type AiSection = 'guide' | 'tokens' | 'docs' | 'skill' | 'snapshots'
+export type AiSection = 'guide' | 'assistant' | 'paste' | 'tokens' | 'docs' | 'skill' | 'snapshots'
 
 const EXAMPLES: Array<{ title: string; when: string; text: string }> = [
   {
@@ -84,11 +84,15 @@ const FAQ: Array<{ q: string; a: ReactNode }> = [
   },
   {
     q: '复制的 API 文档粘贴到哪？',
-    a: '粘贴到你用的 AI 工具的对话框里，作为一条消息发给它就行（网页版、桌面版、手机版都可以）。发完再发你的需求，如「把这些链接整理进 nav」。刚创建令牌时复制的版本已经带好令牌，发过去就能直接用；其他时候复制的版本里令牌是占位符，要换成你自己的令牌再发。',
+    a: '粘贴到能干活的 AI 工具对话框里发过去，再发你的需求。刚创建令牌时复制的版本带好令牌，其他时候是占位符，要换成自己的。注意：豆包等聊天 AI 用不了这个，别把令牌发给它，走「粘贴导入」。',
+  },
+  {
+    q: '豆包等聊天 AI 能直接整理吗？',
+    a: '不能直接写。聊天 AI 装不了 Skill、也调不了 API，给它令牌和 API 文档都没用。用「粘贴导入」：复制话术给它，它把内容整理成固定格式，你复制回来粘贴，预览确认后写入。免费，不用建令牌。',
   },
   {
     q: '装 Skill 的一句话发给谁？',
-    a: '发给能操作你电脑文件的本地 AI 工具（如装在电脑上的 AI 编程/办公助手）。它会自己下载 Skill、配好环境变量。纯网页版 AI 没法装文件，用「一键复制 API 文档」的方式即可，效果一样。',
+    a: '发给能操作你电脑文件的本地 AI 工具（如装在电脑上的 AI 编程/办公助手），它会自己下载 Skill、配好环境变量。豆包等聊天 AI 装不了，走「粘贴导入」；不想来回复制的，用内置助手填自己的模型 Key。',
   },
   {
     q: '整理结果不对怎么办？',
@@ -105,10 +109,11 @@ const FAQ: Array<{ q: string; a: ReactNode }> = [
 ]
 
 
+// 三类人三种路，先对号入座再动手
 const STEPS = [
-  { icon: KeyRound, title: '建一枚令牌', desc: '给 AI 的钥匙，只能碰你的个人内容。', action: '去创建', to: 'tokens' as AiSection },
-  { icon: MessageSquareText, title: '复制给 AI', desc: '复制文档或一句话，粘贴到 AI 对话框。', action: '去复制', to: 'docs' as AiSection },
-  { icon: Sparkles, title: '丢内容让它整理', desc: '链接、记录、文档发过去，说一句要求。', action: '看话术', to: null },
+  { icon: ClipboardPaste, title: '聊天 AI · 粘贴导入', desc: '豆包等装不了 Skill、调不了 API。复制话术给它整理，复制回来粘贴确认。免费，不用令牌。', action: '去粘贴导入', to: 'paste' as AiSection },
+  { icon: Sparkles, title: '内置助手 · 填模型 Key', desc: '不想来回复制：在站内填自己的模型 Key，助手直接帮你整理。', action: '去用助手', to: 'assistant' as AiSection },
+  { icon: KeyRound, title: 'AI 工具 · 令牌 / Skill', desc: '能操作电脑、调 API 的工具：建令牌，复制文档或装 Skill，它直接读写。', action: '去建令牌', to: 'tokens' as AiSection },
 ]
 
 function ExampleCard({ title, when, text }: { title: string; when: string; text: string }) {
@@ -137,7 +142,7 @@ function ExampleCard({ title, when, text }: { title: string; when: string; text:
 export default function AiGuide({ onNavigate }: { onNavigate: (s: AiSection) => void }) {
   return (
     <div className="flex min-w-0 flex-col gap-8 text-[13.5px]">
-      {/* 三步卡片 */}
+      {/* 三类人三种路 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {STEPS.map((s, i) => (
           <div key={s.title} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
@@ -160,7 +165,7 @@ export default function AiGuide({ onNavigate }: { onNavigate: (s: AiSection) => 
       <section className="flex flex-col gap-3">
         <div>
           <h3 className="text-[15px] font-semibold">不知道怎么说？复制现成的</h3>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">改一改就能发给 AI。</p>
+          <p className="mt-0.5 text-[12.5px] text-muted-foreground">发给能干活的 AI 工具；聊天 AI 用「粘贴导入」的话术。</p>
         </div>
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {EXAMPLES.map((e) => <ExampleCard key={e.title} {...e} />)}

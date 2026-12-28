@@ -24,6 +24,9 @@ export class CreateSkillDto {
   @IsString() @MinLength(1) @MaxLength(100000) content: string;
   @IsOptional() @IsString() @MaxLength(1000) description?: string;
   @IsOptional() @IsUrl({ require_protocol: true, require_tld: false }) @MaxLength(2048) sourceUrl?: string;
+  @IsOptional() @IsUrl({ require_protocol: true, require_tld: false }) @MaxLength(2048) licenseUrl?: string;
+  @IsOptional() @IsString() @MaxLength(64) importHash?: string;
+  @IsOptional() @IsString() @MaxLength(40) importCommit?: string;
   @IsOptional() @IsString() @MaxLength(32) version?: string;
   @IsOptional() @IsString() @MaxLength(255) tags?: string;
   @IsOptional() @IsIn(vis) visibility?: 'public' | 'private';
@@ -34,6 +37,9 @@ export class UpdateSkillDto {
   @IsOptional() @IsString() @MaxLength(100000) content?: string;
   @IsOptional() @IsString() @MaxLength(1000) description?: string;
   @IsOptional() @IsUrl({ require_protocol: true, require_tld: false }) @MaxLength(2048) sourceUrl?: string;
+  @IsOptional() @IsUrl({ require_protocol: true, require_tld: false }) @MaxLength(2048) licenseUrl?: string;
+  @IsOptional() @IsString() @MaxLength(64) importHash?: string;
+  @IsOptional() @IsString() @MaxLength(40) importCommit?: string;
   @IsOptional() @IsString() @MaxLength(32) version?: string;
   @IsOptional() @IsString() @MaxLength(255) tags?: string;
   @IsOptional() @IsIn(vis) visibility?: 'public' | 'private';
@@ -132,4 +138,16 @@ export class ImportSkillsDto {
 export class ImportTodosDto {
   @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => CreateTodoDto) entries: CreateTodoDto[];
   @IsOptional() @IsString() @MaxLength(191) batch_id?: string;
+}
+
+/** Skill 导入预览：粘贴全文 / 填链接（后端安全拉取）/ 上传 zip(base64) */
+export class SkillImportPreviewDto {
+  @IsIn(['paste', 'url', 'zip']) mode: 'paste' | 'url' | 'zip';
+  @IsOptional() @IsString() @MaxLength(100000) text?: string;
+  @IsOptional() @IsString() @MaxLength(2048) url?: string;
+  @IsOptional() @IsString() @MaxLength(10_000_000) zipBase64?: string;
+  @IsOptional() @IsString() @MaxLength(255) fileName?: string;
+}
+export class SkillApplyUpdateDto {
+  @IsIn(['overwrite', 'save-as']) mode: 'overwrite' | 'save-as';
 }

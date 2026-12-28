@@ -40,6 +40,10 @@ export class Skill extends OwnedContent {
   /** 现网 description 上限 1000，放宽到 1000 避免迁移截断 */
   @Column({ type: 'varchar', length: 1000, nullable: true, comment: '技能描述' }) description: string | null;
   @Column({ name: 'source_url', type: 'varchar', length: 2048, nullable: true, comment: '来源链接' }) sourceUrl: string | null;
+  @Column({ name: 'license_url', type: 'varchar', length: 2048, nullable: true, comment: '许可证链接(开源导入时记录)' }) licenseUrl: string | null;
+  /** 开源导入时的内容 SHA-256：检查更新对比上游、判断本地是否改过都靠它 */
+  @Column({ name: 'import_hash', type: 'varchar', length: 64, nullable: true, comment: '导入时内容哈希(SHA-256)' }) importHash: string | null;
+  @Column({ name: 'import_commit', type: 'varchar', length: 40, nullable: true, comment: '导入时上游commit(GitHub)' }) importCommit: string | null;
   @Column({ type: 'varchar', length: 32, nullable: true, comment: '版本号' }) version: string | null;
   @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
 }

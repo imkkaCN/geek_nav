@@ -79,3 +79,37 @@ export const snapshotsApi = {
   restore: (id: number) => apiFetch<{ ok: true }>(`/snapshots/${id}/restore`, { method: 'POST', ...jsonBody({}) }),
   remove: (id: number) => apiFetch<{ ok: true }>(`/snapshots/${id}`, { method: 'DELETE' }),
 }
+
+/** Skill 开源导入/更新检查：预览不写库，确认走批量导入（快照+幂等+私有） */
+export interface SkillImportPreview {
+  entry?: Record<string, unknown>
+  preview?: {
+    name: string | null; title: string; description: string | null
+    contentLength: number; sourceUrl: string | null; licenseUrl: string | null
+    commit: string | null; hash: string
+  }
+  conflict?: { id: number; name: string | null; title: string } | null
+  candidates?: Array<{ name: string; path: string; url: string }>
+  warnings: string[]
+}
+export interface SkillUpdateCheck {
+  status: 'latest' | 'update-available'
+  localModified: boolean
+  current: { name: string | null; title: string; description: string | null; commit: string | null }
+  upstream: {
+    name: string | null; title: string; description: string | null; contentLength: number
+    sourceUrl: string; licenseUrl: string | null; commit: string | null; hash: string
+  }
+  diff: { nameChanged: boolean; descriptionChanged: boolean; addedLines: number; removedLines: number } | null
+}
+export const skillImportApi = {
+  preview: (input: { mode: 'paste' | 'url' | 'zip'; text?: string; url?: string; zipBase64?: string; fileName?: string }) =>
+    apiFetch<SkillImportPreview>('/skills/import/preview', { method: 'POST', ...jsonBody(input) }),
+  confirm: (entry: Record<string, unknown>) =>
+    apiFetch<{ ok: true; created: number; updated: number; ids: number[] }>(
+      '/skills/import', { method: 'POST', ...jsonBody({ entries: [entry] }) }),
+  checkUpdate: (id: number) =>
+    apiFetch<SkillUpdateCheck>(`/skills/${id}/check-update`, { method: 'POST', ...jsonBody({}) }),
+  applyUpdate: (id: number, mode: 'overwrite' | 'save-as') =>
+    apiFetch<{ ok: true; mode: string }>(`/skills/${id}/apply-update`, { method: 'POST', ...jsonBody({ mode }) }),
+}

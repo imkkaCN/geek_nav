@@ -38,7 +38,10 @@ function renderIndex(template: string, path: string, meta: Record<string, string
   const picked: Record<string, string> = {};
   for (const key of SITE_META_KEYS) if (typeof meta[key] === 'string') picked[key] = meta[key];
   const brand = (picked.title || '').trim();
-  const label = PAGE_LABELS[path];
+  const label = PAGE_LABELS[path]
+    ?? (path.startsWith('/notes/') ? '知识库'
+      : path.startsWith('/skills/') ? 'Skill'
+      : path.startsWith('/prompts/') ? '提示词' : undefined);
   const title = label ? `${label} · ${brand || 'GeekNav'}` : brand || 'GeekNav';
   const preset = escapeHtml(JSON.stringify({ savedAt: Date.now(), meta: picked }));
   let html = template

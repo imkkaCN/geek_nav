@@ -24,6 +24,10 @@ const NotesPage = lazy(() =>
   import('@/pages/ContentPages').then((m) => ({ default: m.NotesPage })))
 const TodosPage = lazy(() =>
   import('@/pages/ContentPages').then((m) => ({ default: m.TodosPage })))
+const SkillDetailPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.SkillDetailPage })))
+const PromptDetailPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.PromptDetailPage })))
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
 const AdminPage = lazy(() => import('@/pages/AdminPage'))
 const LegalPage = lazy(() => import('@/pages/LegalPage'))
@@ -65,7 +69,10 @@ function Shell() {
   }, [userId])
   useEffect(() => {
     const brand = siteTitle.trim()
-    const label = pageLabels[location.pathname] ?? (location.pathname.startsWith('/notes/') ? '知识库' : undefined)
+    const label = pageLabels[location.pathname]
+      ?? (location.pathname.startsWith('/notes/') ? '知识库'
+        : location.pathname.startsWith('/skills/') ? 'Skill'
+        : location.pathname.startsWith('/prompts/') ? '提示词' : undefined)
     document.title = label ? `${label} · ${brand || 'GeekNav'}`
       : brand || 'GeekNav'
   }, [location.pathname, siteTitle])
@@ -98,7 +105,9 @@ function Shell() {
         <Route path="/docker" element={<Suspense fallback={null}><DockerPage /></Suspense>} />
         <Route path="/monitor" element={<Suspense fallback={null}><MonitorPage /></Suspense>} />
         <Route path="/prompts" element={<Suspense fallback={null}><PromptsPage /></Suspense>} />
+        <Route path="/prompts/:id" element={<Suspense fallback={null}><PromptDetailPage /></Suspense>} />
         <Route path="/skills" element={<Suspense fallback={null}><SkillsPage /></Suspense>} />
+        <Route path="/skills/:id" element={<Suspense fallback={null}><SkillDetailPage /></Suspense>} />
         <Route path="/notes" element={<Suspense fallback={null}><NotesPage /></Suspense>} />
         <Route path="/notes/:id" element={<Suspense fallback={null}><NotesPage /></Suspense>} />
         <Route path="/todos" element={<Suspense fallback={null}><TodosPage /></Suspense>} />

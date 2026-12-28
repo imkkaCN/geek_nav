@@ -6,6 +6,10 @@ import { ApiToken, HiddenTarget, Note, NoteCategory, Prompt, Skill, Todo, User, 
 import { sha256Hex } from '../common/crypto';
 import { normalizeScopes } from '../common/api-scopes';
 import { ContentReorderEntry } from './dto';
+import {
+  buildSkillMd, diffSummary, extractSkillFromZip, fetchSkillFromUrl, parseSkillMd,
+  sha256, skillSlug, SkillFetchError,
+} from './skill-import';
 
 export type ContentKind = 'prompt' | 'skill' | 'note' | 'todo';
 type Row = { id: number; visibility: Visibility; ownerId: number | null; sort: number; title: string };
@@ -418,6 +422,164 @@ export class ContentService {
     }
     return { ok: true, created, updated, ids };
     });
+  }
+
+  /* ---- Skill 开源导入 / 更新检查 / 导出 ---- */
+
+  /** 同名冲突（本人私有，name||title 与批量导入去重键一致，大小写不敏感提示） */
+  private async skillConflict(user: User, name: string | null, title: string) {
+    const key = (name?.trim() || title.trim()).toLowerCase();
+    const mine: Skill[] = await this.skills.find({ where: { ownerId: user.id, visibility: 'private' } });
+    const hit = mine.find((r) => (r.name?.trim() || r.title.trim()).toLowerCase() === key);
+    return hit ? { id: hit.id, name: hit.name, title: hit.title } : null;
+  }
+
+  /**
+   * 导入预览（不写库）：粘贴全文 / 链接后端安全拉取 / zip 解析。
+   * 确认写入走既有 POST /skills/import（快照+幂等+强制私有），entry 即其入参。
+   */
+  async previewSkillImport(user: User, dto: { mode: string; text?: string; url?: string; zipBase64?: string; fileName?: string }) {
+    try {
+      let parsed; let sourceUrl: string | null = null; let licenseUrl: string | null = null;
+      let commit: string | null = null; let hash = ''; const warnings: string[] = [];
+      if (dto.mode === 'paste') {
+        if (!dto.text?.trim()) throw new BadRequestException('请先粘贴 SKILL.md 全文');
+        parsed = parseSkillMd(dto.text);
+        hash = sha256(dto.text);
+      } else if (dto.mode === 'url') {
+        if (!dto.url?.trim()) throw new BadRequestException('请填 GitHub 仓库或 SKILL.md 文件链接');
+        const f = await fetchSkillFromUrl(dto.url);
+        if (f.candidates?.length) return { candidates: f.candidates, warnings: f.warnings };
+        parsed = f.parsed; sourceUrl = f.sourceUrl; licenseUrl = f.licenseUrl; commit = f.commit; hash = f.hash;
+        warnings.push(...f.warnings);
+      } else if (dto.mode === 'zip') {
+        if (!dto.zipBase64) throw new BadRequestException('请选择 zip 文件');
+        const buf = Buffer.from(dto.zipBase64, 'base64');
+        if (buf.length > 6 * 1024 * 1024) throw new BadRequestException('zip 文件超过 6MB 上限');
+        const z = extractSkillFromZip(buf);
+        parsed = z.parsed; hash = z.hash;
+        if (z.extraFiles.length)
+          warnings.push(`zip 里还有 ${z.extraFiles.length} 个附带文件（如脚本），只导入 SKILL.md 本身，附带文件不保存`);
+        if (z.hasLicense) warnings.push('zip 内含许可证文件，正文已原样保留署名');
+        warnings.push(`已从 ${z.filePath} 读取`);
+      } else throw new BadRequestException('不支持的导入方式');
+      if (parsed.content.length > 100000) throw new BadRequestException('SKILL.md 正文超过 10 万字上限');
+      const entry = {
+        name: parsed.name ?? undefined, title: parsed.title, content: parsed.content,
+        description: parsed.description ?? undefined, version: parsed.version ?? undefined,
+        sourceUrl: sourceUrl ?? undefined, licenseUrl: licenseUrl ?? undefined,
+        importHash: hash, importCommit: commit ?? undefined,
+      };
+      return {
+        entry, warnings,
+        preview: {
+          name: parsed.name, title: parsed.title, description: parsed.description,
+          contentLength: parsed.content.length, sourceUrl, licenseUrl, commit, hash,
+        },
+        conflict: await this.skillConflict(user, parsed.name, parsed.title),
+      };
+    } catch (e) {
+      if (e instanceof SkillFetchError) throw new BadRequestException(e.message);
+      throw e;
+    }
+  }
+
+  private async ownSkillForUpdate(user: User, id: number): Promise<Skill> {
+    const row: Skill = await this.getVisible('skill', user, id);
+    const mine = row.ownerId === user.id;
+    if (!mine && !(row.visibility === 'public' && user.role === 'admin'))
+      throw new ForbiddenException('只能检查自己收藏的 Skill');
+    if (!row.sourceUrl) throw new BadRequestException('这个 Skill 没有开源来源，无法检查更新');
+    return row;
+  }
+
+  /** 检查上游更新（只读不写）：哈希对比 + 差异摘要 + 本地是否改过 */
+  async checkSkillUpdate(user: User, id: number) {
+    const row = await this.ownSkillForUpdate(user, id);
+    let f;
+    try { f = await fetchSkillFromUrl(row.sourceUrl!); }
+    catch (e) {
+      if (e instanceof SkillFetchError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    if (f.candidates?.length)
+      throw new BadRequestException('来源是仓库链接且含多个 Skill，请把来源改成具体的 SKILL.md 文件链接再检查');
+    const baseHash = row.importHash || sha256(row.content);
+    const localModified = !!row.importHash && sha256(row.content) !== row.importHash;
+    const hasUpdate = f.hash !== baseHash;
+    return {
+      status: hasUpdate ? 'update-available' : 'latest',
+      localModified,
+      current: { name: row.name, title: row.title, description: row.description, commit: row.importCommit },
+      upstream: {
+        name: f.parsed.name, title: f.parsed.title, description: f.parsed.description,
+        contentLength: f.parsed.content.length, sourceUrl: f.sourceUrl,
+        licenseUrl: f.licenseUrl, commit: f.commit, hash: f.hash,
+      },
+      diff: hasUpdate ? {
+        nameChanged: (f.parsed.name ?? null) !== (row.name ?? null),
+        descriptionChanged: (f.parsed.description ?? null) !== (row.description ?? null),
+        ...diffSummary(row.content, f.parsed.content),
+      } : null,
+    };
+  }
+
+  /** 确认更新（调用方先快照）：重新拉上游，覆盖或另存为新 Skill，刷新哈希/commit */
+  async applySkillUpdate(user: User, id: number, mode: 'overwrite' | 'save-as') {
+    const row = await this.ownSkillForUpdate(user, id);
+    let f;
+    try { f = await fetchSkillFromUrl(row.sourceUrl!); }
+    catch (e) {
+      if (e instanceof SkillFetchError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    if (f.candidates?.length) throw new BadRequestException('来源含多个 Skill，无法自动更新');
+    const fields = {
+      title: f.parsed.title, content: f.parsed.content,
+      description: f.parsed.description, version: f.parsed.version ?? row.version,
+      sourceUrl: f.sourceUrl, licenseUrl: f.licenseUrl ?? row.licenseUrl,
+      importHash: f.hash, importCommit: f.commit,
+    };
+    if (mode === 'overwrite') {
+      Object.assign(row, fields, { name: f.parsed.name ?? row.name });
+      return { ok: true, mode, skill: this.serialize('skill', await this.skills.save(row)) };
+    }
+    const mine: Skill[] = await this.skills.find({ where: { ownerId: user.id, visibility: 'private' } });
+    const taken = new Set(mine.map((r) => (r.name?.trim() || r.title.trim()).toLowerCase()));
+    let name = f.parsed.name; let title = `${f.parsed.title}（上游新版）`;
+    if (name) {
+      let n = 2; let cand = `${name}-upstream`;
+      while (taken.has(cand.toLowerCase())) cand = `${name}-upstream-${n++}`;
+      name = cand.slice(0, 100);
+    } else {
+      let n = 2;
+      while (taken.has(title.toLowerCase())) title = `${f.parsed.title}（上游新版 ${n++}）`;
+    }
+    const max = (await this.skills.maximum('sort', { ownerId: user.id })) ?? -1;
+    const created = await this.skills.save(this.skills.create({
+      ...fields, name, title: title.slice(0, 255), tags: row.tags,
+      visibility: 'private' as Visibility, ownerId: user.id, sort: max + 1,
+    } as Partial<Skill>));
+    return { ok: true, mode, skill: this.serialize('skill', created) };
+  }
+
+  /** 导出数据：SKILL.md 全文 + slug + 来源说明（不编造脚本） */
+  async exportSkill(user: User | null, id: number) {
+    const row: Skill = await this.getVisible('skill', user, id);
+    const md = buildSkillMd(row);
+    const notes: string[] = [];
+    if (row.sourceUrl) notes.push(`- 来源：${row.sourceUrl}`);
+    if (row.licenseUrl) notes.push(`- 许可证：${row.licenseUrl}`);
+    if (row.importCommit) notes.push(`- 导入时上游 commit：${row.importCommit}`);
+    const sourceNote = notes.length
+      ? `# 来源说明
+
+${notes.join('\n')}
+
+收藏里只保存 SKILL.md 正文；原 Skill 如有附带脚本，请到来源仓库获取，并遵守其许可证。
+`
+      : null;
+    return { slug: skillSlug(row), md, sourceNote };
   }
 
   /* ---- API token（个人内容五类 scope） ---- */

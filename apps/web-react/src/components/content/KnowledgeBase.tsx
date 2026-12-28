@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  ArrowLeft, ChevronRight, Folder, FolderOpen, Menu, Pencil, Pin, Plus, Search, Trash2,
+  ArrowLeft, ChevronRight, Eye, Folder, FolderOpen, Menu, Pencil, Pin, Plus, Search, Trash2,
 } from 'lucide-react'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
 import { knowledgeApi, notesApi } from '@/api/content'
@@ -12,6 +12,7 @@ import type { NoteCategoryDto, NoteDto } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
 import { fmtDateTimeShort } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
+import { CopyButton } from '@/components/common/CopyButton'
 import { AppSelect, CheckRow, Chip, Field, FieldRow, SegControl, textareaClass } from '@/components/common/form'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { Button } from '@/components/ui/button'
@@ -309,27 +310,32 @@ function NoteDetail({ id }: { id: number }) {
             <div className="mt-4 border-t border-border pt-4">
               <Markdown content={note.content || ''} />
             </div>
-            {manageable && (
-              <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
+              <CopyButton variant="outline" size="sm" label="复制全文"
+                text={note.content || ''} okMsg="已复制全文"
+                fallbackTitle={`复制条目「${note.title}」`} />
+              {manageable && (
                 <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                   <Pencil />编辑
                 </Button>
-                {note.visibility === 'public' && (
-                  <Button variant="outline" size="sm" disabled={busy} onClick={async () => {
-                    setBusy(true)
-                    try {
-                      setNote(await notesApi.update(note.id, { visibility: 'private' }))
-                      toast('已转为私有')
-                    } catch (e) { toast(errMsg(e), 'error') }
-                    finally { setBusy(false) }
-                  }}>转为私有</Button>
-                )}
-                <span className="flex-1" />
+              )}
+              {manageable && note.visibility === 'public' && (
+                <Button variant="outline" size="sm" disabled={busy} onClick={async () => {
+                  setBusy(true)
+                  try {
+                    setNote(await notesApi.update(note.id, { visibility: 'private' }))
+                    toast('已转为私有')
+                  } catch (e) { toast(errMsg(e), 'error') }
+                  finally { setBusy(false) }
+                }}>转为私有</Button>
+              )}
+              <span className="flex-1" />
+              {manageable && (
                 <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)}>
                   <Trash2 />删除
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </article>
           {headings.length > 1 && (
             <aside className="nav-card-surface sticky top-[72px] hidden w-[220px] shrink-0 p-3.5 lg:block">
@@ -540,7 +546,9 @@ export default function KnowledgeBase() {
           ) : (
             <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1">
               {notes.map((n) => (
-                <article key={n.id} className="nav-card-surface flex min-w-0 flex-col gap-[7px] p-3.5">
+                <article key={n.id} title="点击查看条目详情"
+                  onClick={() => navigate(`/notes/${n.id}`)}
+                  className="nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-[7px] p-3.5 transition-colors hover:border-border-strong">
                   <div className="flex items-start gap-2">
                     <button type="button" onClick={() => navigate(`/notes/${n.id}`)}
                       className="min-w-0 flex-1 text-left">
@@ -556,13 +564,18 @@ export default function KnowledgeBase() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="outline">{catPath(cats, n.categoryId)}</Badge>
                     {splitTags(n.tags).map((t) => (
-                      <button key={t} type="button" onClick={() => setTag(t)}>
+                      <button key={t} type="button"
+                        onClick={(e) => { e.stopPropagation(); setTag(t) }}>
                         <Badge variant="outline">#{t}</Badge>
                       </button>
                     ))}
                     {n.visibility === 'public' && <Badge variant="outline">公共（旧备忘）</Badge>}
                   </div>
-                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-[12.5px] text-faint">
+                  <div onClick={(e) => e.stopPropagation()}
+                    className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-[12.5px] text-faint">
+                    <Button variant="outline" size="sm" onClick={() => navigate(`/notes/${n.id}`)}>
+                      <Eye />查看
+                    </Button>
                     <span>更新 {fmtDateTimeShort(n.updatedAt)}</span>
                     {n.lastVerifiedAt && <span>验证 {fmtDateTimeShort(n.lastVerifiedAt)}</span>}
                     <span className="flex-1" />

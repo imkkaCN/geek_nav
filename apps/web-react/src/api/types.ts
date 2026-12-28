@@ -132,6 +132,9 @@ export interface SkillDto extends OwnedContent {
   content: string
   description: string | null
   sourceUrl: string | null
+  licenseUrl: string | null
+  importHash: string | null
+  importCommit: string | null
   version: string | null
   tags: string | null
 }

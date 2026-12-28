@@ -6,6 +6,6 @@ import { ContentService } from './content.service';
 import { SnapshotsModule } from '../snapshots/snapshots.module';
 @Module({
   imports: [TypeOrmModule.forFeature([Prompt, Skill, Note, NoteCategory, ApiToken, Todo, UserHiddenPublic]), SnapshotsModule],
-  controllers: [ContentController], providers: [ContentService],
+  controllers: [ContentController], providers: [ContentService], exports: [ContentService],
 })
 export class ContentModule {}

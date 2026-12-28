@@ -6,6 +6,7 @@ export * from './personal.entity';
 export * from './nezha.entity';
 export * from './passkey.entity';
 export * from './snapshot.entity';
+export * from './assistant.entity';
 import { User } from './user.entity';
 import { NavGroup, NavItem, Folder, FolderItem, UserHiddenPublic } from './nav.entity';
 import { ApiToken, Note, NoteCategory, Prompt, Server, Skill, Todo } from './content.entity';
@@ -13,5 +14,6 @@ import { AuditLog, ComposeStack, MonitorMetric, MonitorMetric1h, MonitorMetric5m
 import { SiteMeta, UserClick, UserPin, UserPref, UserRecent, UserWallpaper } from './personal.entity';
 import { PasskeyCredential } from './passkey.entity';
 import { ApiSnapshot, IdempotencyRecord } from './snapshot.entity';
+import { AiModelConfig, AiPendingAction } from './assistant.entity';
 import { AlertBinding, AlertConfig, CronTask, DdnsRecord, NotifyChannel, ServiceMonitor } from './nezha.entity';
-export const ENTITIES = [User, NavGroup, NavItem, Folder, FolderItem, UserHiddenPublic, Prompt, Skill, Note, NoteCategory, ApiToken, Todo, Server, UserFeature, UserAvatar, MonitorMetric, MonitorMetric5m, MonitorMetric1h, MonitorRetentionConfig, ServerStatusSummary, ComposeStack, AuditLog, UserPref, UserPin, UserRecent, UserClick, SiteMeta, UserWallpaper, ServiceMonitor, NotifyChannel, AlertConfig, AlertBinding, CronTask, DdnsRecord, PasskeyCredential, ApiSnapshot, IdempotencyRecord];
+export const ENTITIES = [User, NavGroup, NavItem, Folder, FolderItem, UserHiddenPublic, Prompt, Skill, Note, NoteCategory, ApiToken, Todo, Server, UserFeature, UserAvatar, MonitorMetric, MonitorMetric5m, MonitorMetric1h, MonitorRetentionConfig, ServerStatusSummary, ComposeStack, AuditLog, UserPref, UserPin, UserRecent, UserClick, SiteMeta, UserWallpaper, ServiceMonitor, NotifyChannel, AlertConfig, AlertBinding, CronTask, DdnsRecord, PasskeyCredential, ApiSnapshot, IdempotencyRecord, AiModelConfig, AiPendingAction];
