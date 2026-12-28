@@ -24,7 +24,7 @@ export function resolveLocale(mode: LocaleMode): Locale {
 
 const dict = {
   zh: {
-    nav: '导航', monitor: '监控', prompts: '提示词', notes: '备忘', todos: '待办',
+    nav: '导航', monitor: '监控', prompts: '提示词', notes: '知识库', todos: '待办',
     home: '极客导航', settings: '设置', closeSettings: '关闭设置', openMenu: '打开菜单',
     closeMenu: '关闭菜单', account: '账号菜单', profile: '个人中心', myServers: '我的服务器',
     admin: '管理员面板', logout: '退出登录', login: '登录', loginRegister: '登录 / 注册',
@@ -59,7 +59,7 @@ const dict = {
     sslCert: 'SSL 证书', checkType: '检查类型', intervalSec: '检查间隔秒',
   },
   en: {
-    nav: 'Nav', monitor: 'Monitor', prompts: 'Prompts', notes: 'Notes', todos: 'Todos',
+    nav: 'Nav', monitor: 'Monitor', prompts: 'Prompts', notes: 'Knowledge', todos: 'Todos',
     home: 'GeekNav', settings: 'Settings', closeSettings: 'Close settings', openMenu: 'Open menu',
     closeMenu: 'Close menu', account: 'Account menu', profile: 'Profile', myServers: 'My servers',
     admin: 'Admin panel', logout: 'Log out', login: 'Log in', loginRegister: 'Log in / Sign up',

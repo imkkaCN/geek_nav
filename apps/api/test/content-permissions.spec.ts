@@ -17,7 +17,7 @@ function setup() {
     skill: fakeRepo(), note: fakeRepo(), todo: fakeRepo(),
   };
   const hidden = fakeRepo();
-  const svc = new ContentService(repos.prompt as any, repos.skill as any, repos.note as any, repos.todo as any, hidden as any);
+  const svc = new ContentService(repos.prompt as any, repos.skill as any, repos.note as any, repos.todo as any, hidden as any, fakeRepo() as any, fakeRepo() as any);
   return { svc, repos, hidden };
 }
 
@@ -32,9 +32,15 @@ describe('content permissions', () => {
     const mine = await svc.create(kind, user, dtoFor(kind));
     expect(mine.visibility).toBe('private');
     expect(mine.ownerId).toBe(2);
-    const pub = await svc.create(kind, admin, dtoFor(kind, { visibility: 'public' }));
-    expect(pub.visibility).toBe('public');
-    expect(pub.ownerId).toBeNull();
+    if (kind === 'note') {
+      // 知识库条目一律私有，管理员也不能建公共
+      await expect(svc.create(kind, admin, dtoFor(kind, { visibility: 'public' })))
+        .rejects.toMatchObject({ status: 403 });
+    } else {
+      const pub = await svc.create(kind, admin, dtoFor(kind, { visibility: 'public' }));
+      expect(pub.visibility).toBe('public');
+      expect(pub.ownerId).toBeNull();
+    }
   });
 
   it('访客只看公共，登录看公共+自己私有，看不到别人私有', async () => {

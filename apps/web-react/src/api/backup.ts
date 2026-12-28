@@ -1,5 +1,5 @@
 import { fetchGroupsRaw, importNavBatch, type ImportNavGroup } from './nav'
-import { promptsApi, skillsApi, notesApi, todosApi } from './content'
+import { knowledgeApi, promptsApi, skillsApi, notesApi, todosApi } from './content'
 import { serversApi } from './servers'
 import type { AuthUser, NavFolderDto } from './types'
 
@@ -35,7 +35,7 @@ const strip = (rows: Array<Record<string, any>>, fields: string[]) =>
 
 export async function buildBackup(me: AuthUser): Promise<BackupFile> {
   const [groups, prompts, skills, notes, todos, servers] = await Promise.all([
-    fetchGroupsRaw(), promptsApi.list(), skillsApi.list(), notesApi.list(), todosApi.list(),
+    fetchGroupsRaw(), promptsApi.list(), skillsApi.list(), knowledgeApi.listNotes({ full: true }), todosApi.list(),
     serversApi.list().catch(() => []),
   ])
   const mine = <T extends { ownerId: number | null }>(rows: T[]) => rows.filter((r) => r.ownerId === me.id)
@@ -57,7 +57,7 @@ export async function buildBackup(me: AuthUser): Promise<BackupFile> {
     })),
     prompts: strip(mine(prompts) as any, ['title', 'content', 'category', 'tags']),
     skills: strip(mine(skills) as any, ['title', 'content', 'description', 'sourceUrl', 'version', 'tags']),
-    notes: strip(mine(notes) as any, ['title', 'content', 'pinned', 'remindAt']),
+    notes: strip(mine(notes) as any, ['title', 'content', 'pinned', 'remindAt', 'tags', 'lastVerifiedAt', 'sourcePath']),
     todos: strip(mine(todos) as any, ['title', 'description', 'done', 'dueAt', 'priority']),
     // 服务器只导配置元数据，凭据字段（secret/TLS/token）不在响应里、也不会被导出
     servers: servers.map((s) => ({
@@ -174,7 +174,7 @@ export async function importBackup(b: BackupFile, me: AuthUser, onProgress?: (p:
 
   const contentJobs: Array<[string, Array<Record<string, unknown>>, { list: () => Promise<any[]>; create: (i: any) => Promise<unknown> }]> = [
     ['提示词', b.prompts, promptsApi], ['Skill', b.skills, skillsApi],
-    ['备忘', b.notes, notesApi], ['待办', b.todos, todosApi],
+    ['知识库', b.notes, notesApi], ['待办', b.todos, todosApi],
   ]
   for (const [label, rows, api] of contentJobs) {
     if (!rows.length) continue

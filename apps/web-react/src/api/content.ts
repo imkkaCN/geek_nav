@@ -1,5 +1,5 @@
 import { apiFetch, jsonBody } from './client'
-import type { NoteDto, PromptDto, SkillDto, TodoDto, Visibility } from './types'
+import type { ApiTokenDto, NoteCategoryDto, NoteDto, PromptDto, SkillDto, TodoDto, Visibility } from './types'
 
 /** prompts/skills/notes/todos 同构 CRUD 工厂（列表响应为复数键） */
 function resource<T>(path: string, key: string) {
@@ -25,3 +25,39 @@ export const promptsApi = resource<PromptDto>('prompts', 'prompts')
 export const skillsApi = resource<SkillDto>('skills', 'skills')
 export const notesApi = resource<NoteDto>('notes', 'notes')
 export const todosApi = resource<TodoDto>('todos', 'todos')
+
+/** 知识库（notes 升级）：服务端筛选 + 摘要列表，full=1 全文（备份导出） */
+export const knowledgeApi = {
+  listNotes: async (opts: { q?: string; categoryId?: number | 'none'; tag?: string; full?: boolean } = {}) => {
+    const qs = new URLSearchParams()
+    if (opts.q) qs.set('q', opts.q)
+    if (opts.categoryId !== undefined) qs.set('categoryId', String(opts.categoryId))
+    if (opts.tag) qs.set('tag', opts.tag)
+    if (opts.full) qs.set('full', '1')
+    const res = await apiFetch<{ notes: NoteDto[] }>(`/notes${qs.size ? `?${qs}` : ''}`)
+    return res.notes ?? []
+  },
+  listCategories: async () => {
+    const res = await apiFetch<{ categories: NoteCategoryDto[] }>('/notes/categories')
+    return res.categories ?? []
+  },
+  createCategory: (input: { name: string; parentId?: number | null }) =>
+    apiFetch<NoteCategoryDto>('/notes/categories', { method: 'POST', ...jsonBody(input) }),
+  updateCategory: (id: number, input: { name?: string; parentId?: number | null; sort?: number }) =>
+    apiFetch<NoteCategoryDto>(`/notes/categories/${id}`, { method: 'PATCH', ...jsonBody(input) }),
+  removeCategory: (id: number) =>
+    apiFetch<{ ok: true }>(`/notes/categories/${id}`, { method: 'DELETE' }),
+  importNotes: (entries: Array<Record<string, unknown>>) =>
+    apiFetch<{ ok: true; created: number; updated: number; ids: number[] }>(
+      '/notes/import', { method: 'POST', ...jsonBody({ entries }) }),
+}
+
+export const apiTokensApi = {
+  list: async () => {
+    const res = await apiFetch<{ tokens: ApiTokenDto[] }>('/api-tokens')
+    return res.tokens ?? []
+  },
+  create: (input: { name: string; expiresAt?: string }) =>
+    apiFetch<ApiTokenDto & { token: string }>('/api-tokens', { method: 'POST', ...jsonBody(input) }),
+  revoke: (id: number) => apiFetch<{ ok: true }>(`/api-tokens/${id}`, { method: 'DELETE' }),
+}

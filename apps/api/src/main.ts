@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { AppModule } from './app.module';
 import { uploadDir } from './common/uploads';
+import { buildCsp, injectAnalytics } from './common/csp';
 import { PersonalService } from './personal/personal.service';
 
 /**
@@ -14,7 +15,8 @@ import { PersonalService } from './personal/personal.service';
  * 终端 WebSocket /api/terminal/ws 同进程 upgrade 透传，无需 nginx 反代。
  * PUBLIC_DIR 不存在时（本地只跑 API 开发）跳过静态，行为与旧版一致。
  */
-const CSP = "default-src 'self'; script-src 'self' 'sha256-oOLX65HgvLD/a2C1Aa5FXkrRK31bB9oniTOqmAxlhYs='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; media-src 'self' https: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+// CSP：script-src 同源（首帧脚本为外部文件）；统计 env 配置后动态放行其 origin
+const CSP = buildCsp();
 
 // 首帧预置：管理员配置的站名/icon/页脚等随 HTML 一起下发，前端 store 同步读取，
 // 不等 /api/site-meta 返回，避免先闪默认「极客导航」再跳配置站名。
@@ -25,7 +27,7 @@ const SITE_META_KEYS = [
 ];
 const PAGE_LABELS: Record<string, string> = {
   '/login': '登录', '/docker': 'Docker', '/monitor': '监控', '/prompts': '提示词',
-  '/skills': 'Skill', '/notes': '备忘', '/todos': '待办', '/admin': '管理员面板',
+  '/skills': 'Skill', '/notes': '知识库', '/todos': '待办', '/admin': '管理员面板',
   '/profile': '个人中心', '/privacy': '隐私政策', '/terms': '用户协议', '/disclaimer': '免责声明',
 };
 function escapeHtml(value: string): string {
@@ -47,7 +49,7 @@ function renderIndex(template: string, path: string, meta: Record<string, string
     html = html.replace(/<link rel="icon"[^>]*>/,
       `<link rel="icon" href="${escapeHtml(picked.faviconUrl)}" />`);
   }
-  return html;
+  return injectAnalytics(html);
 }
 
 async function bootstrap() {

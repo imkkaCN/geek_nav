@@ -14,5 +14,5 @@ GeekNav 能管理 Docker 与服务器终端，部署时请按高权限面板对�
 ## 报告漏洞
 
 请勿在公开 Issue 中贴密钥、token、服务器地址或可复现的未修复漏洞细节。
-联系作者：imkkaCN（[GitHub](https://github.com/imkkaCN) · [作者主页](https://hexkk.com)），
+联系作者：imkkaCN（[GitHub](https://github.com/imkkaCN) · [作者主页](https://imkka.cn)），
 或公开联系邮箱 support@imkka.cn。

@@ -35,14 +35,32 @@ export class ContentController {
   @Post('skills/:id/hide') @RequireAuth() @HttpCode(200) hideSkill(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.setHidden('skill', me, id, true); }
   @Delete('skills/:id/hide') @RequireAuth() unhideSkill(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.setHidden('skill', me, id, false); }
 
-  @Get('notes') listNotes(@CurrentUser() me: User | null, @Query('q') q?: string) { return this.list('note', 'notes', me, q); }
+  // 知识库：列表默认摘要，full=1 全文（备份导出）；分类/导入路由必须在 notes/:id 之前
+  @Get('notes') async listNotes(@CurrentUser() me: User | null, @Query('q') q?: string,
+    @Query('categoryId') categoryId?: string, @Query('tag') tag?: string, @Query('full') full?: string) {
+    return { notes: await this.content.listNotes(me, { q, categoryId, tag, full: full === '1' }) };
+  }
   @Post('notes/reorder') @RequireAuth() @HttpCode(200) reorderNotes(@CurrentUser() me: User, @Body() dto: D.ContentReorderDto) { return this.content.reorder('note', me, dto.entries); }
+  @Post('notes/import') @RequireAuth() @HttpCode(200) importNotes(@CurrentUser() me: User, @Body() dto: D.ImportNotesDto) { return this.content.importNotes(me, dto.entries as any); }
+  @Get('notes/categories') @RequireAuth() async listNoteCategories(@CurrentUser() me: User) {
+    return { categories: await this.content.listCategories(me) };
+  }
+  @Post('notes/categories') @RequireAuth() createNoteCategory(@CurrentUser() me: User, @Body() dto: D.CreateNoteCategoryDto) { return this.content.createCategory(me, dto); }
+  @Patch('notes/categories/:id') @RequireAuth() updateNoteCategory(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number, @Body() dto: D.UpdateNoteCategoryDto) { return this.content.updateCategory(me, id, dto); }
+  @Delete('notes/categories/:id') @RequireAuth() deleteNoteCategory(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.removeCategory(me, id); }
   @Get('notes/:id') getNote(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number) { return this.content.get('note', me, id); }
   @Post('notes') @RequireAuth() createNote(@CurrentUser() me: User, @Body() dto: D.CreateNoteDto) { return this.content.create('note', me, dto); }
   @Patch('notes/:id') @RequireAuth() updateNote(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number, @Body() dto: D.UpdateNoteDto) { return this.content.update('note', me, id, dto); }
   @Delete('notes/:id') @RequireAuth() deleteNote(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.remove('note', me, id); }
   @Post('notes/:id/hide') @RequireAuth() @HttpCode(200) hideNote(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.setHidden('note', me, id, true); }
   @Delete('notes/:id/hide') @RequireAuth() unhideNote(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.setHidden('note', me, id, false); }
+
+  // API token 管理：只能会话登录操作，token 本身访问这里会被守卫拒绝（scope 只限 notes）
+  @Get('api-tokens') @RequireAuth() async listApiTokens(@CurrentUser() me: User) {
+    return { tokens: await this.content.listApiTokens(me) };
+  }
+  @Post('api-tokens') @RequireAuth() createApiToken(@CurrentUser() me: User, @Body() dto: D.CreateApiTokenDto) { return this.content.createApiToken(me, dto); }
+  @Delete('api-tokens/:id') @RequireAuth() revokeApiToken(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.revokeApiToken(me, id); }
 
   @Get('todos') listTodos(@CurrentUser() me: User | null, @Query('q') q?: string) { return this.list('todo', 'todos', me, q); }
   @Post('todos/reorder') @RequireAuth() @HttpCode(200) reorderTodos(@CurrentUser() me: User, @Body() dto: D.ContentReorderDto) { return this.content.reorder('todo', me, dto.entries); }

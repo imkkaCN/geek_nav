@@ -31,7 +31,7 @@ const StatusPage = lazy(() => import('@/pages/StatusPage'))
 
 const pageLabels: Record<string, string> = {
   '/login': '登录', '/docker': 'Docker', '/monitor': '监控', '/prompts': '提示词',
-  '/skills': 'Skill', '/notes': '备忘', '/todos': '待办', '/admin': '管理员面板',
+  '/skills': 'Skill', '/notes': '知识库', '/todos': '待办', '/admin': '管理员面板',
   '/profile': '个人中心', '/status': '服务状态', '/privacy': '隐私政策', '/terms': '用户协议', '/disclaimer': '免责声明',
 }
 
@@ -65,7 +65,7 @@ function Shell() {
   }, [userId])
   useEffect(() => {
     const brand = siteTitle.trim()
-    const label = pageLabels[location.pathname]
+    const label = pageLabels[location.pathname] ?? (location.pathname.startsWith('/notes/') ? '知识库' : undefined)
     document.title = label ? `${label} · ${brand || '极客导航'}`
       : brand || '极客导航 · GeekNav'
   }, [location.pathname, siteTitle])
@@ -100,6 +100,7 @@ function Shell() {
         <Route path="/prompts" element={<Suspense fallback={null}><PromptsPage /></Suspense>} />
         <Route path="/skills" element={<Suspense fallback={null}><SkillsPage /></Suspense>} />
         <Route path="/notes" element={<Suspense fallback={null}><NotesPage /></Suspense>} />
+        <Route path="/notes/:id" element={<Suspense fallback={null}><NotesPage /></Suspense>} />
         <Route path="/todos" element={<Suspense fallback={null}><TodosPage /></Suspense>} />
         <Route path="/terminal" element={<Navigate to="/docker" replace />} />
         <Route path="/admin" element={<Suspense fallback={null}><AdminPage /></Suspense>} />

@@ -47,11 +47,57 @@ export class Skill extends OwnedContent {
 @Entity({ name: 'notes', comment: '笔记' })
 @Index(['visibility', 'sort'])
 @Index(['ownerId', 'sort'])
+@Index('IDX_notes_owner_category', ['ownerId', 'categoryId'])
+@Index('UQ_notes_owner_source', ['ownerId', 'sourcePath'], { unique: true })
 export class Note extends OwnedContent {
-  @Column({ type: 'varchar', length: 255, comment: '笔记标题' }) title: string;
-  @Column({ type: 'text', comment: '笔记正文' }) content: string;
+  @Column({ type: 'varchar', length: 255, comment: '条目标题' }) title: string;
+  @Column({ type: 'text', comment: '条目正文(Markdown)' }) content: string;
   @Column({ type: 'tinyint', width: 1, default: 0, comment: '是否置顶(1是/0否)' }) pinned: boolean;
   @Column({ name: 'remind_at', type: 'datetime', precision: 6, nullable: true, comment: '提醒时间' }) remindAt: Date | null;
+  /** 知识库分类（note_categories.id），空=未分类；分类删除时置空不删条目 */
+  @Column({ name: 'category_id', type: 'int', nullable: true, comment: '知识库分类ID(空为未分类)' }) categoryId: number | null;
+  @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
+  /** 知识会过期：最后一次人工/Agent 核实内容仍正确的时间 */
+  @Column({ name: 'last_verified_at', type: 'datetime', precision: 6, nullable: true, comment: '最后验证时间' }) lastVerifiedAt: Date | null;
+  /** 导入来源路径（owner 内唯一），批量导入按它去重更新；手动建的条目为空 */
+  @Column({ name: 'source_path', type: 'varchar', length: 191, nullable: true, comment: '导入来源路径(owner内唯一)' }) sourcePath: string | null;
+}
+
+/**
+ * 知识库分类树：照抄文件夹模型（parent_id 自引用、深度上限 10、防环、空分类合法），
+ * 但独立成表——folders 绑导航分组语义，硬塞会互相污染。分类一律私有（owner 隔离），无公共概念。
+ */
+@Entity({ name: 'note_categories', comment: '知识库分类' })
+@Index('IDX_note_categories_owner_parent', ['ownerId', 'parentId', 'sort'])
+export class NoteCategory {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ name: 'owner_id', type: 'int', comment: '所有者用户ID' }) ownerId: number;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'owner_id' }) owner: User;
+  @Column({ name: 'parent_id', type: 'int', nullable: true, comment: '父分类ID(空为根层)' }) parentId: number | null;
+  @Column({ type: 'varchar', length: 128, comment: '分类名称' }) name: string;
+  @Column({ type: 'int', default: 0, comment: '排序值(升序)' }) sort: number;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
+}
+
+/**
+ * API token（给 Muse 等外部工具沉淀知识用）：只存 SHA-256 哈希，明文创建时只回一次。
+ * scope 固定 notes:read/notes:write，守卫层严格限定只能访问 notes 接口，其他接口一律拒绝。
+ */
+@Entity({ name: 'api_tokens', comment: 'API令牌(仅知识库读写)' })
+@Index('UQ_api_tokens_hash', ['tokenHash'], { unique: true })
+@Index(['ownerId'])
+export class ApiToken {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ name: 'owner_id', type: 'int', comment: '所有者用户ID' }) ownerId: number;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'owner_id' }) owner: User;
+  @Column({ type: 'varchar', length: 128, comment: '令牌名称' }) name: string;
+  @Column({ name: 'token_hash', type: 'varchar', length: 64, select: false, comment: '令牌SHA-256哈希' }) tokenHash: string;
+  @Column({ type: 'varchar', length: 64, default: 'notes:read,notes:write', comment: '权限范围(逗号分隔)' }) scopes: string;
+  @Column({ name: 'expires_at', type: 'datetime', precision: 6, nullable: true, comment: '过期时间(空为不过期)' }) expiresAt: Date | null;
+  @Column({ name: 'last_used_at', type: 'datetime', precision: 6, nullable: true, comment: '最后使用时间' }) lastUsedAt: Date | null;
+  @Column({ name: 'revoked_at', type: 'datetime', precision: 6, nullable: true, comment: '吊销时间(非空即失效)' }) revokedAt: Date | null;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
 }
 
 export type TodoPriority = 'low' | 'normal' | 'high';

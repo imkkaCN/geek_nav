@@ -136,9 +136,36 @@ export interface SkillDto extends OwnedContent {
   tags: string | null
 }
 export interface NoteDto extends OwnedContent {
-  content: string
+  /** 列表摘要模式下无 content，只有 excerpt；详情/full=1 才有全文 */
+  content?: string
+  excerpt?: string
   pinned: boolean
   remindAt: string | null
+  categoryId: number | null
+  tags: string | null
+  lastVerifiedAt: string | null
+  sourcePath: string | null
+}
+export interface NoteCategoryDto {
+  id: number
+  ownerId: number
+  parentId: number | null
+  name: string
+  sort: number
+  noteCount: number
+  children: NoteCategoryDto[]
+  createdAt: string
+  updatedAt: string
+}
+export interface ApiTokenDto {
+  id: number
+  ownerId: number
+  name: string
+  scopes: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string
 }
 export interface TodoDto extends OwnedContent {
   description: string | null

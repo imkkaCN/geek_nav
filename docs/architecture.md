@@ -29,7 +29,7 @@ SQLite（默认）/ MySQL（可选）──┘   内置 Redis / 外部 Redis（�
 
 - `auth`：本地登录（邮箱密码 / 邮箱验证码 / Google / GitHub / Passkey）或 OIDC 单点登录（四项参数齐全才启用）；OAuth 出站可走 `OAUTH_PROXY_URL`
 - `nav`：分组/文件夹/链接、公共与私有隔离、状态探测、图标处理
-- `content`：提示词 / Skill / 备忘 / 待办
+- `content`：提示词 / Skill / 知识库 / 待办
 - `servers`：Agent 反连（默认）/ SSH 接入、能力分级、凭据加密存储
 - `ops`：Docker 容器/Compose 管理、终端、审计、监控采集与保留
 - `nezha`：服务器/服务监控、告警、公开状态页

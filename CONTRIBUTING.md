@@ -44,4 +44,4 @@ npm run build          # 前后端构建
 
 ## 作者
 
-imkkaCN · [GitHub](https://github.com/imkkaCN) · [作者主页](https://hexkk.com)
+imkkaCN · [GitHub](https://github.com/imkkaCN) · [作者主页](https://imkka.cn)

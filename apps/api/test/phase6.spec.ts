@@ -187,9 +187,9 @@ describe('phase6 SEED_MODE 种子策略', () => {
     expect(groups.rows.length).toBe(1);
     expect(groups.rows[0].icon).toBeFalsy(); // 默认分组图标不外链，前端显示 lucide
     expect(folders.rows.length).toBe(16); // 常用网站 16 文件夹
-    expect(items.rows.length).toBe(225); // 225 站，图标本地 /nav-icons/
+    expect(items.rows.length).toBe(219); // 219 站，图标本地 /nav-icons/
     expect(items.rows.every((i: any) => i.iconUrl?.startsWith('/nav-icons/'))).toBe(true);
-    expect(folderItems.rows.length).toBe(225);
+    expect(folderItems.rows.length).toBe(219);
     expect(meta.rows.find((m: any) => m.key === 'seededCommonSites')?.value).toBe('1');
     await on.onApplicationBootstrap();
     expect(groups.rows.length).toBe(1); // 不重种

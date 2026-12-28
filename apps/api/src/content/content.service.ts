@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { HiddenTarget, Note, Prompt, Skill, Todo, User, UserHiddenPublic, Visibility } from '../entities';
+import { randomBytes } from 'crypto';
+import { ApiToken, HiddenTarget, Note, NoteCategory, Prompt, Skill, Todo, User, UserHiddenPublic, Visibility } from '../entities';
+import { sha256Hex } from '../common/crypto';
 import { ContentReorderEntry } from './dto';
 
 export type ContentKind = 'prompt' | 'skill' | 'note' | 'todo';
@@ -21,6 +23,8 @@ export class ContentService {
     @InjectRepository(Note) private notes: Repository<Note>,
     @InjectRepository(Todo) private todos: Repository<Todo>,
     @InjectRepository(UserHiddenPublic) private hidden: Repository<UserHiddenPublic>,
+    @InjectRepository(NoteCategory) private categories: Repository<NoteCategory>,
+    @InjectRepository(ApiToken) private apiTokens: Repository<ApiToken>,
   ) {}
 
   private repo(kind: ContentKind): Repository<any> {
@@ -47,7 +51,7 @@ export class ContentService {
     const out: Record<string, any> = {};
     for (const [k, v] of Object.entries(dto)) {
       if (v === undefined || k === 'visibility') continue;
-      if (k === 'remindAt' || k === 'dueAt') out[k] = v ? new Date(v) : null;
+      if (k === 'remindAt' || k === 'dueAt' || k === 'lastVerifiedAt') out[k] = v ? new Date(v) : null;
       else if (k === 'title') out[k] = String(v).trim();
       else out[k] = v === '' ? null : v;
     }
@@ -88,6 +92,10 @@ export class ContentService {
 
   async create(kind: ContentKind, user: User, dto: Record<string, any>) {
     const visibility: Visibility = dto.visibility ?? 'private';
+    // 知识库条目含家庭实验室等私有细节：一律私有，去掉公共切换（存量公共条目可转私有，不可新建/转公共）
+    if (kind === 'note' && visibility === 'public')
+      throw new ForbiddenException('知识库条目只能私有，不能设为公共');
+    if (kind === 'note') await this.assertNoteRefs(user, dto);
     this.assertCanCreateVisibility(user, visibility);
     const ownerId = visibility === 'public' ? null : user.id;
     const repo = this.repo(kind);
@@ -98,6 +106,9 @@ export class ContentService {
   async update(kind: ContentKind, user: User, id: number, dto: Record<string, any>) {
     const row = await this.getVisible(kind, user, id);
     this.assertCanManage(row, user);
+    if (kind === 'note' && dto.visibility === 'public')
+      throw new ForbiddenException('知识库条目只能私有，不能设为公共');
+    if (kind === 'note') await this.assertNoteRefs(user, dto, id);
     if (dto.visibility && dto.visibility !== row.visibility) {
       this.assertCanCreateVisibility(user, dto.visibility);
       row.visibility = dto.visibility;
@@ -138,5 +149,240 @@ export class ContentService {
       await this.hidden.delete({ userId: user.id, targetType, targetId: id });
     }
     return { ok: true, hidden: hide };
+  }
+
+  /* ================= 知识库（notes 升级） ================= */
+
+  /** 笔记引用校验：分类必须归本人；sourcePath 在本人范围内唯一 */
+  private async assertNoteRefs(user: User, dto: Record<string, any>, selfId?: number) {
+    if (dto.categoryId != null) {
+      const cat = await this.categories.findOne({ where: { id: dto.categoryId } });
+      if (!cat || cat.ownerId !== user.id) throw new BadRequestException('分类不存在');
+    }
+    if (dto.sourcePath) {
+      const exist = await this.notes.findOne({ where: { ownerId: user.id, sourcePath: dto.sourcePath } });
+      if (exist && exist.id !== selfId) throw new BadRequestException('sourcePath 已存在，请用导入接口更新');
+    }
+  }
+
+  private noteSummary(row: any) {
+    const { content, ...rest } = row;
+    const plain = String(content ?? '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[#>*`_~|[\]()!-]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    return { ...rest, excerpt: plain.slice(0, 200) };
+  }
+
+  /**
+   * 知识库列表：服务端筛选 categoryId（数字/ none 未分类）/ tag / q。
+   * 默认只回摘要（excerpt），full=1 回全文（备份导出用，兼容旧路径）。
+   * 可见范围与 list 一致：公共 + 自己私有 - 个人隐藏。
+   */
+  async listNotes(user: User | null, opts: { q?: string; categoryId?: string; tag?: string; full?: boolean } = {}) {
+    let rows = await this.list('note', user, opts.q);
+    if (opts.categoryId === 'none') rows = rows.filter((r: any) => r.categoryId == null);
+    else if (opts.categoryId) {
+      const cid = parseInt(opts.categoryId, 10);
+      // 选父分类时含全部子分类条目
+      const ids = new Set<number>([cid]);
+      if (user) {
+        const cats = await this.categories.find({ where: { ownerId: user.id } });
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const c of cats)
+            if (c.parentId != null && ids.has(c.parentId) && !ids.has(c.id)) { ids.add(c.id); grew = true; }
+        }
+      }
+      rows = rows.filter((r: any) => r.categoryId != null && ids.has(r.categoryId));
+    }
+    if (opts.tag?.trim()) {
+      const tag = opts.tag.trim().toLowerCase();
+      rows = rows.filter((r: any) =>
+        String(r.tags ?? '').split(/[,，、\s]+/).some((t: string) => t.trim().toLowerCase() === tag));
+    }
+    return opts.full ? rows : rows.map((r: any) => this.noteSummary(r));
+  }
+
+  /* ---- 分类树 ---- */
+  private async ownCategories(user: User): Promise<NoteCategory[]> {
+    return this.categories.find({ where: { ownerId: user.id }, order: { sort: 'ASC', id: 'ASC' } });
+  }
+  private async getOwnCategory(user: User, id: number): Promise<NoteCategory> {
+    const cat = await this.categories.findOne({ where: { id } });
+    if (!cat || cat.ownerId !== user.id) throw new NotFoundException('分类不存在');
+    return cat;
+  }
+  /** 节点深度（根=1）；同时防环：链上出现重复即报错 */
+  private depthOf(cat: NoteCategory, byId: Map<number, NoteCategory>): number {
+    let depth = 1;
+    const seen = new Set<number>([cat.id]);
+    let cur = cat;
+    while (cur.parentId != null) {
+      if (seen.has(cur.parentId)) throw new BadRequestException('分类树存在环');
+      seen.add(cur.parentId);
+      const parent = byId.get(cur.parentId);
+      if (!parent) break;
+      depth++;
+      cur = parent;
+    }
+    return depth;
+  }
+  private subtreeHeight(cat: NoteCategory, all: NoteCategory[]): number {
+    const kids = all.filter((c) => c.parentId === cat.id);
+    return kids.length ? 1 + Math.max(...kids.map((k) => this.subtreeHeight(k, all))) : 1;
+  }
+  private async assertCategoryParent(user: User, parentId: number | null, self?: NoteCategory) {
+    if (parentId == null) return;
+    const parent = await this.getOwnCategory(user, parentId);
+    const all = await this.ownCategories(user);
+    const byId = new Map(all.map((c) => [c.id, c]));
+    if (self) {
+      // 不能挂到自己或自己的子孙下（防环）
+      let cur: NoteCategory | undefined = parent;
+      const seen = new Set<number>();
+      while (cur) {
+        if (cur.id === self.id) throw new BadRequestException('不能把分类移动到自己或子分类下');
+        if (seen.has(cur.id)) throw new BadRequestException('分类树存在环');
+        seen.add(cur.id);
+        cur = cur.parentId != null ? byId.get(cur.parentId) : undefined;
+      }
+      if (this.depthOf(parent, byId) + this.subtreeHeight(self, all) > 10)
+        throw new BadRequestException('分类层级不能超过 10 层');
+    } else if (this.depthOf(parent, byId) >= 10) {
+      throw new BadRequestException('分类层级不能超过 10 层');
+    }
+  }
+
+  async listCategories(user: User) {
+    const all = await this.ownCategories(user);
+    const notes = await this.notes.find({ where: { ownerId: user.id } });
+    const counts = new Map<number, number>();
+    for (const n of notes) if (n.categoryId != null) counts.set(n.categoryId, (counts.get(n.categoryId) ?? 0) + 1);
+    type Node = NoteCategory & { noteCount: number; children: Node[] };
+    const nodes = new Map<number, Node>(all.map((c) => [c.id, { ...c, noteCount: counts.get(c.id) ?? 0, children: [] }]));
+    const roots: Node[] = [];
+    for (const node of nodes.values()) {
+      const parent = node.parentId != null ? nodes.get(node.parentId) : undefined;
+      if (parent) parent.children.push(node);
+      else roots.push(node); // 孤儿兜底到根层不丢数据
+    }
+    const sortTree = (list: Node[]) => {
+      list.sort((a, b) => a.sort - b.sort || a.id - b.id);
+      list.forEach((n) => sortTree(n.children));
+    };
+    sortTree(roots);
+    return roots;
+  }
+
+  async createCategory(user: User, dto: { name: string; parentId?: number | null }) {
+    const parentId = dto.parentId ?? null;
+    await this.assertCategoryParent(user, parentId);
+    const siblings = (await this.ownCategories(user)).filter((c) => (c.parentId ?? null) === parentId);
+    const sort = siblings.length ? Math.max(...siblings.map((c) => c.sort)) + 1 : 0;
+    return this.categories.save(this.categories.create({
+      ownerId: user.id, parentId, name: dto.name.trim(), sort,
+    }));
+  }
+
+  async updateCategory(user: User, id: number, dto: { name?: string; parentId?: number | null; sort?: number }) {
+    const cat = await this.getOwnCategory(user, id);
+    if (dto.parentId !== undefined && dto.parentId !== cat.parentId) {
+      await this.assertCategoryParent(user, dto.parentId, cat);
+      cat.parentId = dto.parentId;
+    }
+    if (dto.name !== undefined) cat.name = dto.name.trim();
+    if (dto.sort !== undefined) cat.sort = dto.sort;
+    return this.categories.save(cat);
+  }
+
+  async removeCategory(user: User, id: number) {
+    const cat = await this.getOwnCategory(user, id);
+    const all = await this.ownCategories(user);
+    // 子分类提升到上一层，条目变未分类，都不丢数据
+    for (const child of all.filter((c) => c.parentId === id)) {
+      child.parentId = cat.parentId ?? null;
+      await this.categories.save(child);
+    }
+    const notes = await this.notes.find({ where: { ownerId: user.id, categoryId: id } });
+    for (const n of notes) { n.categoryId = null; await this.notes.save(n); }
+    await this.categories.remove(cat);
+    return { ok: true };
+  }
+
+  /** 按路径找/建分类链（如 基础设施/家庭服务器），同父同名复用 */
+  private async ensureCategoryPath(user: User, path: string): Promise<number | null> {
+    const parts = path.split('/').map((s) => s.trim()).filter(Boolean);
+    if (!parts.length) return null;
+    if (parts.length > 10) throw new BadRequestException('分类路径不能超过 10 层');
+    let parentId: number | null = null;
+    for (const name of parts.slice(0, 10)) {
+      const all = await this.ownCategories(user);
+      const exist = all.find((c) => (c.parentId ?? null) === parentId && c.name === name);
+      if (exist) { parentId = exist.id; continue; }
+      const created = await this.createCategory(user, { name: name.slice(0, 128), parentId });
+      parentId = created.id;
+    }
+    return parentId;
+  }
+
+  /* ---- 批量导入（sourcePath 去重更新） ---- */
+  async importNotes(user: User, entries: Array<Record<string, any>>) {
+    let created = 0; let updated = 0;
+    const ids: number[] = [];
+    for (const e of entries) {
+      const categoryId = e.categoryPath ? await this.ensureCategoryPath(user, String(e.categoryPath)) : undefined;
+      const exist = await this.notes.findOne({ where: { ownerId: user.id, sourcePath: e.sourcePath } });
+      const fields: Record<string, any> = {
+        title: String(e.title).trim(), content: e.content,
+        tags: e.tags ? String(e.tags) : null,
+        pinned: !!e.pinned,
+        lastVerifiedAt: e.lastVerifiedAt ? new Date(e.lastVerifiedAt) : new Date(),
+        sourcePath: e.sourcePath,
+      };
+      if (categoryId !== undefined) fields.categoryId = categoryId;
+      if (exist) {
+        Object.assign(exist, fields, { visibility: 'private' as Visibility, ownerId: user.id });
+        await this.notes.save(exist);
+        updated++; ids.push(exist.id);
+      } else {
+        const max = (await this.notes.maximum('sort', { ownerId: user.id })) ?? -1;
+        const row = await this.notes.save(this.notes.create({
+          ...fields, categoryId: categoryId ?? null,
+          visibility: 'private' as Visibility, ownerId: user.id, sort: max + 1,
+        } as Partial<Note>));
+        created++; ids.push(row.id);
+      }
+    }
+    return { ok: true, created, updated, ids };
+  }
+
+  /* ---- API token（仅 notes 读写） ---- */
+  private tokenView(t: ApiToken) {
+    const { tokenHash: _hash, ...rest } = t as any;
+    return rest;
+  }
+  async listApiTokens(user: User) {
+    const rows = await this.apiTokens.find({ where: { ownerId: user.id }, order: { id: 'DESC' } });
+    return rows.map((t) => this.tokenView(t));
+  }
+  async createApiToken(user: User, dto: { name: string; expiresAt?: string }) {
+    const plain = `gk_${randomBytes(32).toString('base64url')}`;
+    const row = await this.apiTokens.save(this.apiTokens.create({
+      ownerId: user.id, name: dto.name.trim(),
+      tokenHash: sha256Hex(plain),
+      scopes: 'notes:read,notes:write',
+      expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+      lastUsedAt: null, revokedAt: null,
+    }));
+    // 明文只在这一次响应里出现，库里只有哈希
+    return { ...this.tokenView(row), token: plain };
+  }
+  async revokeApiToken(user: User, id: number) {
+    const row = await this.apiTokens.findOne({ where: { id } });
+    if (!row || row.ownerId !== user.id) throw new NotFoundException('令牌不存在');
+    if (!row.revokedAt) { row.revokedAt = new Date(); await this.apiTokens.save(row); }
+    return { ok: true };
   }
 }

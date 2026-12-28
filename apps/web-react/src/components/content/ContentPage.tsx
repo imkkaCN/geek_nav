@@ -39,7 +39,7 @@ interface Row {
 const META: Record<ContentKind, { title: string; desc: string; noun: string; hiddenType: string }> = {
   prompts: { title: '提示词', desc: '常用 AI 提示词收藏、分类与一键复制。', noun: '提示词', hiddenType: 'prompt' },
   skills: { title: 'Skill', desc: 'Muse 技能清单、说明与来源。', noun: 'Skill', hiddenType: 'skill' },
-  notes: { title: '备忘', desc: '随手记与长期备忘，置顶重要的事。', noun: '备忘', hiddenType: 'note' },
+  notes: { title: '知识库', desc: '分类、标签与 Markdown 条目。', noun: '条目', hiddenType: 'note' },
   todos: { title: '待办', desc: '待办事项、优先级与截止时间。', noun: '待办', hiddenType: 'todo' },
 }
 const APIS = { prompts: promptsApi, skills: skillsApi, notes: notesApi, todos: todosApi }

@@ -1,8 +1,8 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException, createParamDecorator } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Optional, SetMetadata, UnauthorizedException, createParamDecorator } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '../entities';
+import { ApiToken, User } from '../entities';
 import { RedisService } from '../redis/redis.service';
 import { sha256Hex } from './crypto';
 
@@ -17,7 +17,8 @@ export const SessionHash = createParamDecorator((_d: unknown, ctx: ExecutionCont
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private reflector: Reflector, private redis: RedisService,
-    @InjectRepository(User) private users: Repository<User>) {}
+    @InjectRepository(User) private users: Repository<User>,
+    @Optional() @InjectRepository(ApiToken) private apiTokens?: Repository<ApiToken>) {}
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
     req.user = null;
@@ -27,6 +28,29 @@ export class AuthGuard implements CanActivate {
     if (token) {
       const uid = await this.redis.get(`sess:${sha256Hex(token)}`); // 键为 token 哈希，不存明文
       if (uid) req.user = (await this.users.findOne({ where: { id: parseInt(uid, 10) } })) ?? null;
+    }
+    // API token（Bearer）：只给知识库沉淀用，scope 严格限定 notes 接口。
+    // 带了 Bearer 就必须有效（无效/吊销/过期直接 401，不降级访客）；访问 notes 以外一律 403，
+    // 包括 api-tokens 管理接口本身（防 token 自我增殖）。会话已登录时不走 token。
+    const authz = String(req.headers?.authorization ?? '');
+    if (!req.user && /^Bearer\s+/i.test(authz)) {
+      const plain = authz.replace(/^Bearer\s+/i, '').trim();
+      const row = plain && this.apiTokens
+        ? await this.apiTokens.findOne({ where: { tokenHash: sha256Hex(plain) } })
+        : null;
+      if (!row || row.revokedAt || (row.expiresAt && new Date(row.expiresAt).getTime() <= Date.now()))
+        throw new UnauthorizedException('API token 无效或已过期');
+      const path = String(req.path ?? req.url ?? '').split('?')[0].replace(/^\/api(?=\/|$)/, '');
+      const method = String(req.method ?? 'GET').toUpperCase();
+      const scopes = String(row.scopes ?? '').split(',').map((x) => x.trim());
+      const need = method === 'GET' ? 'notes:read' : 'notes:write';
+      if (!/^\/notes(\/|$)/.test(path) || !scopes.includes(need))
+        throw new ForbiddenException('API token 只能访问知识库接口');
+      req.user = (await this.users.findOne({ where: { id: row.ownerId } })) ?? null;
+      if (!req.user) throw new UnauthorizedException('API token 无效或已过期');
+      req.apiTokenId = row.id;
+      row.lastUsedAt = new Date();
+      await this.apiTokens?.save(row);
     }
     const roles = this.reflector.getAllAndOverride<string[]>('roles', [ctx.getHandler(), ctx.getClass()]);
     const requireAuth = this.reflector.getAllAndOverride<boolean>('requireAuth', [ctx.getHandler(), ctx.getClass()]);

@@ -26,7 +26,7 @@ const LOCAL = 'http://localhost:8080/bop/paymentOrder?workflowCode=OP044&instanc
 
 describe('URL 校验放宽（不探活）', () => {
   it('localhost / 内网 IP / 无后缀主机名可保存，javascript: 仍拒绝', async () => {
-    for (const url of [LOCAL, 'http://192.168.9.12:3002/', 'http://nas:5001/', 'https://example.com/a']) {
+    for (const url of [LOCAL, 'http://192.168.1.12:3002/', 'http://nas:5001/', 'https://example.com/a']) {
       const dto = plainToInstance(CreateItemDto, { groupId: 1, title: 't', url });
       expect((await validate(dto)).filter((e) => e.property === 'url')).toEqual([]);
     }
@@ -49,7 +49,7 @@ describe('批量导入 importNav', () => {
         name: '书签栏',
         items: [
           { title: '本地审批', url: LOCAL },
-          { title: '内网导航', url: 'http://192.168.9.12:3002/' },
+          { title: '内网导航', url: 'http://192.168.1.12:3002/' },
           { title: '重复', url: LOCAL },
           { title: '坏链接', url: 'javascript:alert(1)' },
           { title: '普通站', url: 'https://example.com/' },

@@ -26,7 +26,7 @@ export default function BackupPanel({ embedded = false }: { embedded?: boolean }
     if (!pending) return ''
     const c = backupCounts(pending)
     if (pendingKind === 'bookmarks') return `分组 ${c.groups} · 链接 ${c.items} · 文件夹 ${c.folders}`
-    return `分组 ${c.groups} · 链接 ${c.items} · 文件夹 ${c.folders} · 提示词 ${c.prompts} · Skill ${c.skills} · 备忘 ${c.notes} · 待办 ${c.todos} · 服务器 ${c.servers}`
+    return `分组 ${c.groups} · 链接 ${c.items} · 文件夹 ${c.folders} · 提示词 ${c.prompts} · Skill ${c.skills} · 知识库 ${c.notes} · 待办 ${c.todos} · 服务器 ${c.servers}`
   }, [pending, pendingKind])
 
   async function exportBackup() {
@@ -78,7 +78,7 @@ export default function BackupPanel({ embedded = false }: { embedded?: boolean }
     <section className={embedded ? "flex flex-col items-start gap-[9px]" : "nav-card-surface flex flex-col items-start gap-[9px] p-4"}>
       {!embedded && <h2 className="text-[17px] font-semibold">导入 / 导出</h2>}
       <p className="text-[13.5px] leading-[1.7] text-muted-foreground">
-        导出自己的私有导航（分组/链接/文件夹）、提示词/Skill/备忘/待办与服务器配置为 JSON 备份。
+        导出自己的私有导航（分组/链接/文件夹）、提示词/Skill/知识库/待办与服务器配置为 JSON 备份。
         <strong className="text-foreground">服务器凭据（密码/私钥/TLS 证书/agent token）不会导出</strong>，
         导入后需重新填写；公共内容不导出。
         导入一律建为私有，同名分组复用、同组同链接与同名服务器自动跳过。

@@ -7801,7 +7801,7 @@
  },
  "更新": {
   "de": "Aktualisieren",
-  "en": "Update",
+  "en": "Updated",
   "es": "Actualizar",
   "fr": "Mettre à jour",
   "ja": "更新",
@@ -8761,7 +8761,7 @@
  },
  "标签": {
   "de": "Tag",
-  "en": "Tag",
+  "en": "Tags",
   "es": "Etiqueta",
   "fr": "Étiquette",
   "ja": "タグ",
@@ -13608,5 +13608,86 @@
   "ko": "아직 내용이 없습니다",
   "pt": "Ainda nada aqui",
   "ru": "Пока пусто"
+ },
+ "知识库": {
+  "en": "Knowledge Base"
+ },
+ "新建分类": {
+  "en": "New category"
+ },
+ "新建条目": {
+  "en": "New entry"
+ },
+ "全部条目": {
+  "en": "All entries"
+ },
+ "搜索知识库…": {
+  "en": "Search knowledge base…"
+ },
+ "条目标题": {
+  "en": "Entry title"
+ },
+ "编辑条目": {
+  "en": "Edit entry"
+ },
+ "删除条目": {
+  "en": "Delete entry"
+ },
+ "删除分类": {
+  "en": "Delete category"
+ },
+ "编辑分类": {
+  "en": "Edit category"
+ },
+ "上级分类": {
+  "en": "Parent category"
+ },
+ "分类名称": {
+  "en": "Category name"
+ },
+ "最后核实": {
+  "en": "Last verified"
+ },
+ "目录": {
+  "en": "Contents"
+ },
+ "返回知识库": {
+  "en": "Back to knowledge base"
+ },
+ "转为私有": {
+  "en": "Make private"
+ },
+ "公开（历史）": {
+  "en": "Public (legacy)"
+ },
+ "API 令牌": {
+  "en": "API tokens"
+ },
+ "创建令牌": {
+  "en": "Create token"
+ },
+ "吊销": {
+  "en": "Revoke"
+ },
+ "已吊销": {
+  "en": "Revoked"
+ },
+ "复制令牌": {
+  "en": "Copy token"
+ },
+ "我已保存": {
+  "en": "Saved"
+ },
+ "令牌名称": {
+  "en": "Token name"
+ },
+ "分类、标签与 Markdown 条目，沉淀基础设施、部署运维与故障手册。条目一律私有。": {
+  "en": "Categories, tags and Markdown entries for infrastructure, operations and troubleshooting. Entries are always private."
+ },
+ "条目一律私有，不提供公开切换。": {
+  "en": "Entries are always private; there is no public toggle."
+ },
+ "还没有条目": {
+  "en": "No entries yet"
  }
 }

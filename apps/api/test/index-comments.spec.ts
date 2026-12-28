@@ -110,7 +110,7 @@ describe('IndexAndComments migration', () => {
       expect(src).toContain('1736000000000-IndexAndComments');
       expect(src.indexOf('MonitorRetention1735900000000]')).toBe(-1);
       // 后续迁移接在本迁移之后，顺序不变（…AlertBindings → AgentDockerByCapability）
-      expect(src.indexOf('MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000, FolderParent1737600000000]'))
+      expect(src.indexOf('MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000, FolderParent1737600000000, KnowledgeBase1737700000000]'))
         .toBeGreaterThan(-1);
     }
   });
@@ -123,7 +123,7 @@ describe('迁移定义与实体元数据逐列对账', () => {
       entities: ENTITIES,
     } as any);
     await (ds as any).buildMetadatas();
-    expect(ds.entityMetadatas).toHaveLength(33); // +alert_bindings（1736400000000）+passkey_credentials（1737000000000）
+    expect(ds.entityMetadatas).toHaveLength(35); // +alert_bindings+passkey_credentials+note_categories/api_tokens（1737700000000）
     // 本迁移之后的列不在 COLUMN_DEFS 里（表.列限定，避免 description/icon_url 等同名列误跳）：
     // AgentReverse 1736100000000 加 7 列 + AgentReverse2 1736200000000 加 2 列（agent-reverse.spec 对账），
     // GlobalAlertSwitch/ServiceRecentChecks/FolderDescription/ServiceIcon/CollapsedGroups/AuthProviders 各加列；
@@ -135,14 +135,18 @@ describe('迁移定义与实体元数据逐列对账', () => {
       'alert_configs.server_global_enabled', 'alert_configs.service_global_enabled',
       'service_monitors.recent_checks', 'service_monitors.icon_url', 'service_monitors.is_public', 'service_monitors.hourly_checks', 'service_monitors.group_name', 'service_monitors.sort_order',
       'folders.description', 'folders.parent_id', 'user_prefs.collapsed_group_ids', 'users.github_id', 'users.status_slug',
+      'notes.category_id', 'notes.tags', 'notes.last_verified_at', 'notes.source_path',
     ]);
     const COMMENT_OVERRIDES: Record<string, string> = {
       'servers.conn_type': '连接类型(agent反连/ssh/docker_tcp_tls/docker_socket)',
       // AlertBindings 迁移加 email 类型后改写注释
       'notify_channels.type': '渠道类型(webhook/bark/telegram/email)',
       'notify_channels.url': '渠道地址(webhook/bark基址/telegram chat_id/email收件邮箱)',
+      // KnowledgeBase 改名：备忘 -> 知识库条目
+      'notes.title': '条目标题',
+      'notes.content': '条目正文(Markdown)',
     };
-    const LATER_TABLES = new Set(['alert_bindings', 'passkey_credentials']);
+    const LATER_TABLES = new Set(['alert_bindings', 'passkey_credentials', 'note_categories', 'api_tokens']);
     let colCount = 0;
     for (const m of ds.entityMetadatas) {
       if (LATER_TABLES.has(m.tableName)) continue;
