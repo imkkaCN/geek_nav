@@ -14,31 +14,31 @@
 [![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.md)
 [![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.md)
 
-Selbst gehostetes Navigationspanel für Server & NAS mit Docker-Verwaltung und Monitoring – deine Browser-Startseite.
-
-> [!IMPORTANT]
-> Wird für Open Source vorbereitet; das Repository ist noch nicht öffentlich, Funktionen/Deployment können sich je Version ändern.
+Selbst gehostete Navigation, bei der KI deine Sammlung verwaltet (Lesezeichen / Prompts / Skills / Todos / Wissensbasis) – inklusive Server- und Docker-Monitoring.
 
 🌐 Live-Demo: [nav.imkka.cn](https://nav.imkka.cn) · [Öffentliche Statusseite](https://nav.imkka.cn/status/imkka)
 
 ## 😎 Funktionen
 
-- 🍉 Schwarz-weiße UI, hell/dunkel, mobiltauglich
-- 🧭 Gruppen + Ordner, Ziehen zum Sortieren, lang drücken zum Bearbeiten
-- 🔀 LAN- / WAN-Doppeladressen, Umschalten mit einem Klick
-- 🌐 Öffentliche + private Ressourcen, Mehrbenutzer-Isolation
-- 🔍 Websuche, Lesezeichen importieren
-- 🐳 Docker-Verwaltung: Start/Stopp, Logs, Terminal, Deployment
-- 📈 Server- & Service-Monitoring, Alarme, öffentliche Statusseite
-- 🤖 Agent mit Rückverbindung oder SSH, Ein-Befehl-Installation
-- 🧩 Prompts / Skills / Notizen / Todos
-- 🔐 Lokale Anmeldung oder OIDC SSO, 9 UI-Sprachen
+- 🤖 **KI verwaltet deine Sammlung**: drei Wege, wähle einen – Einfüge-Import (Chat-KI, kostenlos, kein Token), integrierter Assistent (eigener Modell-Key, Chat auf der Seite), Token + Skill (Muse / Trae und andere KI-Tools lesen und schreiben direkt)
+- 🛟 **Falsch sortiert? Wiederherstellen**: automatischer Snapshot vor Massen-Schreibvorgängen, Wiederherstellung mit einem Klick; idempotenter Import, Wiederholen erzeugt keine Duplikate; das Token erreicht nur die fünf Sammlungen, nie den Server
+- 🧩 **Fünf Sammlungen auf einer Seite**: Lesezeichen / Prompts / Skills / Todos / Wissensbasis, Detailansicht, gemeinsame Suche
+- 📦 **Skills als Gesamtpaket**: GitHub-Import inklusive scripts-Quellcode, Code im Dateibaum lesen, Updates und Unterschiede prüfen, lokal installierte Skills mit einem Klick synchronisieren
+- 🧭 Gruppen + mehrstufige Ordner, Raster-/Ordneransicht, Ziehen zum Sortieren, Browser-Lesezeichen massenhaft importieren
+- 🐳 Server- und Docker-Monitoring: Status, Logs, Terminal, Alarme, öffentliche Statusseite; Agent mit Rückverbindung, Ein-Befehl-Installation
+- 🔐 Mehrbenutzer-Isolation, lokale Anmeldung / Google / GitHub / Passkey / OIDC SSO
+- 🍉 Minimalistische Schwarz-Weiß-UI, hell/dunkel, mobil, 9 Sprachen
+- 🚀 Deployment mit einem Befehl, null Konfiguration: SQLite + eingebautes Redis, ein Container
 
 ## 🖼️ Vorschau
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
+
+| KI-Integration | Skill-Quellcode als Gesamtpaket |
+| --- | --- |
+| ![KI-Integration](../assets/ai-dialog.png) | ![Skill-Dateibaum](../assets/skill-files.png) |
 
 ## 🐳 Schnell-Deployment
 
@@ -73,7 +73,15 @@ Lokale Anmeldung (E-Mail-Passwort / E-Mail-Code / Google / GitHub / Passkey) ode
 
 ## 🤖 KI-Integration
 
-Drei Wege, wie KI Ihre Inhalte organisiert – wählen Sie einen: **Einfüge-Import** für Chat-KIs (kostenlos, kein Token), **integrierter Assistent** (eigener Modell-Key, Bestätigung vor dem Schreiben) oder **API-Token / Skill** für KI-Tools (Token mit Rechten, API-Doku per Klick kopieren, lokale Skills als Gesamtpaket synchronisieren). Massen-Schreibvorgänge erstellen automatische Snapshots und sind idempotent.
+Oben in der Leiste „AI 接入“ → API-Token: Erstelle ein Token (hake an, welche der fünf Sammlungen es erreichen darf – Wissensbasis / Lesezeichen / Prompts / Skills / Todos –, Laufzeit 7/30/60/90 Tage, benutzerdefiniert oder unbegrenzt; der Server bleibt immer außen vor). Drei Wege, wie KI deine Inhalte organisiert – wähle einen:
+
+1. **Einfüge-Import (Chat-KI)**: für KIs ohne Skill-Installation. Anleitungstext kopieren, sortieren lassen, Ergebnis zurück einfügen und Vorschau vor dem Schreiben bestätigen. Kostenlos, kein Token. Oder der **integrierte Assistent**: eigener Modell-Key, Chat direkt auf der Seite, Bestätigungskarte vor dem Schreiben.
+2. **API-Doku per Klick kopieren**: komplette Dokumentation + Anleitung; in ein KI-Tool einfügen, Token geben, schon kann es direkt aufrufen. Direkt nach dem Erstellen lässt sich die Version mit echtem Token kopieren.
+3. **Skill installieren**: [`skills/geeknav`](../../skills/geeknav) herunterladen (oder zip aus dem Token-Bereich), ins skills-Verzeichnis deines Tools legen, `GEEKNAV_BASE_URL` / `GEEKNAV_TOKEN` setzen. Links, Todos oder Dokumente geben und „sortier das in nav ein“ sagen: Es klassifiziert, dedupliziert und schreibt massenhaft in die fünf Sammlungen. Lokal installierte Skills synchronisierst du als Gesamtpaket mit `scripts/geeknav.py sync-skills` (SKILL.md + scripts und weiterer Quellcode); die Detailseite zeigt den Code im Dateibaum und exportiert das zip.
+
+Vor jedem Massen-Schreibvorgang wird automatisch ein Snapshot gespeichert: Geht die Sortierung schief, stellst du mit einem Klick wieder her. Der Import ist idempotent, Wiederholen erzeugt keine Duplikate.
+
+Beispiele im [KI-Integrations-Guide](../ai-guide.md) (Chinesisch), API-Details in der [Personal Content API](../knowledge-base-api.en.md) (Englisch).
 
 ## 📚 Dokumentation
 

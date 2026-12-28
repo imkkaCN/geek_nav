@@ -14,31 +14,30 @@
 [![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.en.md)
 [![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.en.md)
 
-A self-hosted server & NAS navigation panel with Docker management and monitoring — your browser homepage.
-
-> [!IMPORTANT]
-> Being prepared for open source; the repository is not public yet and features/deployment may change between versions.
+A self-hosted navigation panel where AI manages your collections — bookmarks, prompts, Skills, todos and a knowledge base in one place, plus server & Docker monitoring.
 
 🌐 Live demo: [nav.imkka.cn](https://nav.imkka.cn) · [Public status page](https://nav.imkka.cn/status/imkka)
 
 ## 😎 Features
 
-- 🍉 Black-and-white UI, dark/light, mobile-ready
-- 🧭 Groups + folders, drag to sort, long-press to edit
-- 🔀 LAN / WAN dual addresses, one-click switch
-- 🌐 Public + private resources, multi-user isolation
-- 🔍 Search the web, import browser bookmarks
-- 🐳 Docker management: start/stop, logs, terminal, deploy
-- 📈 Server & service monitoring, alerts, public status page
-- 🤖 Agent reverse-connection or SSH, one-command install
-- 🧩 Prompts / Skills / Notes / Todos
-- 🔐 Local sign-in or OIDC SSO, 9 UI languages
+- 🤖 **AI manages your collections**: three ways, pick one — paste import (chat AIs like Doubao, free, no token), built-in assistant (your own model key, chat in-site), token + Skill (AI tools like Muse / Trae read & write directly)
+- 🛟 **Undo AI mistakes**: automatic pre-write snapshots with one-click restore; idempotent imports never duplicate on retry; tokens only touch the five collection types, never servers
+- 🧩 **Five collections, one site**: bookmarks / prompts / Skills / todos / knowledge base, detail views, unified search
+- 📦 **Skills as packages**: import from GitHub with scripts source included, browse the file tree, check updates with diffs, sync locally installed Skills in one command
+- 🧭 Groups + nested folders, grid/folder views, drag to sort, bulk bookmark import
+- 🐳 Server & Docker monitoring: status, logs, terminal, alerts, public status page; agent installs with one command
+- 🔐 Multi-user private isolation; local sign-in / Google / GitHub / Passkey / OIDC SSO
+- 🍉 Black-and-white UI, dark/light, mobile-ready, 9 UI languages
 
 ## 🖼️ Preview
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
+
+| AI access | Skill package source |
+| --- | --- |
+| ![AI access](../assets/ai-dialog.png) | ![Skill file tree](../assets/skill-files.png) |
 
 ## 🐳 Quick Deploy
 

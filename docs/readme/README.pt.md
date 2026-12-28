@@ -14,31 +14,31 @@
 [![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.md)
 [![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.md)
 
-Painel de navegação autoalojado para servidor e NAS, com gestão Docker e monitorização: a sua página inicial.
-
-> [!IMPORTANT]
-> Em preparação para código aberto; o repositório ainda não é público e as funções/implantação podem mudar entre versões.
+Navegação autoalojada em que a IA gere a sua coleção (favoritos / prompts / Skills / tarefas / base de conhecimento), com monitorização de servidores e Docker.
 
 🌐 Demo ao vivo: [nav.imkka.cn](https://nav.imkka.cn) · [Página de status pública](https://nav.imkka.cn/status/imkka)
 
 ## 😎 Funcionalidades
 
-- 🍉 UI em preto e branco, claro/escuro, pronta para telemóvel
-- 🧭 Grupos + pastas, arrastar para ordenar, toque longo para editar
-- 🔀 Endereços LAN / WAN, alternância com um clique
-- 🌐 Recursos públicos + privados, isolamento multiutilizador
-- 🔍 Pesquisa na web, importa favoritos
-- 🐳 Gestão Docker: iniciar/parar, logs, terminal, implantação
-- 📈 Monitorização de servidores e serviços, alertas, página de estado pública
-- 🤖 Agente com ligação inversa ou SSH, instalação com um comando
-- 🧩 Prompts / Skills / Notas / Tarefas
-- 🔐 Início local ou OIDC SSO, 9 idiomas de UI
+- 🤖 **A IA gere a sua coleção**: três formas, escolha uma — importação por colagem (IA de chat, grátis e sem token), assistente integrado (a sua própria chave de modelo, chat no site), token + Skill (Muse / Trae e outras ferramentas de IA leem e escrevem diretamente)
+- 🛟 **Organizou mal? Restaure**: snapshot automático antes de escritas em lote, restauro num clique; importação idempotente, repetir não duplica; o token só toca nas cinco coleções, nunca no servidor
+- 🧩 **Cinco coleções num site**: favoritos / prompts / Skills / tarefas / base de conhecimento, detalhe ao clicar, pesquisa conjunta
+- 📦 **Skills como pacotes completos**: importação do GitHub com o código de scripts incluído, leitura do código na árvore de ficheiros, verificação de atualizações e diferenças, sincronização das Skills locais num clique
+- 🧭 Grupos + pastas multinível, vista em grelha/pasta, arrastar para ordenar, importação em massa dos favoritos do navegador
+- 🐳 Monitorização de servidores e Docker: estado, logs, terminal, alertas, página de estado pública; agente com ligação inversa, instalação com um comando
+- 🔐 Isolamento multiutilizador, início local / Google / GitHub / Passkey / OIDC SSO
+- 🍉 UI minimalista a preto e branco, claro/escuro, telemóvel, 9 idiomas
+- 🚀 Implantação com um comando, zero configuração: SQLite + Redis integrado, um só contentor
 
 ## 🖼️ Pré-visualização
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
+
+| Integração com IA | Código completo de uma Skill |
+| --- | --- |
+| ![Integração com IA](../assets/ai-dialog.png) | ![Árvore de ficheiros de uma Skill](../assets/skill-files.png) |
 
 ## 🐳 Implantação rápida
 
@@ -73,7 +73,15 @@ Início local (palavra-passe / código por e-mail / Google / GitHub / Passkey) o
 
 ## 🤖 Integração com IA
 
-Três formas de a IA organizar o seu conteúdo, escolha uma: **importação por colagem** para IAs de chat (grátis, sem token), **assistente integrado** (a sua própria chave de modelo, confirmação antes de escrever) ou **token de API / Skill** para ferramentas de IA (tokens com permissões, copie a documentação da API num clique, sincronize Skills locais como pacotes completos). Escritas em lote criam snapshots automáticos e são idempotentes.
+Na barra superior, «AI 接入» → tokens de API: crie um token (assinale as coleções acessíveis entre base de conhecimento / favoritos / prompts / Skills / tarefas, validade de 7/30/60/90 dias, personalizada ou sem validade; o servidor nunca fica exposto). Três formas de a IA organizar o seu conteúdo, escolha uma:
+
+1. **Importação por colagem (IA de chat)**: para IAs que não instalam Skills. Copie o texto-guia, deixe-a organizar, cole o resultado de volta e confirme a pré-visualização antes de escrever. Grátis, sem token. Ou o **assistente integrado**: a sua própria chave de modelo, chat dentro do site, cartão de confirmação antes de escrever.
+2. **Copiar a documentação da API num clique**: documentação completa + instruções; cole numa ferramenta de IA, dê-lhe o token e ela chama diretamente. Logo após criar o token, pode copiar a versão com o token real incluído.
+3. **Instalar a Skill**: descarregue [`skills/geeknav`](../../skills/geeknav) (ou o zip na zona de tokens), coloque-a no diretório de skills da sua ferramenta e defina `GEEKNAV_BASE_URL` / `GEEKNAV_TOKEN`. Passe-lhe ligações, tarefas ou documentos e diga «organiza isto no nav»: classifica, remove duplicados e escreve em lote nas cinco coleções. As suas Skills locais sincronizam como pacotes completos com `scripts/geeknav.py sync-skills` (SKILL.md + scripts e restante código); a página de detalhe mostra o código na árvore de ficheiros e exporta o zip.
+
+Antes de cada escrita em lote é guardado um snapshot automático: se a organização correr mal, restaure num clique. A importação é idempotente, repetir não cria duplicados.
+
+Exemplos de uso no [guia de integração com IA](../ai-guide.md) (em chinês); detalhe da API em [Personal Content API](../knowledge-base-api.en.md) (em inglês).
 
 ## 📚 Documentação
 

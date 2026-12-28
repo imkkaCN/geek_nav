@@ -14,31 +14,31 @@
 [![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.md)
 [![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.md)
 
-Docker 관리와 모니터링을 갖춘 셀프호스팅 서버 / NAS 내비게이션 패널. 브라우저 홈페이지로 쓰세요.
-
-> [!IMPORTANT]
-> 오픈소스 공개를 준비 중입니다. 저장소는 아직 비공개이며 기능과 배포 방식은 버전마다 바뀔 수 있습니다.
+셀프호스팅 내비게이션. AI가 컬렉션(북마크 / 프롬프트 / Skill / 할 일 / 지식 베이스)을 관리하고, 서버와 Docker 모니터링도 함께합니다.
 
 🌐 데모 사이트: [nav.imkka.cn](https://nav.imkka.cn) · [공개 상태 페이지](https://nav.imkka.cn/status/imkka)
 
 ## 😎 기능
 
-- 🍉 흑백 미니멀 UI, 다크/라이트, 모바일 대응
-- 🧭 그룹 + 폴더, 드래그 정렬, 길게 눌러 편집
-- 🔀 LAN / WAN 이중 주소 원클릭 전환
-- 🌐 공개 + 비공개 리소스, 멀티유저 분리
-- 🔍 웹 검색, 브라우저 북마크 가져오기
-- 🐳 Docker 관리: 시작/중지, 로그, 터미널, 배포
-- 📈 서버와 서비스 모니터링, 알림, 공개 상태 페이지
-- 🤖 Agent 역연결 또는 SSH, 원커맨드 설치
-- 🧩 프롬프트 / Skill / 메모 / 할 일
-- 🔐 로컬 로그인 또는 OIDC SSO, UI 9개 언어
+- 🤖 **AI가 컬렉션 관리**: 세 가지 방법 중 하나 — 붙여넣기 가져오기(채팅 AI, 무료·토큰 불필요), 내장 어시스턴트(자기 모델 Key로 사이트 내 대화), 토큰 + Skill(Muse / Trae 등 AI 도구가 직접 읽기/쓰기)
+- 🛟 **정리가 틀려도 복원 가능**: 대량 쓰기 전 자동 스냅샷, 원클릭 복원. 멱등 가져오기로 재시도해도 중복 없음. 토큰은 다섯 가지 컬렉션만, 서버 관련은 절대 열리지 않음
+- 🧩 **다섯 가지를 한 사이트에**: 북마크 / 프롬프트 / Skill / 할 일 / 지식 베이스. 상세 보기, 통합 검색
+- 📦 **Skill 전체 패키지 저장**: GitHub 링크로 scripts 포함 소스 전체 가져오기, 파일 트리로 코드 보기, 업데이트 확인으로 차이 보기, 로컬 설치된 Skill 원클릭 동기화
+- 🧭 그룹 + 다단계 폴더, 그리드/폴더 보기 전환, 드래그 정렬, 브라우저 북마크 대량 가져오기
+- 🐳 서버와 Docker 모니터링: 상태·로그·터미널·알림·공개 상태 페이지. Agent 역연결, 원커맨드 설치
+- 🔐 멀티유저 분리, 로컬 로그인 / Google / GitHub / Passkey / OIDC SSO
+- 🍉 흑백 미니멀 UI, 다크/라이트, 모바일 대응, UI 9개 언어
+- 🚀 원커맨드 제로 설정 배포: SQLite + 내장 Redis, 단일 컨테이너
 
 ## 🖼️ 미리보기
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
+
+| AI 연동 | Skill 소스 전체 |
+| --- | --- |
+| ![AI 연동](../assets/ai-dialog.png) | ![Skill 파일 트리](../assets/skill-files.png) |
 
 ## 🐳 빠른 배포
 
@@ -73,7 +73,15 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ## 🤖 AI 연동
 
-AI가 정리하게 하는 세 가지 방법 중 하나를 고르세요: 채팅 AI용 **붙여넣기 가져오기**(무료·토큰 불필요), **내장 어시스턴트**(자기 모델 Key로 사이트 내 대화, 쓰기 전 확인), AI 도구용 **API 토큰 / Skill**(권한 토큰, API 문서 원클릭 복사, Skill 설치, 로컬 Skill 소스 전체 동기화). 대량 쓰기는 자동 스냅샷과 멱등성을 지원합니다.
+상단 바의 「AI 接入」→ API 토큰에서 토큰을 만드세요(지식 베이스 / 북마크 / 프롬프트 / Skill / 할 일 다섯 가지를 체크해 선택, 유효기간 7/30/60/90일·사용자 지정·무기한, 서버 관련은 절대 열리지 않음). AI가 정리하게 하는 방법은 세 가지, 맞는 하나를 고르세요:
+
+1. **붙여넣기 가져오기(채팅 AI)**: Skill을 설치할 수 없는 채팅 AI용. 안내 문구를 복사해 정리시키고, 결과를 붙여넣어 미리보기 확인 후 쓰기. 무료·토큰 불필요. 또는 **내장 어시스턴트**: 자기 모델 Key를 넣어 사이트 안에서 바로 대화, 쓰기 전 확인 카드.
+2. **API 문서 원클릭 복사**: 전체 문서+사용법을 복사해 AI 도구에 붙여넣고 토큰을 주면 바로 호출할 수 있습니다. 만든 직후에는 실제 토큰이 들어간 버전도 복사 가능.
+3. **Skill 설치**: [`skills/geeknav`](../../skills/geeknav) 다운로드(사이트 내 토큰 화면에서 zip도 가능), AI 도구의 skills 디렉터리에 두고 환경 변수 `GEEKNAV_BASE_URL` / `GEEKNAV_TOKEN` 설정. 링크·할 일·문서를 주고 「nav에 정리해줘」라고 하면 분류·복제 제거해 다섯 가지에 대량 쓰기. 로컬 설치된 Skill은 `scripts/geeknav.py sync-skills`로 소스 전체(SKILL.md + scripts 등) 동기화, 상세 페이지 파일 트리에서 소스 보기·zip 내보내기 가능.
+
+대량 쓰기 전에는 자동으로 스냅샷을 저장하므로, 정리가 틀려도 원클릭으로 복원할 수 있습니다. 가져오기는 멱등해 재시도해도 중복되지 않습니다.
+
+사용 예시는 [AI 연동 가이드](../ai-guide.md)(중국어), API 상세는 [Personal Content API](../knowledge-base-api.en.md)(영어) 참조.
 
 ## 📚 문서
 

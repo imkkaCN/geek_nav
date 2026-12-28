@@ -14,31 +14,30 @@
 [![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](docs/deployment.md)
 [![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](docs/deployment.md)
 
-自托管服务器 / NAS 导航面板，集 Docker 管理与监控于一体，浏览器首页。
-
-> [!IMPORTANT]
-> 项目向开源方向整理中，仓库暂未公开，功能与部署方式可能随版本变化。
+自托管导航，让 AI 帮你管收藏：书签、提示词、Skill、待办、知识库一个站放下，兼服务器与 Docker 监控。
 
 🌐 效果站点：[nav.imkka.cn](https://nav.imkka.cn) · [公开状态页](https://nav.imkka.cn/status/imkka)
 
 ## 😎 特点
 
-- 🍉 黑白极简界面，深/浅色，移动端适配
-- 🧭 分组 + 多层嵌套文件夹（空文件夹也保留），宫格/文件夹竖排列表可切换，拖拽排序、长按编辑
-- 🔀 内网 / 外网双地址一键切换
-- 🌐 公共 + 私有资源多用户隔离
-- 🔍 搜索直达网页，支持书签导入
-- 🐳 Docker 管理：启停、日志、终端、部署
-- 📈 服务器与服务监控、告警、公开状态页
-- 🤖 Agent 反连或 SSH 接入，一条命令安装
-- 🧩 提示词 / Skill / 知识库 / 待办
-- 🔐 本地登录或 OIDC 单点登录，9 种界面语言
+- 🤖 **AI 管收藏**：三种方式选一种——粘贴导入（豆包等聊天 AI，免费不用令牌）、内置助手（填自己的模型 Key 站内对话）、令牌 + Skill（Muse / Trae 等 AI 工具直接读写）
+- 🛟 **整理错了能恢复**：批量写入前自动存快照，一键恢复；幂等导入断网重试不重复；令牌只能碰五类收藏，服务器相关永远不开放
+- 🧩 **五类收藏一个站**：书签 / 提示词 / Skill / 待办 / 知识库，点开看详情，搜索一起出结果
+- 📦 **Skill 整包收藏**：GitHub 链接导入含 scripts 源码，文件树看代码，检查更新看差异，本地已装一键同步
+- 🧭 分组 + 多层嵌套文件夹，宫格/文件夹视图切换，拖拽排序，浏览器书签批量导入
+- 🐳 服务器与 Docker 监控：状态、日志、终端、告警、公开状态页，Agent 反连一条命令安装
+- 🔐 多用户私有隔离，本地登录 / Google / GitHub / Passkey / OIDC 单点登录
+- 🍉 黑白极简界面，深/浅色，移动端适配，9 种界面语言
 
 ## 🖼️ 预览截图
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) | ![GeekNav mobile](docs/assets/home-mobile.png) |
+
+| AI 接入 | Skill 整包源码 |
+| --- | --- |
+| ![AI 接入](docs/assets/ai-dialog.png) | ![Skill 文件树](docs/assets/skill-files.png) |
 
 ## 🐳 快速部署
 
