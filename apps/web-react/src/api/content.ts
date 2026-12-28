@@ -57,7 +57,25 @@ export const apiTokensApi = {
     const res = await apiFetch<{ tokens: ApiTokenDto[] }>('/api-tokens')
     return res.tokens ?? []
   },
-  create: (input: { name: string; expiresAt?: string }) =>
+  create: (input: { name: string; expiresAt?: string; scopes?: string[] }) =>
     apiFetch<ApiTokenDto & { token: string }>('/api-tokens', { method: 'POST', ...jsonBody(input) }),
   revoke: (id: number) => apiFetch<{ ok: true }>(`/api-tokens/${id}`, { method: 'DELETE' }),
+}
+
+export interface SnapshotDto {
+  id: number
+  resource: string
+  label: string
+  tokenName: string | null
+  size: number
+  createdAt: string
+}
+export const snapshotsApi = {
+  list: async () => {
+    const res = await apiFetch<{ snapshots: SnapshotDto[] }>('/snapshots')
+    return res.snapshots ?? []
+  },
+  capture: () => apiFetch<{ id: number }>('/snapshots', { method: 'POST', ...jsonBody({ resource: 'all', label: '手动快照' }) }),
+  restore: (id: number) => apiFetch<{ ok: true }>(`/snapshots/${id}/restore`, { method: 'POST', ...jsonBody({}) }),
+  remove: (id: number) => apiFetch<{ ok: true }>(`/snapshots/${id}`, { method: 'DELETE' }),
 }

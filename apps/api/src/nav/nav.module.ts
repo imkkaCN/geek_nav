@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Folder, FolderItem, NavGroup, NavItem, UserHiddenPublic } from '../entities';
 import { NavController } from './nav.controller';
 import { NavService } from './nav.service';
-@Module({ imports: [TypeOrmModule.forFeature([NavGroup, NavItem, Folder, FolderItem, UserHiddenPublic])],
+import { SnapshotsModule } from '../snapshots/snapshots.module';
+@Module({ imports: [TypeOrmModule.forFeature([NavGroup, NavItem, Folder, FolderItem, UserHiddenPublic]), SnapshotsModule],
   controllers: [NavController], providers: [NavService] })
 export class NavModule {}

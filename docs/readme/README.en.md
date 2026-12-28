@@ -83,7 +83,7 @@ See the [deployment guide](../deployment.en.md) for all sign-in and configuratio
 
 ## 📚 Docs
 
-- [Deployment](../deployment.en.md) · [Architecture](../architecture.md) · [Development](../development.md) (Chinese)
+- [Deployment](../deployment.en.md) · [Personal Content API](../knowledge-base-api.en.md) · [Architecture](../architecture.md) · [Development](../development.md) (Chinese)
 - [Contributing](../../CONTRIBUTING.md) · [Security](../../SECURITY.md) · [Changelog](../../CHANGELOG.md)
 
 ## ❤️ Thanks

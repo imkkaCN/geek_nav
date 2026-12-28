@@ -2,7 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Badge 原语）
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { UserRound, KeyRound, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, Settings, Users, ScrollText } from 'lucide-react'
+import { UserRound, KeyRound, Bot, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, Settings, Users, ScrollText } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import * as authApi from '@/api/auth'
 import { toast } from '@/components/common/toast'
@@ -15,7 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import AvatarCropModal from '@/components/profile/AvatarCropModal'
 import ServerManager from '@/components/profile/ServerManager'
 import BackupPanel from '@/components/profile/BackupPanel'
-import ApiTokenManager from '@/components/profile/ApiTokenManager'
+import AiAccessDialog from '@/components/profile/AiAccessDialog'
 import ChannelManager from '@/components/ops/ChannelManager'
 import PasskeyManager from '@/components/profile/PasskeyManager'
 import AccountCenter from '@/components/profile/AccountCenter'
@@ -32,7 +32,7 @@ import SiteLogo from '@/components/common/SiteLogo'
  */
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="nav-card-surface min-w-0 flex-1 p-4">
+    <section className="nav-card-surface w-full min-w-0 flex-1 p-4">
       <h2 className="mb-3 text-[16px] font-semibold">{title}</h2>
       {children}
     </section>
@@ -55,6 +55,7 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [loginOpen, setLoginOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [cropFile, setCropFile] = useState<File | null>(null)
   const [avatarBusy, setAvatarBusy] = useState(false)
@@ -145,7 +146,7 @@ export default function ProfilePage() {
     { id: 'retention', label: '监控数据保留', icon: Database },
     { id: 'servers', label: '我的服务器', icon: Server },
     { id: 'backup', label: '导入 / 导出', icon: ArrowUpDown },
-    { id: 'api-tokens', label: 'API 令牌', icon: KeyRound },
+    { id: 'api-tokens', label: 'AI 接入', icon: Bot },
   ]
   const adminMenu = [
     { id: 'admin-site', label: '站点设置', icon: Settings },
@@ -253,7 +254,12 @@ export default function ProfilePage() {
           {active === 'retention' && <Panel title="监控数据保留"><RetentionPanel embedded /></Panel>}
           {active === 'servers' && <Panel title="我的服务器"><ServerManager embedded /></Panel>}
           {active === 'backup' && <Panel title="导入 / 导出"><BackupPanel embedded /></Panel>}
-          {active === 'api-tokens' && <Panel title="API 令牌"><ApiTokenManager /></Panel>}
+          {active === 'api-tokens' && (
+            <Panel title="AI 接入"><div className="flex flex-col items-start gap-2.5">
+              <p className="text-muted-foreground">令牌、API 文档、Skill 下载都在一个框里完成，顶栏右上角「AI 接入」也是同一个入口。</p>
+              <Button onClick={() => setAiOpen(true)}><Bot />打开 AI 接入</Button>
+            </div></Panel>
+          )}
           {active === 'admin-site' && isAdmin && <SiteSettings />}
           {active === 'admin-users' && isAdmin && <AdminUsersPanel />}
           {active === 'admin-audit' && isAdmin && <AdminAuditPanel />}
@@ -261,6 +267,7 @@ export default function ProfilePage() {
       )}
       {cropFile && <AvatarCropModal file={cropFile} busy={avatarBusy} onClose={() => setCropFile(null)} onConfirm={onCropConfirm} />}
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+      <AiAccessDialog open={aiOpen} onClose={() => setAiOpen(false)} />
     </main>
   )
 }

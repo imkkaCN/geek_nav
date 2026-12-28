@@ -69,7 +69,7 @@ export class KnowledgeBase1737700000000 implements MigrationInterface {
            owner_id INT NOT NULL COMMENT '所有者用户ID',
            name VARCHAR(128) NOT NULL COMMENT '令牌名称',
            token_hash VARCHAR(64) NOT NULL COMMENT '令牌SHA-256哈希',
-           scopes VARCHAR(64) NOT NULL DEFAULT 'notes:read,notes:write' COMMENT '权限范围(逗号分隔)',
+           scopes VARCHAR(255) NOT NULL DEFAULT 'notes:read,notes:write' COMMENT '权限范围(逗号分隔)',
            expires_at DATETIME(6) NULL COMMENT '过期时间(空为不过期)',
            last_used_at DATETIME(6) NULL COMMENT '最后使用时间',
            revoked_at DATETIME(6) NULL COMMENT '吊销时间(非空即失效)',
@@ -77,7 +77,7 @@ export class KnowledgeBase1737700000000 implements MigrationInterface {
            PRIMARY KEY (id),
            UNIQUE INDEX UQ_api_tokens_hash (token_hash),
            INDEX IDX_api_tokens_owner (owner_id)
-         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API令牌(仅知识库读写)'`);
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='API令牌(个人内容读写)'`);
     }
     if (!(await this.hasFk(q, 'api_tokens', 'FK_api_tokens_owner')))
       await q.query(

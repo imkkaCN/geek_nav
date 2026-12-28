@@ -1,9 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { ApiToken, HiddenTarget, Note, NoteCategory, Prompt, Skill, Todo, User, UserHiddenPublic, Visibility } from '../entities';
 import { sha256Hex } from '../common/crypto';
+import { normalizeScopes } from '../common/api-scopes';
 import { ContentReorderEntry } from './dto';
 
 export type ContentKind = 'prompt' | 'skill' | 'note' | 'todo';
@@ -25,7 +26,17 @@ export class ContentService {
     @InjectRepository(UserHiddenPublic) private hidden: Repository<UserHiddenPublic>,
     @InjectRepository(NoteCategory) private categories: Repository<NoteCategory>,
     @InjectRepository(ApiToken) private apiTokens: Repository<ApiToken>,
+    @Optional() private ds?: DataSource,
   ) {}
+
+  /** 批量写入事务化：中途失败全回滚，不留整理一半的状态（无 DataSource 的单测走直写） */
+  private async tx<T>(fn: (m: EntityManager | null) => Promise<T>): Promise<T> {
+    return this.ds ? this.ds.transaction(fn) : fn(null);
+  }
+  private repoTx(kind: ContentKind, m: EntityManager | null): Repository<any> {
+    if (!m) return this.repo(kind);
+    return m.getRepository({ prompt: Prompt, skill: Skill, note: Note, todo: Todo }[kind]);
+  }
 
   private repo(kind: ContentKind): Repository<any> {
     return { prompt: this.prompts, skill: this.skills, note: this.notes, todo: this.todos }[kind];
@@ -36,7 +47,10 @@ export class ContentService {
   private assertCanCreateVisibility(user: User, v: Visibility) {
     if (v === 'public' && user.role !== 'admin') throw new ForbiddenException('只有管理员可以创建公共内容');
   }
-  private assertCanManage(row: Row, user: User) {
+  private assertCanManage(row: Row, user: User, viaToken = false) {
+    // API token 只能动自己的私有内容：公共内容（含管理员的）一律不碰
+    if (viaToken && row.visibility === 'public')
+      throw new ForbiddenException('API token 不能修改或删除公共内容');
     if (row.visibility === 'public') {
       if (user.role !== 'admin') throw new ForbiddenException('只有管理员可以修改公共内容');
     } else if (row.ownerId !== user.id) throw new NotFoundException('不存在');
@@ -90,11 +104,13 @@ export class ContentService {
     return this.serialize(kind, await this.getVisible(kind, user, id));
   }
 
-  async create(kind: ContentKind, user: User, dto: Record<string, any>) {
+  async create(kind: ContentKind, user: User, dto: Record<string, any>, viaToken = false) {
     const visibility: Visibility = dto.visibility ?? 'private';
     // 知识库条目含家庭实验室等私有细节：一律私有，去掉公共切换（存量公共条目可转私有，不可新建/转公共）
     if (kind === 'note' && visibility === 'public')
       throw new ForbiddenException('知识库条目只能私有，不能设为公共');
+    if (viaToken && visibility === 'public')
+      throw new ForbiddenException('API token 写入的内容只能私有，不能设为公共');
     if (kind === 'note') await this.assertNoteRefs(user, dto);
     this.assertCanCreateVisibility(user, visibility);
     const ownerId = visibility === 'public' ? null : user.id;
@@ -103,9 +119,11 @@ export class ContentService {
     return this.serialize(kind, await repo.save(repo.create({ ...this.fields(dto), visibility, ownerId, sort: max + 1 })));
   }
 
-  async update(kind: ContentKind, user: User, id: number, dto: Record<string, any>) {
+  async update(kind: ContentKind, user: User, id: number, dto: Record<string, any>, viaToken = false) {
     const row = await this.getVisible(kind, user, id);
-    this.assertCanManage(row, user);
+    this.assertCanManage(row, user, viaToken);
+    if (viaToken && dto.visibility === 'public')
+      throw new ForbiddenException('API token 写入的内容只能私有，不能设为公共');
     if (kind === 'note' && dto.visibility === 'public')
       throw new ForbiddenException('知识库条目只能私有，不能设为公共');
     if (kind === 'note') await this.assertNoteRefs(user, dto, id);
@@ -119,19 +137,19 @@ export class ContentService {
     return this.serialize(kind, await this.repo(kind).save(row));
   }
 
-  async remove(kind: ContentKind, user: User, id: number) {
+  async remove(kind: ContentKind, user: User, id: number, viaToken = false) {
     const row = await this.getVisible(kind, user, id);
-    this.assertCanManage(row, user);
+    this.assertCanManage(row, user, viaToken);
     await this.repo(kind).remove(row);
     return { ok: true };
   }
 
-  async reorder(kind: ContentKind, user: User, entries: ContentReorderEntry[]) {
+  async reorder(kind: ContentKind, user: User, entries: ContentReorderEntry[], viaToken = false) {
     // 逐项校验归属后再写，任一越权整批拒绝（拖拽跨可见性是越权高发点）
     const rows: any[] = [];
     for (const e of entries) {
       const row = await this.getVisible(kind, user, e.id);
-      this.assertCanManage(row, user);
+      this.assertCanManage(row, user, viaToken);
       rows.push([row, e.sort]);
     }
     for (const [row, sort] of rows) { row.sort = sort; await this.repo(kind).save(row); }
@@ -312,16 +330,21 @@ export class ContentService {
   }
 
   /** 按路径找/建分类链（如 基础设施/家庭服务器），同父同名复用 */
-  private async ensureCategoryPath(user: User, path: string): Promise<number | null> {
+  private async ensureCategoryPath(user: User, path: string, m?: EntityManager | null): Promise<number | null> {
     const parts = path.split('/').map((s) => s.trim()).filter(Boolean);
     if (!parts.length) return null;
     if (parts.length > 10) throw new BadRequestException('分类路径不能超过 10 层');
+    const cats = m ? m.getRepository(NoteCategory) : this.categories;
     let parentId: number | null = null;
     for (const name of parts.slice(0, 10)) {
-      const all = await this.ownCategories(user);
+      const all = await cats.find({ where: { ownerId: user.id } });
       const exist = all.find((c) => (c.parentId ?? null) === parentId && c.name === name);
       if (exist) { parentId = exist.id; continue; }
-      const created = await this.createCategory(user, { name: name.slice(0, 128), parentId });
+      const siblings = all.filter((c) => (c.parentId ?? null) === parentId);
+      const sort = siblings.length ? Math.max(...siblings.map((c) => c.sort)) + 1 : 0;
+      const created: NoteCategory = await cats.save(cats.create({
+        ownerId: user.id, parentId, name: name.slice(0, 128), sort,
+      }));
       parentId = created.id;
     }
     return parentId;
@@ -329,11 +352,13 @@ export class ContentService {
 
   /* ---- 批量导入（sourcePath 去重更新） ---- */
   async importNotes(user: User, entries: Array<Record<string, any>>) {
+    return this.tx(async (m) => {
+    const notes = this.repoTx('note', m);
     let created = 0; let updated = 0;
     const ids: number[] = [];
     for (const e of entries) {
-      const categoryId = e.categoryPath ? await this.ensureCategoryPath(user, String(e.categoryPath)) : undefined;
-      const exist = await this.notes.findOne({ where: { ownerId: user.id, sourcePath: e.sourcePath } });
+      const categoryId = e.categoryPath ? await this.ensureCategoryPath(user, String(e.categoryPath), m) : undefined;
+      const exist = await notes.findOne({ where: { ownerId: user.id, sourcePath: e.sourcePath } });
       const fields: Record<string, any> = {
         title: String(e.title).trim(), content: e.content,
         tags: e.tags ? String(e.tags) : null,
@@ -344,11 +369,11 @@ export class ContentService {
       if (categoryId !== undefined) fields.categoryId = categoryId;
       if (exist) {
         Object.assign(exist, fields, { visibility: 'private' as Visibility, ownerId: user.id });
-        await this.notes.save(exist);
+        await notes.save(exist);
         updated++; ids.push(exist.id);
       } else {
-        const max = (await this.notes.maximum('sort', { ownerId: user.id })) ?? -1;
-        const row = await this.notes.save(this.notes.create({
+        const max = (await notes.maximum('sort', { ownerId: user.id })) ?? -1;
+        const row = await notes.save(notes.create({
           ...fields, categoryId: categoryId ?? null,
           visibility: 'private' as Visibility, ownerId: user.id, sort: max + 1,
         } as Partial<Note>));
@@ -356,9 +381,46 @@ export class ContentService {
       }
     }
     return { ok: true, created, updated, ids };
+    });
   }
 
-  /* ---- API token（仅 notes 读写） ---- */
+  /* ---- 提示词/Skill/待办批量导入（upsert 去重，强制私有） ---- */
+  /**
+   * 去重键（本人私有范围内）：提示词 title、Skill name（无 name 用 title）、待办 title。
+   * 命中更新、未命中新建；重复导入不产生重复。visibility 传 public 直接 403。
+   */
+  async importContent(kind: 'prompt' | 'skill' | 'todo', user: User, entries: Array<Record<string, any>>) {
+    return this.tx(async (m) => {
+    const repo = this.repoTx(kind, m);
+    const mine: any[] = await repo.find({ where: { ownerId: user.id, visibility: 'private' } });
+    const keyOf = (r: any) => kind === 'skill'
+      ? String(r.name?.trim() || r.title?.trim() || '')
+      : String(r.title?.trim() || '');
+    const byKey = new Map(mine.map((r) => [keyOf(r), r]));
+    let created = 0; let updated = 0; const ids: number[] = [];
+    let sort = (await repo.maximum('sort', { ownerId: user.id })) ?? -1;
+    for (const e of entries) {
+      if (e.visibility === 'public')
+        throw new ForbiddenException('批量导入的内容只能私有，不能设为公共');
+      const key = keyOf(e);
+      const exist = key ? byKey.get(key) : undefined;
+      if (exist) {
+        Object.assign(exist, this.fields(e));
+        await repo.save(exist);
+        updated++; ids.push(exist.id);
+      } else {
+        const row = await repo.save(repo.create({
+          ...this.fields(e), visibility: 'private' as Visibility, ownerId: user.id, sort: ++sort,
+        }));
+        if (key) byKey.set(key, row);
+        created++; ids.push(row.id);
+      }
+    }
+    return { ok: true, created, updated, ids };
+    });
+  }
+
+  /* ---- API token（个人内容五类 scope） ---- */
   private tokenView(t: ApiToken) {
     const { tokenHash: _hash, ...rest } = t as any;
     return rest;
@@ -367,12 +429,15 @@ export class ContentService {
     const rows = await this.apiTokens.find({ where: { ownerId: user.id }, order: { id: 'DESC' } });
     return rows.map((t) => this.tokenView(t));
   }
-  async createApiToken(user: User, dto: { name: string; expiresAt?: string }) {
+  async createApiToken(user: User, dto: { name: string; expiresAt?: string; scopes?: string[] }) {
+    let scopes: string[];
+    try { scopes = normalizeScopes(dto.scopes); }
+    catch (e) { throw new BadRequestException(e instanceof Error ? e.message : '权限范围不合法'); }
     const plain = `gk_${randomBytes(32).toString('base64url')}`;
     const row = await this.apiTokens.save(this.apiTokens.create({
       ownerId: user.id, name: dto.name.trim(),
       tokenHash: sha256Hex(plain),
-      scopes: 'notes:read,notes:write',
+      scopes: scopes.join(','),
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
       lastUsedAt: null, revokedAt: null,
     }));

@@ -81,10 +81,11 @@ export class NoteCategory {
 }
 
 /**
- * API token（给 Muse 等外部工具沉淀知识用）：只存 SHA-256 哈希，明文创建时只回一次。
- * scope 固定 notes:read/notes:write，守卫层严格限定只能访问 notes 接口，其他接口一律拒绝。
+ * API token（给 AI 工具/脚本读写个人内容用）：只存 SHA-256 哈希，明文创建时只回一次。
+ * scope 五类 notes/bookmarks/prompts/skills/todos × read/write 勾选，守卫层按 scope 放行，
+ * 服务器/监控/终端/Docker/管理员等永远拒绝。
  */
-@Entity({ name: 'api_tokens', comment: 'API令牌(仅知识库读写)' })
+@Entity({ name: 'api_tokens', comment: 'API令牌(个人内容读写)' })
 @Index('UQ_api_tokens_hash', ['tokenHash'], { unique: true })
 @Index(['ownerId'])
 export class ApiToken {
@@ -93,7 +94,7 @@ export class ApiToken {
   @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'owner_id' }) owner: User;
   @Column({ type: 'varchar', length: 128, comment: '令牌名称' }) name: string;
   @Column({ name: 'token_hash', type: 'varchar', length: 64, select: false, comment: '令牌SHA-256哈希' }) tokenHash: string;
-  @Column({ type: 'varchar', length: 64, default: 'notes:read,notes:write', comment: '权限范围(逗号分隔)' }) scopes: string;
+  @Column({ type: 'varchar', length: 255, default: 'notes:read,notes:write', comment: '权限范围(逗号分隔)' }) scopes: string;
   @Column({ name: 'expires_at', type: 'datetime', precision: 6, nullable: true, comment: '过期时间(空为不过期)' }) expiresAt: Date | null;
   @Column({ name: 'last_used_at', type: 'datetime', precision: 6, nullable: true, comment: '最后使用时间' }) lastUsedAt: Date | null;
   @Column({ name: 'revoked_at', type: 'datetime', precision: 6, nullable: true, comment: '吊销时间(非空即失效)' }) revokedAt: Date | null;

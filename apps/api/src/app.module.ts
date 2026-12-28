@@ -40,7 +40,10 @@ import { ServiceGroupSort1737400000000 } from './database/migrations/17374000000
 import { UserStatusSlug1737500000000 } from './database/migrations/1737500000000-UserStatusSlug';
 import { FolderParent1737600000000 } from './database/migrations/1737600000000-FolderParent';
 import { KnowledgeBase1737700000000 } from './database/migrations/1737700000000-KnowledgeBase';
+import { ApiTokenScopes1737800000000 } from './database/migrations/1737800000000-ApiTokenScopes';
+import { SnapshotsIdempotency1737900000000 } from './database/migrations/1737900000000-SnapshotsIdempotency';
 import { ContentModule } from './content/content.module';
+import { SnapshotsModule } from './snapshots/snapshots.module';
 import { ServersModule } from './servers/servers.module';
 import { OpsModule } from './ops/ops.module';
 import { PersonalModule } from './personal/personal.module';
@@ -53,11 +56,11 @@ import { NezhaModule } from './nezha/nezha.module';
       inject: [ConfigService],
       useFactory: (cfg: ConfigService) => databaseOptions(
         (k) => cfg.get<string>(k),
-        [Init1735000000000, CoreModules1735100000000, OpsPhase31735200000000, Phase41735300000000, Phase61735400000000, UploadsToFiles1735500000000, ServerSshPort1735600000000, NezhaPhase1735700000000, MonitorAlertScopes1735800000000, MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000, FolderParent1737600000000, KnowledgeBase1737700000000],
+        [Init1735000000000, CoreModules1735100000000, OpsPhase31735200000000, Phase41735300000000, Phase61735400000000, UploadsToFiles1735500000000, ServerSshPort1735600000000, NezhaPhase1735700000000, MonitorAlertScopes1735800000000, MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000, FolderParent1737600000000, KnowledgeBase1737700000000, ApiTokenScopes1737800000000, SnapshotsIdempotency1737900000000],
       ) as never,
     }),
     TypeOrmModule.forFeature([User, ApiToken, NavGroup, NavItem, SiteMeta, Folder, FolderItem]),
-    RedisModule, AuthModule, UsersModule, NavModule, HealthModule, ContentModule, ServersModule, OpsModule, PersonalModule, NezhaModule,
+    RedisModule, AuthModule, UsersModule, NavModule, HealthModule, ContentModule, SnapshotsModule, ServersModule, OpsModule, PersonalModule, NezhaModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }, SeedService, AdminBootstrapService],
 })

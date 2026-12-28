@@ -9,7 +9,7 @@ import { plainToInstance } from 'class-transformer';
 import { NavService } from '../src/nav/nav.service';
 import { CreateItemDto, ImportNavDto, UpdateItemDto } from '../src/nav/dto';
 import { Folder, FolderItem, NavGroup, NavItem } from '../src/entities';
-import { fakeRepo, user } from './fake-repo';
+import { admin, fakeRepo, user } from './fake-repo';
 
 function setup() {
   const groups = fakeRepo(); const items = fakeRepo();
@@ -133,5 +133,43 @@ describe('批量导入 importNav', () => {
     expect(byName('空文件夹').map((f: any) => f.parentId).sort()).toEqual([a.id, b.id].sort());
     expect(folderItems.rows).toHaveLength(1);
     expect(folderItems.rows[0].folderId).toBe(a.id);
+  });
+});
+
+describe('扁平书签导入 importBookmarks（AI 工具）', () => {
+  it('group/folderPath 自动建、同组同 URL 跳过、全部私有、归属正确', async () => {
+    const { svc, groups, items, folders, folderItems } = setup();
+    const entries = [
+      { title: '文档站', url: 'https://example.com/docs', group: '收藏', folderPath: '开发/文档' },
+      { title: '代码仓', url: 'https://example.com/repo', group: '收藏', folderPath: '开发' },
+      { title: '散链', url: 'https://example.com/loose' },
+    ];
+    const r = await svc.importBookmarks(user, entries as any);
+    expect(r.failed).toBe(0);
+    expect(groups.rows.map((g: any) => g.name).sort()).toEqual(['书签', '收藏']);
+    expect(folders.rows.map((f: any) => f.name).sort()).toEqual(['开发', '文档']);
+    expect(items.rows.every((i: any) => i.visibility === 'private' && i.ownerId === user.id)).toBe(true);
+    const docFolder = folders.rows.find((f: any) => f.name === '文档');
+    const docItem = items.rows.find((i: any) => i.title === '文档站');
+    expect(folderItems.rows.some((fi: any) => fi.folderId === docFolder.id && fi.itemId === docItem.id)).toBe(true);
+    // 重复导入：条目跳过不重复
+    const again = await svc.importBookmarks(user, entries as any);
+    expect(items.rows).toHaveLength(3);
+    expect(again.skipped).toBeGreaterThan(0);
+    // 搜索
+    expect((await svc.searchItems(user, '文档')).items.map((i: any) => i.title)).toEqual(['文档站']);
+  });
+
+  it('token 写入强制私有：公共分组/条目/文件夹改删 403', async () => {
+    const { svc } = setup();
+    await expect(svc.createGroup(admin, { name: '公共组', visibility: 'public' }, true))
+      .rejects.toMatchObject({ status: 403 });
+    const pub = await svc.createGroup(admin, { name: '公共组', visibility: 'public' });
+    await expect(svc.createItem(admin, { groupId: pub.id, title: 'x', url: 'https://example.com/' }, true))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(svc.updateGroup(admin, pub.id, { name: 'y' }, true)).rejects.toMatchObject({ status: 403 });
+    await expect(svc.deleteGroup(admin, pub.id, true)).rejects.toMatchObject({ status: 403 });
+    const mine = await svc.createGroup(user, { name: '我的组' }, true);
+    expect(mine.visibility).toBe('private');
   });
 });

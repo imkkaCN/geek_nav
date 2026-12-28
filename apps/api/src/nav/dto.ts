@@ -94,4 +94,20 @@ export class ImportGroupDto {
 }
 export class ImportNavDto {
   @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => ImportGroupDto) groups: ImportGroupDto[];
+  @IsOptional() @IsString() @MaxLength(191) batch_id?: string;
+}
+
+/** 扁平书签批量导入（AI 工具）：group 分组名、folderPath 文件夹路径自动建；去重见 importNav */
+export class ImportBookmarkEntryDto {
+  @IsString() @MinLength(1) @MaxLength(255) title: string;
+  @IsString() @MaxLength(2048) url: string;
+  @IsOptional() @IsString() @MaxLength(2048) lanUrl?: string;
+  @IsOptional() @IsString() @MaxLength(512) description?: string;
+  @IsOptional() @IsString() @MaxLength(512) iconUrl?: string;
+  @IsOptional() @IsString() @MaxLength(128) group?: string;
+  @IsOptional() @IsString() @MaxLength(512) folderPath?: string;
+}
+export class ImportBookmarksDto {
+  @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => ImportBookmarkEntryDto) entries: ImportBookmarkEntryDto[];
+  @IsOptional() @IsString() @MaxLength(191) batch_id?: string;
 }

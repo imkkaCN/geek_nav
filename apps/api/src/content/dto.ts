@@ -85,13 +85,18 @@ export class ImportNoteEntryDto {
 }
 export class ImportNotesDto {
   @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => ImportNoteEntryDto) entries: ImportNoteEntryDto[];
+  /** 幂等键（也可用 Idempotency-Key 头）：同键重复提交返回第一次结果 */
+  @IsOptional() @IsString() @MaxLength(191) batch_id?: string;
 }
 
-/** API token 创建：scope 固定 notes:read,notes:write，不接受自定义 */
+/** API token 创建：scopes 勾选五类个人内容（notes/bookmarks/prompts/skills/todos × read/write）；
+ * 不传默认仅 notes 读写（兼容旧行为）；服务器相关永远不在可选范围。 */
 export class CreateApiTokenDto {
   @IsString() @MinLength(1) @MaxLength(128) name: string;
   @IsOptional() @IsISO8601() expiresAt?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) scopes?: string[];
 }
+
 
 export class CreateTodoDto {
   @IsString() @MinLength(1) @MaxLength(255) title: string;
@@ -113,4 +118,18 @@ export class UpdateTodoDto {
 export class ContentReorderEntry { @IsInt() id: number; @IsInt() sort: number; }
 export class ContentReorderDto {
   @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => ContentReorderEntry) entries: ContentReorderEntry[];
+}
+
+/** 提示词/Skill/待办批量导入：按去重键 upsert（提示词 title、Skill name||title、待办 title），单次 ≤200 */
+export class ImportPromptsDto {
+  @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => CreatePromptDto) entries: CreatePromptDto[];
+  @IsOptional() @IsString() @MaxLength(191) batch_id?: string;
+}
+export class ImportSkillsDto {
+  @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => CreateSkillDto) entries: CreateSkillDto[];
+  @IsOptional() @IsString() @MaxLength(191) batch_id?: string;
+}
+export class ImportTodosDto {
+  @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => CreateTodoDto) entries: CreateTodoDto[];
+  @IsOptional() @IsString() @MaxLength(191) batch_id?: string;
 }

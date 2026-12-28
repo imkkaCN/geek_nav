@@ -133,7 +133,7 @@ describe('api tokens', () => {
     expect(repos.tokens.rows[0].revokedAt).toBeTruthy();
   });
 
-  it('守卫：token 只能访问 notes，越权/吊销/过期拒绝', async () => {
+  it('守卫：notes-only 令牌只能访问 notes，越权/吊销/过期拒绝', async () => {
     const { svc, repos } = setup();
     const created = await svc.createApiToken(user, { name: 'Muse' });
     const users = fakeRepo([{ id: 2, role: 'user' }]);
@@ -168,5 +168,104 @@ describe('api tokens', () => {
     const exp = await svc.createApiToken(user, { name: 'exp', expiresAt: new Date(Date.now() - 1000).toISOString() });
     const expired = ctx('/api/notes', 'GET', `Bearer ${exp.token}`);
     await expect(guard.canActivate(expired.ctx)).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe('api token scopes 五类', () => {
+  function guardSetup(svc: any, repos: any) {
+    const users = fakeRepo([{ id: 2, role: 'user' }]);
+    const guard = new AuthGuard(
+      { getAllAndOverride: () => undefined } as any,
+      fakeRedis() as any, users as any, repos.tokens as any);
+    const ctx = (path: string, method: string, token: string) => {
+      const req: any = { cookies: {}, headers: { authorization: `Bearer ${token}` }, path, url: path, method };
+      return { ctx: { switchToHttp: () => ({ getRequest: () => req }), getHandler: () => null, getClass: () => null } as any, req };
+    };
+    return { guard, ctx };
+  }
+
+  it('勾选五类全开：五类读写放行，服务器相关永远 403', async () => {
+    const { svc, repos } = setup();
+    const all = ['notes','bookmarks','prompts','skills','todos'].flatMap((r) => [`${r}:read`, `${r}:write`]);
+    const created = await svc.createApiToken(user, { name: 'ai', scopes: all });
+    expect(created.scopes.split(',')).toHaveLength(10);
+    const { guard, ctx } = guardSetup(svc, repos);
+    for (const [path, method] of [
+      ['/api/notes', 'GET'], ['/api/notes/import', 'POST'],
+      ['/api/groups', 'GET'], ['/api/items', 'GET'], ['/api/items/1', 'GET'],
+      ['/api/bookmarks/import', 'POST'], ['/api/nav/import', 'POST'],
+      ['/api/folders', 'POST'], ['/api/folders/1/items', 'POST'],
+      ['/api/prompts', 'GET'], ['/api/prompts/import', 'POST'],
+      ['/api/skills/1', 'PATCH'], ['/api/todos', 'POST'], ['/api/todos/1', 'DELETE'],
+    ] as const) {
+      await expect(guard.canActivate(ctx(path, method, created.token).ctx)).resolves.toBe(true);
+    }
+    for (const [path, method] of [
+      ['/api/servers', 'GET'], ['/api/servers/1', 'DELETE'], ['/api/docker/containers', 'GET'],
+      ['/api/monitor/servers', 'GET'], ['/api/terminal/servers/1/session', 'GET'],
+      ['/api/nezha/channels', 'GET'], ['/api/nezha/alert-config', 'PUT'],
+      ['/api/users', 'GET'], ['/api/users/me', 'GET'], ['/api/site-meta/x', 'PUT'],
+      ['/api/api-tokens', 'POST'], ['/api/items/status', 'POST'], ['/api/nav/icon/upload', 'POST'],
+      ['/api/backup/export', 'GET'], ['/api/hidden', 'GET'],
+    ] as const) {
+      await expect(guard.canActivate(ctx(path, method, created.token).ctx)).rejects.toMatchObject({ status: 403 });
+    }
+  });
+
+  it('只读 scope 不能写；非法/空 scope 创建被拒；旧令牌不扩权', async () => {
+    const { svc, repos } = setup();
+    const ro = await svc.createApiToken(user, { name: 'ro', scopes: ['bookmarks:read'] });
+    const { guard, ctx } = guardSetup(svc, repos);
+    await expect(guard.canActivate(ctx('/api/groups', 'GET', ro.token).ctx)).resolves.toBe(true);
+    await expect(guard.canActivate(ctx('/api/items', 'POST', ro.token).ctx)).rejects.toMatchObject({ status: 403 });
+    await expect(guard.canActivate(ctx('/api/notes', 'GET', ro.token).ctx)).rejects.toMatchObject({ status: 403 });
+    await expect(svc.createApiToken(user, { name: 'x', scopes: ['servers:read'] })).rejects.toMatchObject({ status: 400 });
+    await expect(svc.createApiToken(user, { name: 'x', scopes: [] })).rejects.toMatchObject({ status: 400 });
+    const legacy = await svc.createApiToken(user, { name: 'legacy' });
+    expect(legacy.scopes).toBe('notes:read,notes:write');
+  });
+
+  it('token 写入强制私有：建/转公共 403，公共内容改删 403', async () => {
+    const { svc } = setup();
+    await expect(svc.create('prompt', admin, { title: 't', content: 'c', visibility: 'public' }, true))
+      .rejects.toMatchObject({ status: 403 });
+    const pub = await svc.create('prompt', admin, { title: 'pub', content: 'c', visibility: 'public' });
+    await expect(svc.update('prompt', admin, pub.id, { title: 'x' }, true)).rejects.toMatchObject({ status: 403 });
+    await expect(svc.remove('prompt', admin, pub.id, true)).rejects.toMatchObject({ status: 403 });
+    const mine = await svc.create('todo', user, { title: '买菜' }, true);
+    expect(mine.visibility).toBe('private');
+    await expect(svc.update('todo', user, mine.id, { visibility: 'public' }, true)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('提示词/Skill/待办批量导入 upsert 去重且私有', async () => {
+    const { svc } = setup();
+    const p1 = await svc.importContent('prompt', user, [{ title: '翻译', content: 'v1', category: '语言', tags: 'en' }]);
+    const p2 = await svc.importContent('prompt', user, [{ title: '翻译', content: 'v2' }]);
+    expect(p1).toMatchObject({ created: 1, updated: 0 });
+    expect(p2).toMatchObject({ created: 0, updated: 1 });
+    expect((await svc.get('prompt', user, p1.ids[0])).content).toBe('v2');
+    const s1 = await svc.importContent('skill', user, [{ name: 'deploy', title: '部署', content: 'a' }]);
+    const s2 = await svc.importContent('skill', user, [{ name: 'deploy', title: '部署2', content: 'b' }]);
+    expect(s2.ids).toEqual(s1.ids);
+    const t1 = await svc.importContent('todo', user, [{ title: '续费域名', description: 'x' }]);
+    expect((await svc.get('todo', user, t1.ids[0])).visibility).toBe('private');
+    await expect(svc.importContent('todo', user, [{ title: 'x', visibility: 'public' }]))
+      .rejects.toMatchObject({ status: 403 });
+    // 别人的同名不影响
+    const theirs = await svc.importContent('prompt', other, [{ title: '翻译', content: 'theirs' }]);
+    expect(theirs.created).toBe(1);
+  });
+});
+
+describe('geeknav skill 包', () => {
+  it('SKILL.md frontmatter 合法、脚本存在、只有占位符无真实密钥', () => {
+    const fs = require('fs'); const path = require('path');
+    const root = path.join(__dirname, '..', '..', '..');
+    const md = fs.readFileSync(path.join(root, 'skills/geeknav/SKILL.md'), 'utf8');
+    const py = fs.readFileSync(path.join(root, 'skills/geeknav/scripts/geeknav.py'), 'utf8');
+    expect(md).toMatch(/^---\nname: geeknav\ndescription: .+/);
+    expect(md).toContain('GEEKNAV_TOKEN');
+    expect(py).toContain('GEEKNAV_BASE_URL');
+    expect(md + py).not.toMatch(/gk_[A-Za-z0-9_-]{20,}/);
   });
 });

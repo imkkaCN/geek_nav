@@ -1,5 +1,6 @@
 'use client'
-// API token 管理：只给知识库读写（notes:read/write），明文创建时只显示一次，库里只有哈希。
+// API token 管理：五类个人内容（知识库/书签/提示词/Skill/待办）读写勾选，默认全选；
+// 服务器相关永远不在选项里。明文创建时只显示一次，库里只有哈希。
 import { useCallback, useEffect, useState } from 'react'
 import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import { apiTokensApi } from '@/api/content'
@@ -8,19 +9,32 @@ import { errMsg } from '@/utils/permissions'
 import { fmtDateTimeShort } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
 import { CopyButton } from '@/components/common/CopyButton'
-import { Field } from '@/components/common/form'
+import { AppSelect, Field } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ConfirmDialog, OpsDialog, Spinner } from '@/components/ops/shared'
+import ApiDocs, { API_RESOURCE_LABELS, buildAiInstruction, buildSkillInstallInstruction } from '@/components/profile/ApiDocs'
+
+const RESOURCES = Object.keys(API_RESOURCE_LABELS)
+const ALL_SCOPES = RESOURCES.flatMap((r) => [`${r}:read`, `${r}:write`])
+
+function scopeLabel(scopes: string): string {
+  return scopes.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [r, a] = x.split(':')
+    return `${API_RESOURCE_LABELS[r] ?? r}${a === 'read' ? '读' : '写'}`
+  }).join('、')
+}
 
 export default function ApiTokenManager() {
   const [tokens, setTokens] = useState<ApiTokenDto[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState('')
-  const [created, setCreated] = useState<string | null>(null)
+  const [created, setCreated] = useState<{ token: string; scopes: string[] } | null>(null)
+  const [scopes, setScopes] = useState<string[]>(ALL_SCOPES)
+  const [expiryDays, setExpiryDays] = useState('0')
   const [revoking, setRevoking] = useState<ApiTokenDto | null>(null)
 
   const load = useCallback(async () => {
@@ -31,12 +45,21 @@ export default function ApiTokenManager() {
   }, [])
   useEffect(() => { void load() }, [load])
 
+  function toggleScope(scope: string) {
+    setScopes((prev) => prev.includes(scope) ? prev.filter((x) => x !== scope) : [...prev, scope])
+  }
+
   async function create() {
     if (!name.trim()) { toast('请填写令牌名称', 'error'); return }
+    if (!scopes.length) { toast('至少勾选一项权限范围', 'error'); return }
     setBusy(true)
     try {
-      const res = await apiTokensApi.create({ name: name.trim() })
-      setCreated(res.token)
+      const days = parseInt(expiryDays, 10)
+      const res = await apiTokensApi.create({
+        name: name.trim(), scopes,
+        ...(days > 0 ? { expiresAt: new Date(Date.now() + days * 86400000).toISOString() } : {}),
+      })
+      setCreated({ token: res.token, scopes: res.scopes.split(',') })
       setName('')
       await load()
     } catch (e) { toast(errMsg(e), 'error') }
@@ -44,21 +67,52 @@ export default function ApiTokenManager() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-3.5">
       <p className="text-[13.5px] text-muted-foreground">
-        给 Muse 等外部工具沉淀知识用。令牌只能读写知识库条目（notes:read / notes:write），
-        不能访问服务器、个人中心等其他接口。明文只在创建时显示一次，请存到安全的地方。
+        给 AI 工具或脚本读写你的个人内容用，任何能发 HTTP 请求的工具都可以，不绑定某个产品。
+        范围五类：知识库、书签、提示词、Skill、待办，各分读/写；服务器、监控、终端、Docker、管理员等永远不开放。
+        令牌写入的内容一律私有。明文只在创建时显示一次，请存到安全的地方。
       </p>
       <div className="flex flex-wrap items-end gap-2.5">
         <Field label="令牌名称" className="min-w-[220px] flex-1">
-          <Input value={name} maxLength={128} placeholder="如：Muse 知识库"
+          <Input value={name} maxLength={128} placeholder="如：AI 工具"
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void create() }} />
+        </Field>
+        <Field label="过期" className="w-[130px]">
+          <AppSelect value={expiryDays} onChange={setExpiryDays} ariaLabel="令牌过期"
+            options={[
+              { value: '0', label: '永不过期' },
+              { value: '30', label: '30 天' },
+              { value: '90', label: '90 天' },
+              { value: '365', label: '365 天' },
+            ]} />
         </Field>
         <Button disabled={busy} onClick={create}>
           {busy ? <Spinner /> : <Plus />}创建令牌
         </Button>
       </div>
+
+      <Field label="权限范围（默认全选）">
+        <div className="flex flex-col gap-1.5">
+          {RESOURCES.map((r) => (
+            <div key={r} className="flex flex-wrap items-center gap-2">
+              <span className="w-16 text-[13.5px]">{API_RESOURCE_LABELS[r]}</span>
+              {(['read', 'write'] as const).map((a) => {
+                const scope = `${r}:${a}`
+                const on = scopes.includes(scope)
+                return (
+                  <Button key={scope} type="button" size="sm" variant={on ? 'default' : 'outline'}
+                    aria-pressed={on} onClick={() => toggleScope(scope)}>
+                    {a === 'read' ? '读' : '写'}
+                  </Button>
+                )
+              })}
+            </div>
+          ))}
+          <p className="text-[12.5px] text-muted-foreground">服务器相关不在选项里，令牌永远访问不了。</p>
+        </div>
+      </Field>
 
       {loading ? (
         <p className="flex items-center gap-2 text-muted-foreground"><Spinner />加载中…</p>
@@ -75,7 +129,7 @@ export default function ApiTokenManager() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{t.name}</p>
                   <p className="text-[12.5px] text-faint">
-                    {t.scopes} · 创建 {fmtDateTimeShort(t.createdAt)}
+                    {scopeLabel(t.scopes)} · 创建 {fmtDateTimeShort(t.createdAt)}
                     {t.lastUsedAt ? ` · 最后使用 ${fmtDateTimeShort(t.lastUsedAt)}` : ' · 未使用'}
                     {t.expiresAt ? ` · 过期 ${fmtDateTimeShort(t.expiresAt)}` : ''}
                   </p>
@@ -107,13 +161,23 @@ export default function ApiTokenManager() {
               </AlertDescription>
             </Alert>
             <code className="block rounded-md border border-border bg-surface-2 px-3.5 py-2.5 font-mono text-[13px] break-all">
-              {created}
+              {created.token}
             </code>
-            <CopyButton variant="outline" label="复制令牌" text={created} okMsg="令牌已复制"
+            <CopyButton variant="outline" label="复制令牌" text={created.token} okMsg="令牌已复制"
               fallbackTitle="复制 API 令牌" />
+            <CopyButton variant="outline" label="一键复制 API 文档（含此令牌，直接可用）"
+              getText={() => buildAiInstruction(window.location.origin, created.token, created.scopes)}
+              okMsg="完整文档已复制（含令牌），粘贴给 AI 工具就能直接用"
+              fallbackTitle="复制 API 文档" />
+            <CopyButton variant="outline" label="复制一句话给 AI（自己装 Skill，含此令牌）"
+              getText={() => buildSkillInstallInstruction(window.location.origin, created.token)}
+              okMsg="已复制（含令牌），粘贴给 AI 它就能自己装好 Skill"
+              fallbackTitle="复制一句话给 AI" />
           </div>
         </OpsDialog>
       )}
+
+      <ApiDocs />
 
       <ConfirmDialog open={!!revoking} title="吊销令牌？"
         body={`「${revoking?.name ?? ''}」吊销后立即失效，使用它的工具将无法再读写知识库。`}

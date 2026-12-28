@@ -5,11 +5,16 @@ import { Repository } from 'typeorm';
 import { ApiToken, User } from '../entities';
 import { RedisService } from '../redis/redis.service';
 import { sha256Hex } from './crypto';
+import { resourceForPath } from './api-scopes';
 
 export const SESSION_COOKIE = 'hn_session';
 export const RequireAuth = () => SetMetadata('requireAuth', true);
 export const Roles = (...roles: string[]) => SetMetadata('roles', roles);
 export const CurrentUser = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest().user ?? null);
+/** 本次请求是否经 API token 鉴权（token 写入强制私有、不能碰公共内容，service 层据此收紧） */
+export const ViaApiToken = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest().apiTokenId != null);
+/** API token 名称（快照记录来源用；会话请求为 null） */
+export const ApiTokenName = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest().apiTokenName ?? null);
 /** 当前本地会话的哈希（OIDC token 按会话隔离存取用，不暴露明文 token） */
 export const SessionHash = createParamDecorator((_d: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest().sessionHash as string | undefined);
 
@@ -29,9 +34,11 @@ export class AuthGuard implements CanActivate {
       const uid = await this.redis.get(`sess:${sha256Hex(token)}`); // 键为 token 哈希，不存明文
       if (uid) req.user = (await this.users.findOne({ where: { id: parseInt(uid, 10) } })) ?? null;
     }
-    // API token（Bearer）：只给知识库沉淀用，scope 严格限定 notes 接口。
-    // 带了 Bearer 就必须有效（无效/吊销/过期直接 401，不降级访客）；访问 notes 以外一律 403，
-    // 包括 api-tokens 管理接口本身（防 token 自我增殖）。会话已登录时不走 token。
+    // API token（Bearer）：给 AI 工具/脚本读写个人内容，scope 分五类
+    // （notes/bookmarks/prompts/skills/todos，各 read/write）。
+    // 带了 Bearer 就必须有效（无效/吊销/过期直接 401，不降级访客）；范围外一律 403——
+    // 服务器/监控/告警/终端/Docker/管理员/站点设置/备份/用户管理与 token 管理本身永远拒绝。
+    // 会话已登录时不走 token。
     const authz = String(req.headers?.authorization ?? '');
     if (!req.user && /^Bearer\s+/i.test(authz)) {
       const plain = authz.replace(/^Bearer\s+/i, '').trim();
@@ -40,15 +47,18 @@ export class AuthGuard implements CanActivate {
         : null;
       if (!row || row.revokedAt || (row.expiresAt && new Date(row.expiresAt).getTime() <= Date.now()))
         throw new UnauthorizedException('API token 无效或已过期');
-      const path = String(req.path ?? req.url ?? '').split('?')[0].replace(/^\/api(?=\/|$)/, '');
+      const path = String(req.path ?? req.url ?? '').split('?')[0];
       const method = String(req.method ?? 'GET').toUpperCase();
       const scopes = String(row.scopes ?? '').split(',').map((x) => x.trim());
-      const need = method === 'GET' ? 'notes:read' : 'notes:write';
-      if (!/^\/notes(\/|$)/.test(path) || !scopes.includes(need))
-        throw new ForbiddenException('API token 只能访问知识库接口');
+      const resource = resourceForPath(path);
+      const need = resource ? `${resource}:${method === 'GET' ? 'read' : 'write'}` : null;
+      if (!need || !scopes.includes(need))
+        throw new ForbiddenException('API token 无权访问该接口（仅限勾选的个人内容范围，服务器相关永远不开放）');
+      req.apiTokenScopes = scopes;
       req.user = (await this.users.findOne({ where: { id: row.ownerId } })) ?? null;
       if (!req.user) throw new UnauthorizedException('API token 无效或已过期');
       req.apiTokenId = row.id;
+      req.apiTokenName = row.name;
       row.lastUsedAt = new Date();
       await this.apiTokens?.save(row);
     }

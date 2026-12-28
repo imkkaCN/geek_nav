@@ -55,13 +55,17 @@ export class NavService {
     const saved = await saveUpload('nav-icons', user.id, b, mime);
     return { url: saved.url, mime, size: b.length };
   }
-  private assertCanCreateVisibility(user: User, v: Visibility) {
+  private assertCanCreateVisibility(user: User, v: Visibility, viaToken = false) {
+    if (v === 'public' && viaToken) throw new ForbiddenException('API token 写入的内容只能私有，不能设为公共');
     if (v === 'public' && user.role !== 'admin') throw new ForbiddenException('只有管理员可以创建公共内容');
   }
   private visibleTo<T extends { visibility: Visibility; ownerId: number | null }>(row: T, user: User | null) {
     return row.visibility === 'public' || (user != null && row.ownerId === user.id);
   }
-  private assertCanManage(row: { visibility: Visibility; ownerId: number | null }, user: User) {
+  private assertCanManage(row: { visibility: Visibility; ownerId: number | null }, user: User, viaToken = false) {
+    // API token 只能动自己的私有内容：公共分组/条目/文件夹一律不碰（管理员令牌也不行）
+    if (viaToken && row.visibility === 'public')
+      throw new ForbiddenException('API token 不能修改或删除公共内容');
     if (row.visibility === 'public') {
       if (user.role !== 'admin') throw new ForbiddenException('只有管理员可以修改公共内容');
     } else if (row.ownerId !== user.id) throw new NotFoundException('不存在');
@@ -144,9 +148,9 @@ export class NavService {
   }
 
   // ---- groups ----
-  async createGroup(user: User, dto: D.CreateGroupDto) {
+  async createGroup(user: User, dto: D.CreateGroupDto, viaToken = false) {
     const visibility = dto.visibility ?? 'private';
-    this.assertCanCreateVisibility(user, visibility);
+    this.assertCanCreateVisibility(user, visibility, viaToken);
     const max = await this.groups.maximum('sort', visibility === 'public' ? { visibility } : { ownerId: user.id }) ?? -1;
     return this.groups.save(this.groups.create({ name: dto.name.trim(), icon: this.cleanIcon(dto.icon), visibility, ownerId: visibility === 'public' ? null : user.id, sort: max + 1 }));
   }
@@ -155,28 +159,28 @@ export class NavService {
     if (!g || !this.visibleTo(g, user)) throw new NotFoundException('分组不存在');
     return g;
   }
-  async updateGroup(user: User, id: number, dto: D.UpdateGroupDto) {
+  async updateGroup(user: User, id: number, dto: D.UpdateGroupDto, viaToken = false) {
     const g = await this.getGroup(user, id);
-    this.assertCanManage(g, user);
+    this.assertCanManage(g, user, viaToken);
     if (dto.visibility && dto.visibility !== g.visibility) {
-      this.assertCanCreateVisibility(user, dto.visibility);
+      this.assertCanCreateVisibility(user, dto.visibility, viaToken);
       g.ownerId = dto.visibility === 'public' ? null : user.id;
     }
     Object.assign(g, { name: dto.name?.trim() ?? g.name, icon: dto.icon !== undefined ? this.cleanIcon(dto.icon) : g.icon, visibility: dto.visibility ?? g.visibility });
     return this.groups.save(g);
   }
-  async deleteGroup(user: User, id: number) {
+  async deleteGroup(user: User, id: number, viaToken = false) {
     const g = await this.getGroup(user, id);
-    this.assertCanManage(g, user);
+    this.assertCanManage(g, user, viaToken);
     await this.groups.remove(g);
     return { ok: true };
   }
-  async reorderGroups(user: User, entries: D.ReorderEntry[]) {
+  async reorderGroups(user: User, entries: D.ReorderEntry[], viaToken = false) {
     await this.ds.transaction(async (m) => {
       for (const e of entries) {
         const g = await m.findOne(NavGroup, { where: { id: e.id } });
         if (!g || !this.visibleTo(g, user)) throw new NotFoundException(`分组 ${e.id} 不存在`);
-        this.assertCanManage(g, user);
+        this.assertCanManage(g, user, viaToken);
         await m.update(NavGroup, e.id, { sort: e.sort });
       }
     });
@@ -184,11 +188,11 @@ export class NavService {
   }
 
   // ---- items ----
-  async createItem(user: User, dto: D.CreateItemDto) {
+  async createItem(user: User, dto: D.CreateItemDto, viaToken = false) {
     const g = await this.getGroup(user, dto.groupId);
     const visibility = dto.visibility ?? g.visibility;
-    this.assertCanCreateVisibility(user, visibility);
-    if (g.visibility === 'public' && user.role !== 'admin') throw new ForbiddenException('不能往公共分组添加内容');
+    this.assertCanCreateVisibility(user, visibility, viaToken);
+    if (g.visibility === 'public' && (viaToken || user.role !== 'admin')) throw new ForbiddenException('不能往公共分组添加内容');
     if (g.visibility === 'private' && g.ownerId !== user.id) throw new NotFoundException('分组不存在');
     const max = await this.items.maximum('sort', { groupId: g.id }) ?? -1;
     return this.items.save(this.items.create({
@@ -202,17 +206,17 @@ export class NavService {
     if (!i || !this.visibleTo(i, user)) throw new NotFoundException('条目不存在');
     return i;
   }
-  async updateItem(user: User, id: number, dto: D.UpdateItemDto) {
+  async updateItem(user: User, id: number, dto: D.UpdateItemDto, viaToken = false) {
     const i = await this.getItem(user, id);
-    this.assertCanManage(i, user);
+    this.assertCanManage(i, user, viaToken);
     if (dto.visibility && dto.visibility !== i.visibility) {
-      this.assertCanCreateVisibility(user, dto.visibility);
+      this.assertCanCreateVisibility(user, dto.visibility, viaToken);
       i.ownerId = dto.visibility === 'public' ? null : user.id;
     }
     if (dto.groupId && dto.groupId !== i.groupId) {
       const g = await this.getGroup(user, dto.groupId);
       if (g.visibility === 'private' && g.ownerId !== user.id) throw new NotFoundException('分组不存在');
-      if (g.visibility === 'public' && user.role !== 'admin') throw new ForbiddenException('不能移入公共分组');
+      if (g.visibility === 'public' && (viaToken || user.role !== 'admin')) throw new ForbiddenException('不能移入公共分组');
       i.groupId = g.id;
     }
     Object.assign(i, {
@@ -223,18 +227,18 @@ export class NavService {
     });
     return this.items.save(i);
   }
-  async deleteItem(user: User, id: number) {
+  async deleteItem(user: User, id: number, viaToken = false) {
     const i = await this.getItem(user, id);
-    this.assertCanManage(i, user);
+    this.assertCanManage(i, user, viaToken);
     await this.items.remove(i);
     return { ok: true };
   }
-  async reorderItems(user: User, entries: D.ReorderEntry[]) {
+  async reorderItems(user: User, entries: D.ReorderEntry[], viaToken = false) {
     await this.ds.transaction(async (m) => {
       for (const e of entries) {
         const i = await m.findOne(NavItem, { where: { id: e.id } });
         if (!i || !this.visibleTo(i, user)) throw new NotFoundException(`条目 ${e.id} 不存在`);
-        this.assertCanManage(i, user);
+        this.assertCanManage(i, user, viaToken);
         await m.update(NavItem, e.id, { sort: e.sort });
       }
     });
@@ -285,7 +289,7 @@ export class NavService {
     ownerId: number | null, moving?: Folder,
   ): Promise<Folder> {
     const parent = await this.getFolder(user, parentId);
-    this.assertCanManage(parent, user);
+    this.assertCanManage(parent, user); // 父文件夹结构校验
     if (parent.groupId !== groupId) throw new BadRequestException('父文件夹不在同一分组');
     if (parent.visibility !== visibility || parent.ownerId !== ownerId)
       throw new BadRequestException('父文件夹与当前文件夹可见性不一致');
@@ -306,11 +310,11 @@ export class NavService {
       throw new BadRequestException(`文件夹嵌套不能超过 ${NavService.MAX_FOLDER_DEPTH} 层`);
     return parent;
   }
-  async createFolder(user: User, dto: D.CreateFolderDto) {
+  async createFolder(user: User, dto: D.CreateFolderDto, viaToken = false) {
     const g = await this.getGroup(user, dto.groupId);
     const visibility = dto.visibility ?? g.visibility;
-    this.assertCanCreateVisibility(user, visibility);
-    if (g.visibility === 'public' && user.role !== 'admin') throw new ForbiddenException('不能在公共分组建文件夹');
+    this.assertCanCreateVisibility(user, visibility, viaToken);
+    if (g.visibility === 'public' && (viaToken || user.role !== 'admin')) throw new ForbiddenException('不能在公共分组建文件夹');
     if (g.visibility === 'private' && g.ownerId !== user.id) throw new NotFoundException('分组不存在');
     const ownerId = visibility === 'public' ? null : user.id;
     const parentId = dto.parentId ?? null;
@@ -326,12 +330,12 @@ export class NavService {
       visibility, ownerId, sort: Math.max(max, rootItemMax) + 1,
     }));
   }
-  async updateFolder(user: User, id: number, dto: D.UpdateFolderDto) {
+  async updateFolder(user: User, id: number, dto: D.UpdateFolderDto, viaToken = false) {
     const f = await this.getFolder(user, id);
-    this.assertCanManage(f, user);
+    this.assertCanManage(f, user, viaToken);
     const visibility = dto.visibility ?? f.visibility;
     const ownerId = visibility === 'public' ? null : (dto.visibility && dto.visibility !== f.visibility ? user.id : f.ownerId);
-    if (dto.visibility && dto.visibility !== f.visibility) this.assertCanCreateVisibility(user, dto.visibility);
+    if (dto.visibility && dto.visibility !== f.visibility) this.assertCanCreateVisibility(user, dto.visibility, viaToken);
     // 移动：parentId 不传不动，null 移到根层，数字挂到该文件夹下
     let parentId = f.parentId ?? null;
     if (dto.parentId !== undefined && dto.parentId !== parentId) {
@@ -377,9 +381,9 @@ export class NavService {
    * 解散文件夹：只删本层，链接保留在分组里；子文件夹提升到被解散层的父级
    * （根层解散则子文件夹变根层），不连带删整棵树。
    */
-  async dissolveFolder(user: User, id: number) {
+  async dissolveFolder(user: User, id: number, viaToken = false) {
     const f = await this.getFolder(user, id);
-    this.assertCanManage(f, user);
+    this.assertCanManage(f, user, viaToken);
     await this.ds.transaction(async (m) => {
       const children = await m.find(Folder, { where: { parentId: f.id }, order: { sort: 'ASC', id: 'ASC' } });
       let max = f.parentId == null
@@ -394,11 +398,11 @@ export class NavService {
     });
     return { ok: true };
   }
-  async addItemToFolder(user: User, folderId: number, itemId: number) {
+  async addItemToFolder(user: User, folderId: number, itemId: number, viaToken = false) {
     const f = await this.getFolder(user, folderId);
-    this.assertCanManage(f, user);
+    this.assertCanManage(f, user, viaToken);
     const i = await this.getItem(user, itemId);
-    this.assertCanManage(i, user);
+    this.assertCanManage(i, user, viaToken);
     if (i.groupId !== f.groupId) throw new BadRequestException('条目与文件夹不在同一分组');
     // 一个条目在同分组内至多进一个文件夹：先移出旧文件夹
     const siblings = await this.folders.find({ where: { groupId: f.groupId }, select: ['id'] });
@@ -407,15 +411,15 @@ export class NavService {
     await this.folderItems.save(this.folderItems.create({ folderId, itemId, sort: max + 1 }));
     return { ok: true };
   }
-  async removeItemFromFolder(user: User, folderId: number, itemId: number) {
+  async removeItemFromFolder(user: User, folderId: number, itemId: number, viaToken = false) {
     const f = await this.getFolder(user, folderId);
-    this.assertCanManage(f, user);
+    this.assertCanManage(f, user, viaToken);
     await this.folderItems.delete({ folderId, itemId });
     return { ok: true };
   }
-  async reorderFolderItems(user: User, folderId: number, entries: D.ReorderEntry[]) {
+  async reorderFolderItems(user: User, folderId: number, entries: D.ReorderEntry[], viaToken = false) {
     const f = await this.getFolder(user, folderId);
-    this.assertCanManage(f, user);
+    this.assertCanManage(f, user, viaToken);
     await this.ds.transaction(async (m) => {
       for (const e of entries) {
         const fi = await m.findOne(FolderItem, { where: { folderId, itemId: e.id } });
@@ -427,16 +431,56 @@ export class NavService {
   }
 
   /** 文件夹自身排序（与链接同一 sort 空间，卡片混排定位） */
-  async reorderFolders(user: User, entries: D.ReorderEntry[]) {
+  async reorderFolders(user: User, entries: D.ReorderEntry[], viaToken = false) {
     await this.ds.transaction(async (m) => {
       for (const e of entries) {
         const f = await m.findOne(Folder, { where: { id: e.id } });
         if (!f || !this.visibleTo(f, user)) throw new NotFoundException(`文件夹 ${e.id} 不存在`);
-        this.assertCanManage(f, user);
+        this.assertCanManage(f, user, viaToken);
         await m.update(Folder, e.id, { sort: e.sort });
       }
     });
     return { ok: true };
+  }
+
+  /** 书签搜索（AI 工具先搜后写）：可见条目按标题/URL/描述匹配，扁平返回 */
+  async searchItems(user: User | null, q?: string) {
+    const where = user
+      ? [{ visibility: 'public' as Visibility }, { ownerId: user.id }]
+      : [{ visibility: 'public' as Visibility }];
+    let rows = await this.items.find({ where, order: { sort: 'ASC', id: 'ASC' } });
+    if (q?.trim()) {
+      const needle = q.trim().toLowerCase();
+      rows = rows.filter((r) => [r.title, r.url, r.description]
+        .some((x) => typeof x === 'string' && x.toLowerCase().includes(needle)));
+    }
+    return { items: rows };
+  }
+  async getItemDetail(user: User | null, id: number) { return this.getItem(user, id); }
+
+  /**
+   * 扁平书签批量导入（AI 工具友好）：entries 每条带 group（分组名，默认「书签」）与
+   * folderPath（文件夹路径，如 开发/文档，自动建、≤10 层）。转成 importNav 结构复用去重：
+   * 分组同名复用、同组同 URL 跳过、文件夹同父同名复用，全部私有。
+   */
+  async importBookmarks(user: User, entries: D.ImportBookmarkEntryDto[]) {
+    type FolderNode = { name: string; itemUrls: string[]; folders: FolderNode[] };
+    const groups = new Map<string, { name: string; items: any[]; folders: FolderNode[] }>();
+    for (const e of entries) {
+      const gname = (e.group ?? '').trim() || '书签';
+      let g = groups.get(gname);
+      if (!g) { g = { name: gname, items: [], folders: [] }; groups.set(gname, g); }
+      g.items.push({ title: e.title, url: e.url, lanUrl: e.lanUrl ?? null, description: e.description ?? null, iconUrl: e.iconUrl ?? null });
+      const parts = (e.folderPath ?? '').split('/').map((x) => x.trim()).filter(Boolean).slice(0, 10);
+      let level = g.folders;
+      parts.forEach((part, idx) => {
+        let node = level.find((f) => f.name === part);
+        if (!node) { node = { name: part, itemUrls: [], folders: [] }; level.push(node); }
+        if (idx === parts.length - 1) node.itemUrls.push(e.url);
+        level = node.folders;
+      });
+    }
+    return this.importNav(user, { groups: [...groups.values()] } as D.ImportNavDto);
   }
 
   // ---- 批量导入（书签/备份导航部分）----

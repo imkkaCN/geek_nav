@@ -13689,5 +13689,47 @@
  },
  "还没有条目": {
   "en": "No entries yet"
+ },
+ "一键复制 API 文档（给 AI 工具）": {
+  "en": "Copy API docs for AI tools"
+ },
+ "下载 Skill": {
+  "en": "Download Skill"
+ },
+ "权限范围（默认全选）": {
+  "en": "Scopes (all by default)"
+ },
+ "书签": {
+  "en": "Bookmarks"
+ },
+ "读": {
+  "en": "Read"
+ },
+ "写": {
+  "en": "Write"
+ },
+ "API 文档": {
+  "en": "API docs"
+ },
+ "服务器相关不在选项里，令牌永远访问不了。": {
+  "en": "Server access is never an option for tokens."
+ },
+ "至少勾选一项权限范围": {
+  "en": "Pick at least one scope"
+ },
+ "AI 接入": {
+  "en": "AI access"
+ },
+ "打开 AI 接入": {
+  "en": "Open AI access"
+ },
+ "过期": {
+  "en": "Expiry"
+ },
+ "永不过期": {
+  "en": "Never expires"
+ },
+ "复制一句话给 AI（自己装 Skill）": {
+  "en": "Copy one-liner for AI (self-install Skill)"
  }
 }
