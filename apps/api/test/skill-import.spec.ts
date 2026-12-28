@@ -190,6 +190,21 @@ describe('GitHub 链接解析与拉取（注入假上游）', () => {
     expect(f.sourceUrl).toBe('https://github.com/o/r/blob/main/skills/demo/SKILL.md');
   });
 
+
+  it('blob 链接 raw 直连超时时回退整仓下载取该文件整包', async () => {
+    const f = await fetchSkillFromUrl('https://github.com/anthropics/skills/blob/main/skills/pdf/SKILL.md', {
+      lookupFn: async () => [{ address: '140.82.112.4', family: 4 }],
+      requestFn: async (url: URL) => {
+        if (url.hostname === 'raw.githubusercontent.com')
+          throw new SkillFetchError('拉取超时（10 秒）：网络不通或太慢');
+        return { status: 200, headers: { 'content-type': 'application/zip' }, body: repoZip() };
+      },
+    });
+    expect(f.parsed.name).toBe('demo-skill');
+    expect(f.files.map((x) => x.path)).toContain('scripts/run.py');
+    expect(f.licenseUrl).toContain('LICENSE.txt');
+  });
+
   it('仓库真不存在报不存在；API 与整仓都连不上报网络问题', async () => {
     await expect(fetchSkillFromUrl('https://github.com/o/nope', deps({
       'api.github.com/repos/o/nope': { status: 404, body: '{}', ct: 'application/json' },

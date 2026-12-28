@@ -557,8 +557,17 @@ async function fetchGithubPackage(
 }
 
 async function fetchGithubFile(g: Required<GithubRef>, deps: SafeFetchDeps): Promise<FetchedSkill> {
-  const r = await fetchSafeText(githubRawUrl(g), deps);
+  let r: Awaited<ReturnType<typeof fetchSafeText>>;
+  try {
+    r = await fetchSafeText(githubRawUrl(g), deps);
+  } catch (e) {
+    // raw.githubusercontent.com 在部分网络直连超时（家里实测），改走整仓下载取该文件
+    return fetchRepoViaCodeload(g, githubBlobUrl(g), deps,
+      e instanceof Error ? e.message : 'raw 拉取失败', g.path);
+  }
   if (r.status === 404) throw new SkillFetchError('这个文件在仓库里不存在（404），请确认链接指向具体的 SKILL.md 文件');
+  if (r.status === 403 || r.status === 429)
+    return fetchRepoViaCodeload(g, githubBlobUrl(g), deps, `raw 拉取被限流（${r.status}）`, g.path);
   if (r.status !== 200) throw new SkillFetchError(`拉取失败（上游 ${r.status}），请稍后重试`);
   const [licenseUrl, commit, pkg] = await Promise.all([
     findLicense(g, deps), latestCommit(g, deps), fetchGithubPackage(g, r.text, deps),
@@ -575,7 +584,7 @@ async function fetchGithubFile(g: Required<GithubRef>, deps: SafeFetchDeps): Pro
  * 只列目录找候选，选中后只读该 Skill 目录文件，整包限额照旧。
  */
 async function fetchRepoViaCodeload(
-  g: GithubRef, rawUrl: string, deps: SafeFetchDeps, reason: string,
+  g: GithubRef, rawUrl: string, deps: SafeFetchDeps, reason: string, targetRel?: string,
 ): Promise<FetchedSkill> {
   const branches = g.branch ? [g.branch] : ['main', 'master'];
   let lastNetwork: string | null = null;
@@ -640,6 +649,11 @@ async function fetchRepoViaCodeload(
         files: limited.files, skipped: limited.skipped, warnings: [warn],
       };
     };
+    if (targetRel) {
+      const hit = skillMds.find(({ rel }) => rel === targetRel);
+      if (hit) return buildFrom(hit);
+      throw new SkillFetchError('这个文件在仓库里不存在（整仓下载里没找到），请确认链接指向具体的 SKILL.md 文件');
+    }
     if (rootSkill) return buildFrom(rootSkill);
     if (subSkills.length === 1) return buildFrom(subSkills[0]);
     if (subSkills.length > 1) {
