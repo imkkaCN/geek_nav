@@ -39,11 +39,12 @@ function StatusBadge() {
   if (!badge) return null
   const dot = badge.overall === 'up' ? 'bg-ok' : badge.overall === 'partial' ? 'bg-warn'
     : badge.overall === 'down' ? 'bg-bad' : 'bg-unknown'
-  const text = badge.overall === 'up' ? 'text-ok' : badge.overall === 'partial' ? 'text-warn'
-    : badge.overall === 'down' ? 'text-bad' : 'text-muted-foreground'
   return (
-    <Link to={`/status/${badge.slug}`} className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap hover:underline hover:underline-offset-4 ${text}`}>
-      <i aria-hidden className={`size-2 rounded-full ${dot}`} />{badge.label}
+    <Link to={`/status/${badge.slug}`} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-faint hover:text-foreground hover:underline hover:underline-offset-4">
+      <span aria-hidden className="relative flex size-2">
+        <span className={`absolute inline-flex size-full animate-ping rounded-full opacity-60 ${dot}`} />
+        <span className={`relative inline-flex size-2 rounded-full ${dot}`} />
+      </span>{badge.label}
     </Link>
   )
 }
