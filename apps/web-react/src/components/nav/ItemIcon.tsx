@@ -35,7 +35,9 @@ export default function ItemIcon({ title, icon, url, size = 44, fill = false }: 
   const initial = title.trim().slice(0, 1).toUpperCase() || '?'
   const cls = fill
     ? 'absolute inset-0 h-full w-full min-h-0 min-w-0 rounded-[5px]'
-    : 'shrink-0 rounded-[13px] max-sm:!size-10 max-sm:rounded-xl'
+    : size < 34
+      ? 'shrink-0 rounded-md'
+      : 'shrink-0 rounded-[13px] max-sm:!size-10 max-sm:rounded-xl'
   const src = candidates[idx]
   if (src) {
     return (

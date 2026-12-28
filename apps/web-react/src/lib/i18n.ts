@@ -24,8 +24,8 @@ export function resolveLocale(mode: LocaleMode): Locale {
 
 const dict = {
   zh: {
-    nav: '导航', monitor: '监控', prompts: '提示词', notes: '备忘', todos: '待办',
-    home: '极客导航', settings: '设置', closeSettings: '关闭设置', openMenu: '打开菜单',
+    nav: '导航', monitor: '监控', prompts: '提示词', notes: '知识库', todos: '待办',
+    home: 'GeekNav', settings: '设置', closeSettings: '关闭设置', openMenu: '打开菜单',
     closeMenu: '关闭菜单', account: '账号菜单', profile: '个人中心', myServers: '我的服务器',
     admin: '管理员面板', logout: '退出登录', login: '登录', loginRegister: '登录 / 注册',
     appearance: '外观与布局', theme: '主题', dark: '深色', light: '浅色', system: '跟随系统',
@@ -59,7 +59,7 @@ const dict = {
     sslCert: 'SSL 证书', checkType: '检查类型', intervalSec: '检查间隔秒',
   },
   en: {
-    nav: 'Nav', monitor: 'Monitor', prompts: 'Prompts', notes: 'Notes', todos: 'Todos',
+    nav: 'Nav', monitor: 'Monitor', prompts: 'Prompts', notes: 'Knowledge', todos: 'Todos',
     home: 'GeekNav', settings: 'Settings', closeSettings: 'Close settings', openMenu: 'Open menu',
     closeMenu: 'Close menu', account: 'Account menu', profile: 'Profile', myServers: 'My servers',
     admin: 'Admin panel', logout: 'Log out', login: 'Log in', loginRegister: 'Log in / Sign up',
@@ -108,9 +108,10 @@ export function useT() {
    全站硬编码中文文案（页面/弹窗/toast/placeholder/aria-label/title）按字典替换；
    原文存 WeakMap，切换语言从原文重译；MutationObserver 跟随 React 更新。
    跳过 script/style/code/pre/textarea 与 [data-no-i18n]（语言选项、用户自有标题）。 */
-type Dict = Record<string, Partial<Record<Locale, string>>>
+type Dict = Record<string, string> // 单语言：中文原文 -> 当前语言译文
 let dictData: Dict | null = null
-let dictPromise: Promise<Dict> | null = null
+let enData: Dict | null = null
+const dictCache = new Map<Locale, Promise<Dict>>()
 let current: Locale = 'zh'
 let observer: MutationObserver | null = null
 let regex: RegExp | null = null
@@ -119,9 +120,16 @@ const origAttr = new WeakMap<Element, Record<string, { orig: string; applied: st
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt']
 const ZH = /[\u4e00-\u9fff]/
 
-function loadDict(): Promise<Dict> {
-  dictPromise ??= import('./i18n-dict.json').then((m) => (dictData = m.default as Dict))
-  return dictPromise
+const DICT_LOADERS: Record<string, () => Promise<{ default: Dict }>> = {
+  en: () => import('./i18n-dict.en.json'), ja: () => import('./i18n-dict.ja.json'),
+  ko: () => import('./i18n-dict.ko.json'), es: () => import('./i18n-dict.es.json'),
+  fr: () => import('./i18n-dict.fr.json'), de: () => import('./i18n-dict.de.json'),
+  pt: () => import('./i18n-dict.pt.json'), ru: () => import('./i18n-dict.ru.json'),
+}
+function loadDict(locale: Locale): Promise<Dict> {
+  let p = dictCache.get(locale)
+  if (!p) { p = DICT_LOADERS[locale]().then((m) => m.default); dictCache.set(locale, p) }
+  return p
 }
 function buildRegex() {
   if (!dictData) return
@@ -132,10 +140,10 @@ function buildRegex() {
 }
 function translate(s: string): string {
   if (current === 'zh' || !dictData || !ZH.test(s)) return s
-  const exact = dictData[s.trim()]?.[current]
+  const exact = dictData[s.trim()] ?? enData?.[s.trim()]
   if (exact) return s.replace(s.trim(), exact)
   if (!regex) buildRegex()
-  return s.replace(regex!, (m) => dictData![m]?.[current] ?? m)
+  return s.replace(regex!, (m) => dictData![m] ?? enData?.[m] ?? m)
 }
 function skipNode(n: Node): boolean {
   const el = n instanceof Element ? n : n.parentElement
@@ -178,7 +186,7 @@ function walk(root: Node) {
 }
 async function applyLocale(locale: Locale) {
   current = locale
-  if (locale !== 'zh') { await loadDict(); if (current !== locale) return; buildRegex() }
+  if (locale !== 'zh') { dictData = await loadDict(locale); enData = locale === 'en' ? dictData : await loadDict('en'); if (current !== locale) return; buildRegex() }
   observer?.disconnect()
   walk(document.body)
   if (document.title && ZH.test(document.title)) document.title = translate(document.title)
@@ -202,3 +210,7 @@ export function initI18n() {
     if (s.locale !== prev.locale) void applyLocale(resolveLocale(s.locale))
   })
 }
+
+/** 按当前界面语言翻译任意文案（复制话术/后端错误用）；字典未加载时原样返回，缺失键回退英文。 */
+export function translateText(s: string): string { return translate(s) }
+export function currentLocale(): Locale { return current }

@@ -2,7 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Badge 原语）
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { UserRound, KeyRound, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, Settings, Users, ScrollText } from 'lucide-react'
+import { UserRound, KeyRound, Bot, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, Settings, Users, ScrollText } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import * as authApi from '@/api/auth'
 import { toast } from '@/components/common/toast'
@@ -15,6 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import AvatarCropModal from '@/components/profile/AvatarCropModal'
 import ServerManager from '@/components/profile/ServerManager'
 import BackupPanel from '@/components/profile/BackupPanel'
+import AiAccessDialog from '@/components/profile/AiAccessDialog'
 import ChannelManager from '@/components/ops/ChannelManager'
 import PasskeyManager from '@/components/profile/PasskeyManager'
 import AccountCenter from '@/components/profile/AccountCenter'
@@ -24,6 +25,19 @@ import { SiteSettings, AdminUsersPanel, AdminAuditPanel } from '@/pages/AdminPag
 import { Spinner } from '@/components/ops/shared'
 import { cn } from '@/lib/utils'
 import SiteLogo from '@/components/common/SiteLogo'
+
+/**
+ * 右侧面板壳。必须定义在组件外：定义在 ProfilePage 内部时每次 setState 都是新组件类型，
+ * React 会卸载重挂整个子树，输入框每敲一个字就失去焦点（修改密码/资料 bug）。
+ */
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="nav-card-surface w-full min-w-0 flex-1 p-4">
+      <h2 className="mb-3 text-[16px] font-semibold">{title}</h2>
+      {children}
+    </section>
+  )
+}
 
 /**
  * 个人中心（对齐 Vue ProfileView）：身份头卡（头像裁剪上传/移除）+
@@ -41,6 +55,7 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [loginOpen, setLoginOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [cropFile, setCropFile] = useState<File | null>(null)
   const [avatarBusy, setAvatarBusy] = useState(false)
@@ -131,6 +146,7 @@ export default function ProfilePage() {
     { id: 'retention', label: '监控数据保留', icon: Database },
     { id: 'servers', label: '我的服务器', icon: Server },
     { id: 'backup', label: '导入 / 导出', icon: ArrowUpDown },
+    { id: 'api-tokens', label: 'AI 接入', icon: Bot },
   ]
   const adminMenu = [
     { id: 'admin-site', label: '站点设置', icon: Settings },
@@ -140,12 +156,6 @@ export default function ProfilePage() {
   const [adminOpen, setAdminOpen] = useState(() => window.location.hash.startsWith('#admin'))
   const allIds = [...menu.map((m) => m.id), ...(isAdmin ? adminMenu.map((m) => m.id) : [])]
   const active = allIds.includes(tab) ? tab : menu[0].id
-  const Panel = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <section className="nav-card-surface min-w-0 flex-1 p-4">
-      <h2 className="mb-3 text-[16px] font-semibold">{title}</h2>
-      {children}
-    </section>
-  )
 
   return (
     <main className="page flex max-w-[1080px] flex-col gap-2.5 text-[13.5px]">
@@ -244,6 +254,12 @@ export default function ProfilePage() {
           {active === 'retention' && <Panel title="监控数据保留"><RetentionPanel embedded /></Panel>}
           {active === 'servers' && <Panel title="我的服务器"><ServerManager embedded /></Panel>}
           {active === 'backup' && <Panel title="导入 / 导出"><BackupPanel embedded /></Panel>}
+          {active === 'api-tokens' && (
+            <Panel title="AI 接入"><div className="flex flex-col items-start gap-2.5">
+              <p className="text-muted-foreground">让 AI 帮你整理书签、待办和文档。</p>
+              <Button variant="outline" className="ai-accent-btn" onClick={() => setAiOpen(true)}><Bot />打开 AI 接入</Button>
+            </div></Panel>
+          )}
           {active === 'admin-site' && isAdmin && <SiteSettings />}
           {active === 'admin-users' && isAdmin && <AdminUsersPanel />}
           {active === 'admin-audit' && isAdmin && <AdminAuditPanel />}
@@ -251,6 +267,7 @@ export default function ProfilePage() {
       )}
       {cropFile && <AvatarCropModal file={cropFile} busy={avatarBusy} onClose={() => setCropFile(null)} onConfirm={onCropConfirm} />}
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+      <AiAccessDialog open={aiOpen} onClose={() => setAiOpen(false)} />
     </main>
   )
 }

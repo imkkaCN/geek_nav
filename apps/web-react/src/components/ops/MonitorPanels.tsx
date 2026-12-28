@@ -1,6 +1,7 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Input/Select/Checkbox/Button/Badge 原语）
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { intlLocale } from '@/utils/datetime'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { nezhaApi, type AlertBinding, type ServiceMonitor } from '@/api/nezha'
@@ -22,7 +23,50 @@ import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 
 const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('zh-CN', { hour12: false })
+  new Date(iso).toLocaleString(intlLocale(), { hour12: false })
+
+/* 服务信号灯：组件与分级逻辑定义在模块顶层，避免每次渲染新组件类型导致子树重挂 */
+const grade = (status: string | null, ms: number | null) =>
+  status === 'down' || status === 'error' ? 'bad'
+    : status !== 'up' && status !== 'ok' ? 'unknown'
+      : ms != null && ms > 500 ? 'warn' : 'ok'
+const gradeCls = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', unknown: 'bg-unknown' } as const
+const gradeText = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', unknown: 'text-muted-foreground' } as const
+const iconOf = (s: ServiceMonitor) => {
+  if (s.iconUrl) return s.iconUrl
+  const host = s.target.replace(/^https?:\/\//, '').split(/[/:]/)[0]
+  return host ? `https://${host}/favicon.ico` : ''
+}
+function Signal({ s }: { s: ServiceMonitor }) {
+  const t = useT()
+  const gradeLabel = { ok: t('ok'), warn: t('slow'), bad: t('down'), unknown: t('unchecked') } as const
+  const g = grade(s.lastStatus, s.lastLatencyMs)
+  const recent = (s.recentChecks || []).slice(-30)
+  const dots = [...Array(Math.max(0, 30 - recent.length)).fill(null), ...recent]
+  const upPct = recent.length
+    ? Math.round(recent.filter((c) => c.status === 'up' || c.status === 'ok').length / recent.length * 100) : null
+  return (
+    <span className="flex min-w-0 flex-col gap-1.5" data-service-signal={g}>
+      <span className="flex items-center gap-1.5">
+        <i aria-hidden className={cn('size-2.5 shrink-0 rounded-full', gradeCls[g],
+          g !== 'unknown' && 'shadow-[0_0_0_4px_color-mix(in_srgb,currentColor_18%,transparent)]', gradeText[g])} />
+        <b className={cn('text-[13.5px] whitespace-nowrap', gradeText[g])}>{gradeLabel[g]}</b>
+        {s.lastLatencyMs != null && (
+          <b className={cn('text-[13.5px] whitespace-nowrap tabular-nums', gradeText[g])}>{s.lastLatencyMs}ms</b>)}
+        {upPct != null && <span className="text-[12.5px] whitespace-nowrap text-faint">{upPct}%</span>}
+      </span>
+      <span className="flex items-center gap-[3px] overflow-visible py-1" aria-label="最近检查信号灯" data-signal-dots={recent.length}>
+        {dots.map((c, i) => c == null
+          ? <i key={i} aria-hidden className="size-[6px] shrink-0 rounded-full bg-border" />
+          : <Hint key={i} label={`${new Date(c.ts).toLocaleTimeString(intlLocale(), { hour12: false })} ${c.status === 'up' ? '正常' : '不可用'}${c.latencyMs != null ? ` ${c.latencyMs}ms` : ''}`}>
+              <motion.i aria-hidden whileHover={{ scale: 1.9 }} transition={{ type: 'spring', stiffness: 500, damping: 24 }}
+                className={cn('size-[6px] shrink-0 cursor-default rounded-full', gradeCls[grade(c.status, c.latencyMs)],
+                  grade(c.status, c.latencyMs) === 'bad' && 'opacity-60')} />
+            </Hint>)}
+      </span>
+    </span>
+  )
+}
 
 /** 服务监控：卡片网格 + 添加/编辑（icon 可配置，空=自动 favicon） */
 export function ServicePanel() {
@@ -120,46 +164,6 @@ export function ServicePanel() {
       if (editingId === s.id) cancelEdit()
       toast(t('svcDeleted'))
     } catch (err) { toast(errMsg(err), 'error') } finally { setBusyId(null) }
-  }
-  const grade = (status: string | null, ms: number | null) =>
-    status === 'down' || status === 'error' ? 'bad'
-      : status !== 'up' && status !== 'ok' ? 'unknown'
-        : ms != null && ms > 500 ? 'warn' : 'ok'
-  const gradeCls = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', unknown: 'bg-unknown' } as const
-  const gradeText = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', unknown: 'text-muted-foreground' } as const
-  const gradeLabel = { ok: t('ok'), warn: t('slow'), bad: t('down'), unknown: t('unchecked') } as const
-  const iconOf = (s: ServiceMonitor) => {
-    if (s.iconUrl) return s.iconUrl
-    const host = s.target.replace(/^https?:\/\//, '').split(/[/:]/)[0]
-    return host ? `https://${host}/favicon.ico` : ''
-  }
-  const Signal = ({ s }: { s: ServiceMonitor }) => {
-    const g = grade(s.lastStatus, s.lastLatencyMs)
-    const recent = (s.recentChecks || []).slice(-30)
-    const dots = [...Array(Math.max(0, 30 - recent.length)).fill(null), ...recent]
-    const upPct = recent.length
-      ? Math.round(recent.filter((c) => c.status === 'up' || c.status === 'ok').length / recent.length * 100) : null
-    return (
-      <span className="flex min-w-0 flex-col gap-1.5" data-service-signal={g}>
-        <span className="flex items-center gap-1.5">
-          <i aria-hidden className={cn('size-2.5 shrink-0 rounded-full', gradeCls[g],
-            g !== 'unknown' && 'shadow-[0_0_0_4px_color-mix(in_srgb,currentColor_18%,transparent)]', gradeText[g])} />
-          <b className={cn('text-[13.5px] whitespace-nowrap', gradeText[g])}>{gradeLabel[g]}</b>
-          {s.lastLatencyMs != null && (
-            <b className={cn('text-[13.5px] whitespace-nowrap tabular-nums', gradeText[g])}>{s.lastLatencyMs}ms</b>)}
-          {upPct != null && <span className="text-[12.5px] whitespace-nowrap text-faint">{upPct}%</span>}
-        </span>
-        <span className="flex items-center gap-[3px] overflow-visible py-1" aria-label="最近检查信号灯" data-signal-dots={recent.length}>
-          {dots.map((c, i) => c == null
-            ? <i key={i} aria-hidden className="size-[6px] shrink-0 rounded-full bg-border" />
-            : <Hint key={i} label={`${new Date(c.ts).toLocaleTimeString('zh-CN', { hour12: false })} ${c.status === 'up' ? '正常' : '不可用'}${c.latencyMs != null ? ` ${c.latencyMs}ms` : ''}`}>
-                <motion.i aria-hidden whileHover={{ scale: 1.9 }} transition={{ type: 'spring', stiffness: 500, damping: 24 }}
-                  className={cn('size-[6px] shrink-0 cursor-default rounded-full', gradeCls[grade(c.status, c.latencyMs)],
-                    grade(c.status, c.latencyMs) === 'bad' && 'opacity-60')} />
-              </Hint>)}
-        </span>
-      </span>
-    )
   }
 
   return (

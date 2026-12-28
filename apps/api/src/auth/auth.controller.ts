@@ -7,7 +7,7 @@ import { GoogleService } from './google.service';
 import { GithubService } from './github.service';
 import { PasskeyService } from './passkey.service';
 import { OidcService } from './oidc.service';
-import { EmailLoginDto, LoginDto, ResetPasswordDto, SendCodeDto } from './dto';
+import { EmailLoginDto, LoginDto, RegisterDto, ResetPasswordDto, SendCodeDto } from './dto';
 import { CurrentUser, RequireAuth, SESSION_COOKIE, SessionHash, publicUser } from '../common/auth.guard';
 import { sha256Hex } from '../common/crypto';
 import { User } from '../entities';
@@ -34,6 +34,15 @@ export class AuthController {
   }
   @Get('me') @RequireAuth()
   me(@CurrentUser() me: User) { return { user: publicUser(me) }; }
+
+  // ---- 邮箱+密码注册（无 SMTP/OAuth 时也能建号；成功即建会话自动登录）----
+  @Post('register') @HttpCode(200)
+  async register(@Body() dto: RegisterDto, @CurrentUser() me: User | null,
+    @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const { user, token } = await this.auth.register(dto, me, req.ip ?? 'unknown');
+    res.cookie(SESSION_COOKIE, token, this.auth.cookieOpts());
+    return { user };
+  }
 
   // ---- 邮箱+密码（管理员首启账号 / 已设密码用户；无 SMTP/OAuth 也能登）----
   @Post('password/login') @HttpCode(200)

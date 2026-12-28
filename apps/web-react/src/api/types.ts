@@ -58,6 +58,8 @@ export interface NavItemDto {
 export interface NavFolderDto {
   id: number
   groupId: number
+  /** 父文件夹ID，null=分组根层；folders 为子文件夹（多层嵌套，空文件夹也在） */
+  parentId: number | null
   name: string
   description: string | null
   icon: string | null
@@ -65,6 +67,7 @@ export interface NavFolderDto {
   ownerId: number | null
   sort: number
   items: NavItemDto[]
+  folders: NavFolderDto[]
 }
 export interface NavGroupDto {
   id: number
@@ -82,6 +85,8 @@ export type ItemStatus = 'online' | 'offline' | 'unknown'
 export interface NavItem {
   id: string
   groupId?: string
+  /** 文件夹专用：父文件夹 id（'folder-<id>'），根层为 null */
+  parentId?: string | null
   title: string
   url: string
   lanUrl?: string
@@ -89,7 +94,10 @@ export interface NavItem {
   icon?: string
   type: 'link' | 'folder'
   status: ItemStatus
+  /** 文件夹内的链接（链接本身为空数组） */
   children: NavItem[]
+  /** 子文件夹（多层嵌套；链接为空数组） */
+  folders: NavItem[]
   visibility?: Visibility
   ownerId?: number | null
   sort?: number
@@ -124,13 +132,44 @@ export interface SkillDto extends OwnedContent {
   content: string
   description: string | null
   sourceUrl: string | null
+  licenseUrl: string | null
+  importHash: string | null
+  importCommit: string | null
+  importPackageHash?: string | null
   version: string | null
   tags: string | null
 }
 export interface NoteDto extends OwnedContent {
-  content: string
+  /** 列表摘要模式下无 content，只有 excerpt；详情/full=1 才有全文 */
+  content?: string
+  excerpt?: string
   pinned: boolean
   remindAt: string | null
+  categoryId: number | null
+  tags: string | null
+  lastVerifiedAt: string | null
+  sourcePath: string | null
+}
+export interface NoteCategoryDto {
+  id: number
+  ownerId: number
+  parentId: number | null
+  name: string
+  sort: number
+  noteCount: number
+  children: NoteCategoryDto[]
+  createdAt: string
+  updatedAt: string
+}
+export interface ApiTokenDto {
+  id: number
+  ownerId: number
+  name: string
+  scopes: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string
 }
 export interface TodoDto extends OwnedContent {
   description: string | null

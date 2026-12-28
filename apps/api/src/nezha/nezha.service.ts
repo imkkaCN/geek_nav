@@ -808,7 +808,7 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
         body: JSON.stringify({
           from: this.cfg.get<string>('MAIL_FROM'),
           to: [row.url.trim()],
-          subject: `[极客导航] ${title}`,
+          subject: `[GeekNav] ${title}`,
           text: `${title}\n\n${body}\n\n— GeekNav 告警`,
         }),
         signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),

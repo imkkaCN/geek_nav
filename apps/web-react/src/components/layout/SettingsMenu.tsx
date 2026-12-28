@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label'
 import type { LocaleMode } from '@/stores/settings'
 
 const featureLabels: Record<FeatureKey, string> = {
-  docker: 'Docker', monitor: '监控', prompts: '提示词', skills: 'Skill', notes: '备忘', todos: '待办', terminal: '终端',
+  docker: 'Docker', monitor: '监控', prompts: '提示词', skills: 'Skill', notes: '知识库', todos: '待办', terminal: '终端',
 }
 const wallpapers: Array<{ v: WallpaperKind; l: string; dot: string }> = [
   { v: 'aurora', l: '极光', dot: 'linear-gradient(135deg,#6C4CF1,#22d3ee)' },

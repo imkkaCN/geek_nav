@@ -18,14 +18,14 @@ import { SegControl } from '@/components/common/form'
 
 /**
  * 登录卡片（登录页与顶栏弹窗共用）：先输邮箱，下一步选密码或验证码；另有 Google / GitHub / Passkey。
- * 验证码与 OAuth 未注册自动建号；邮箱密码供管理员首启账号与已设密码用户。
+ * 无账号可走邮箱+密码注册（无 SMTP/OAuth 也能建号）；验证码与 OAuth 未注册自动建号。
  * 配置了 OIDC 单点登录时不显示任何中间卡：打开即经全屏过渡遮罩直跳
  * IdP，忘记密码在 IdP 登录页操作。providers 首帧读缓存，无缓存时
  * 遮罩盖住加载态，确定本地后才淡出露出本地卡片。
  * 本地模式忘记密码走邮箱验证码重置（/auth/password/reset）。
- * initialMode 仅保留兼容旧调用方，不再切换注册表单。
+ * initialMode='register' 时直接打开注册表单。
  */
-export default function LoginCard({ onDone, className = '', redirect }: {
+export default function LoginCard({ initialMode = 'login', onDone, className = '', redirect }: {
   initialMode?: 'login' | 'register'
   onDone: () => void
   className?: string
@@ -36,7 +36,7 @@ export default function LoginCard({ onDone, className = '', redirect }: {
   // undefined=尚不知道是否 OIDC（无缓存且接口未回），null=接口失败（回退本地卡）
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof authApi.fetchProviders>> | undefined>(
     () => authApi.readProvidersCache() ?? undefined)
-  const [view, setView] = useState<'login' | 'reset'>('login')
+  const [view, setView] = useState<'login' | 'register' | 'reset'>(initialMode)
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
@@ -47,6 +47,9 @@ export default function LoginCard({ onDone, className = '', redirect }: {
   const [method, setMethod] = useState<'password' | 'code'>('password')
   const [pw, setPw] = useState('')
   const [code, setCode] = useState('')
+  const [regEmail, setRegEmail] = useState('')
+  const [regPw, setRegPw] = useState('')
+  const [regConfirmPw, setRegConfirmPw] = useState('')
   const [resetEmail, setResetEmail] = useState('')
   const [resetCode, setResetCode] = useState('')
   const [newPw, setNewPw] = useState('')
@@ -123,6 +126,16 @@ export default function LoginCard({ onDone, className = '', redirect }: {
     try { await done(await authApi.loginByEmailCode(email, code.trim())) }
     catch (e) { setNotice(friendly(e)) } finally { setBusy(false) }
   }
+  async function registerByPassword() {
+    if (!/^\S+@\S+\.\S+$/.test(regEmail.trim())) { setNotice('请输入正确的邮箱'); return }
+    if (regPw.length < 8) { setNotice('密码至少 8 位'); return }
+    if (regPw !== regConfirmPw) { setNotice('两次输入的密码不一致'); return }
+    setBusy(true); setNotice('')
+    try {
+      await done(await authApi.registerByPassword(regEmail.trim(), regPw, regConfirmPw))
+      toast('已注册并登录')
+    } catch (e) { setNotice(friendly(e)) } finally { setBusy(false) }
+  }
   async function resetPassword() {
     if (!/^\S+@\S+\.\S+$/.test(resetEmail)) { setNotice('请输入正确的邮箱'); return }
     if (!/^\d{6}$/.test(resetCode.trim())) { setNotice('请输入 6 位验证码'); return }
@@ -162,7 +175,7 @@ export default function LoginCard({ onDone, className = '', redirect }: {
   )
   const terms = (
     <p className={`${subCls} text-center`}>
-      登录即代表同意
+      登录或注册即代表同意
       <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《用户协议》</a>
       与
       <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-4">《隐私政策》</a>
@@ -239,6 +252,39 @@ export default function LoginCard({ onDone, className = '', redirect }: {
     return <section aria-hidden className={`min-h-[320px] px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`} />
   }
 
+  // 邮箱+密码注册：无 SMTP/OAuth 时的建号入口，成功自动登录
+  if (view === 'register') {
+    return (
+      <section className={`flex flex-col gap-3.5 px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`}>
+        <h2 className="text-center text-[22px] font-semibold text-foreground">注册</h2>
+        <p className={`${subCls} text-center`}>用邮箱和密码创建账号</p>
+        <div className={fieldCls}>
+          <Label htmlFor="register-email">邮箱</Label>
+          <Input id="register-email" type="email" autoComplete="email" autoFocus placeholder="you@example.com"
+            value={regEmail} onChange={(e) => setRegEmail(e.target.value)} />
+        </div>
+        <div className={fieldCls}>
+          <Label htmlFor="register-pw">密码</Label>
+          <Input id="register-pw" type="password" autoComplete="new-password" placeholder="至少 8 位"
+            value={regPw} onChange={(e) => setRegPw(e.target.value)} />
+        </div>
+        <div className={fieldCls}>
+          <Label htmlFor="register-pw-confirm">确认密码</Label>
+          <Input id="register-pw-confirm" type="password" autoComplete="new-password" placeholder="再次输入密码"
+            value={regConfirmPw} onChange={(e) => setRegConfirmPw(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void registerByPassword() }} />
+        </div>
+        <Button className="w-full" disabled={busy} onClick={() => void registerByPassword()}>注册并登录</Button>
+        {noticeBlock}
+        <Button variant="ghost" className="w-full text-muted-foreground hover:text-foreground"
+          onClick={() => { setView('login'); setNotice('') }}>
+          已有账号？返回登录
+        </Button>
+        {terms}
+      </section>
+    )
+  }
+
   // 本地忘记密码：邮箱验证码重置
   if (view === 'reset') {
     return (
@@ -280,7 +326,7 @@ export default function LoginCard({ onDone, className = '', redirect }: {
   return (
     <section className={`flex flex-col gap-3.5 px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`}>
       <h2 className="text-center text-[22px] font-semibold text-foreground">登录</h2>
-      <p className={`${subCls} text-center`}>未注册自动建号</p>
+      <p className={`${subCls} text-center`}>登录已有账号，或注册新账号</p>
       {step === 1 ? (
         <>
           <div className={fieldCls}>
@@ -290,6 +336,10 @@ export default function LoginCard({ onDone, className = '', redirect }: {
               onKeyDown={(e) => { if (e.key === 'Enter') nextStep() }} />
           </div>
           <Button className="w-full" disabled={busy} onClick={nextStep}>下一步</Button>
+          <Button variant="outline" className="w-full" disabled={busy}
+            onClick={() => { setRegEmail(email.trim()); setNotice(''); setView('register') }}>
+            还没有账号？注册
+          </Button>
           {noticeBlock}
           {divider('或')}
           {googleBtn}
@@ -312,7 +362,7 @@ export default function LoginCard({ onDone, className = '', redirect }: {
             onChange={(v) => { setMethod(v); setNotice('') }}
             options={[
               { value: 'password', label: '密码登录' },
-              { value: 'code', label: '验证码登录' },
+              { value: 'code', label: providers && !emailConfigured ? '验证码登录（未配置）' : '验证码登录' },
             ]} />
           {method === 'password' ? (
             <>
@@ -336,7 +386,7 @@ export default function LoginCard({ onDone, className = '', redirect }: {
               {codeField('login-code', code, setCode, email, () => void loginByCode())}
               <Button className="w-full" disabled={busy || !emailConfigured} onClick={() => void loginByCode()}>登录</Button>
               {providers && !emailConfigured && (
-                <p className={subCls}>邮箱验证码尚未配置，请使用密码登录。</p>
+                <p className={subCls}>邮箱验证码尚未配置，请使用密码登录；还没有账号可返回上一步注册。</p>
               )}
             </>
           )}

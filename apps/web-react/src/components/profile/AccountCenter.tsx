@@ -61,6 +61,17 @@ const connectorLabel = (c: SocialConnector) =>
  * UI 在 nav，接口经后端代理 Logto Account API。敏感操作被 IdP 拒
  * （需近期登录）或无 token 时提示重新登录，跳 OIDC 回 /profile#account。
  */
+/** 资料行。定义在组件外，避免每次渲染新组件类型导致子树重挂（同 Panel 失焦 bug）。 */
+function Row({ label, value, action }: { label: string; value: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 py-2.5">
+      <span className="w-24 shrink-0 text-[13px] text-muted-foreground">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-[13.5px]">{value}</span>
+      {action}
+    </div>
+  )
+}
+
 export default function AccountCenter() {
   const [profile, setProfile] = useState<AccountProfile | null>(null)
   const [passkeys, setPasskeys] = useState<MfaVerification[]>([])
@@ -349,13 +360,6 @@ export default function AccountCenter() {
       : <p className="flex items-center gap-2 text-[13.5px] text-muted-foreground"><Spinner />加载账户信息…</p>
   }
 
-  const Row = ({label,value,action}:{label:string;value:ReactNode;action?:ReactNode}) => (
-    <div className="flex items-center gap-3 py-2.5">
-      <span className="w-24 shrink-0 text-[13px] text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-[13.5px]">{value}</span>
-      {action}
-    </div>
-  )
   const editBtn = (k:'profile'|'email'|'password') => (
     <Button variant="ghost" size="sm" onClick={async () => {
       // 换邮箱/改密码是敏感操作：不新鲜先 step-up，回来自动打开弹窗

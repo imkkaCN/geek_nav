@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Folder, FolderItem, NavGroup, NavItem, SiteMeta } from '../entities';
-// 初始数据：public「常用网站」16 文件夹 / 225 站，图标为仓库内本地文件
+// 初始数据：public「常用网站」16 文件夹 / 219 站，图标为仓库内本地文件
 // （apps/web-react/public/nav-icons/，对外路径 /nav-icons/<hash>.<ext>，不外链不失效）
 import commonSites from './common-sites-seed.json';
 

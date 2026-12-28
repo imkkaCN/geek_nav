@@ -24,6 +24,10 @@ const NotesPage = lazy(() =>
   import('@/pages/ContentPages').then((m) => ({ default: m.NotesPage })))
 const TodosPage = lazy(() =>
   import('@/pages/ContentPages').then((m) => ({ default: m.TodosPage })))
+const SkillDetailPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.SkillDetailPage })))
+const PromptDetailPage = lazy(() =>
+  import('@/pages/ContentPages').then((m) => ({ default: m.PromptDetailPage })))
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
 const AdminPage = lazy(() => import('@/pages/AdminPage'))
 const LegalPage = lazy(() => import('@/pages/LegalPage'))
@@ -31,7 +35,7 @@ const StatusPage = lazy(() => import('@/pages/StatusPage'))
 
 const pageLabels: Record<string, string> = {
   '/login': '登录', '/docker': 'Docker', '/monitor': '监控', '/prompts': '提示词',
-  '/skills': 'Skill', '/notes': '备忘', '/todos': '待办', '/admin': '管理员面板',
+  '/skills': 'Skill', '/notes': '知识库', '/todos': '待办', '/admin': '管理员面板',
   '/profile': '个人中心', '/status': '服务状态', '/privacy': '隐私政策', '/terms': '用户协议', '/disclaimer': '免责声明',
 }
 
@@ -66,8 +70,11 @@ function Shell() {
   useEffect(() => {
     const brand = siteTitle.trim()
     const label = pageLabels[location.pathname]
-    document.title = label ? `${label} · ${brand || '极客导航'}`
-      : brand || '极客导航 · GeekNav'
+      ?? (location.pathname.startsWith('/notes/') ? '知识库'
+        : location.pathname.startsWith('/skills/') ? 'Skill'
+        : location.pathname.startsWith('/prompts/') ? '提示词' : undefined)
+    document.title = label ? `${label} · ${brand || 'GeekNav'}`
+      : brand || 'GeekNav'
   }, [location.pathname, siteTitle])
   useEffect(() => {
     if (!location.hash) {
@@ -98,8 +105,11 @@ function Shell() {
         <Route path="/docker" element={<Suspense fallback={null}><DockerPage /></Suspense>} />
         <Route path="/monitor" element={<Suspense fallback={null}><MonitorPage /></Suspense>} />
         <Route path="/prompts" element={<Suspense fallback={null}><PromptsPage /></Suspense>} />
+        <Route path="/prompts/:id" element={<Suspense fallback={null}><PromptDetailPage /></Suspense>} />
         <Route path="/skills" element={<Suspense fallback={null}><SkillsPage /></Suspense>} />
+        <Route path="/skills/:id" element={<Suspense fallback={null}><SkillDetailPage /></Suspense>} />
         <Route path="/notes" element={<Suspense fallback={null}><NotesPage /></Suspense>} />
+        <Route path="/notes/:id" element={<Suspense fallback={null}><NotesPage /></Suspense>} />
         <Route path="/todos" element={<Suspense fallback={null}><TodosPage /></Suspense>} />
         <Route path="/terminal" element={<Navigate to="/docker" replace />} />
         <Route path="/admin" element={<Suspense fallback={null}><AdminPage /></Suspense>} />

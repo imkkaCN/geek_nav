@@ -41,11 +41,15 @@ export class NavItem {
 
 @Entity({ name: 'folders', comment: '导航文件夹' })
 @Index(['groupId', 'sort'])
+@Index(['parentId', 'sort'])
 @Index(['ownerId'])
 export class Folder {
   @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
   @Column({ name: 'group_id', type: 'int', comment: '所属分组ID' }) groupId: number;
   @ManyToOne(() => NavGroup, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'group_id' }) group: NavGroup;
+  /** 父文件夹ID：空=分组根层；多层嵌套靠自引用，空文件夹也是合法节点 */
+  @Column({ name: 'parent_id', type: 'int', nullable: true, comment: '父文件夹ID(空为分组根层)' }) parentId: number | null;
+  @ManyToOne(() => Folder, { onDelete: 'SET NULL', nullable: true }) @JoinColumn({ name: 'parent_id' }) parent: Folder | null;
   @Column({ type: 'varchar', length: 128, comment: '文件夹名称' }) name: string;
   @Column({ type: 'varchar', length: 512, nullable: true, comment: '文件夹描述' }) description: string | null;
   @Column({ type: 'varchar', length: 512, nullable: true, comment: '文件夹图标' }) icon: string | null;

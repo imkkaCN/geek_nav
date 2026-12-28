@@ -7,7 +7,7 @@ import * as https from 'https';
  * 判定：拿到任何 HTTP 响应（含 401/403/404）= online（服务在应答）；
  * 连接拒绝/超时/DNS 失败 = offline；被安全规则拦截 = unknown。
  *
- * SSRF 边界：这是极客导航，探测内网服务正是目的，LAN 地址允许；
+ * SSRF 边界：这是 GeekNav，探测内网服务正是目的，LAN 地址允许；
  * 但云元数据地址与非 http(s) 一律拦截，且调用方只探带 lanUrl 的条目。
  */
 const BLOCKED_HOSTS = new Set([

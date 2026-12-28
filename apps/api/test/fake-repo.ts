@@ -3,6 +3,7 @@ export function fakeRepo(rows: any[] = []) {
   let seq = rows.reduce((m, r) => Math.max(m, r.id ?? 0), 0);
   const match = (r: any, cond: any) => Object.entries(cond).every(([k, v]: any) => {
     if (v && typeof v === 'object' && v._type === 'in') return v._value.includes(r[k]);
+    if (v && typeof v === 'object' && v._type === 'isNull') return r[k] == null;
     if (v && typeof v === 'object' && v._type === 'moreThan') return new Date(r[k]).getTime() > new Date(v._value).getTime();
     if (v && typeof v === 'object' && v._type === 'moreThanOrEqual') return new Date(r[k]).getTime() >= new Date(v._value).getTime();
     if (v && typeof v === 'object' && v._type === 'lessThan') return new Date(r[k]).getTime() < new Date(v._value).getTime();

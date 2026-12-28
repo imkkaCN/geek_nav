@@ -88,9 +88,9 @@ export function SiteSettings() {
     <section className="nav-card-surface flex min-w-0 flex-1 flex-col gap-3 p-4">
       <h2 className="text-[17px] font-semibold">站点设置</h2>
       <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
-        {field('title', '站点标题', '极客导航')}
+        {field('title', '站点标题', 'GeekNav')}
         {field('heroSubtitle', '问候副标题', '所有服务，一个入口。（留空跟随语言）')}
-        {field('footerName', '页脚名称', '极客导航 GeekNav')}
+        {field('footerName', '页脚名称', 'GeekNav')}
         {uploadField('icon', 'iconUrl', '图标 Icon')}
         {uploadField('favicon', 'faviconUrl', 'Favicon')}
         {field('footerIntro', '页脚介绍', '一句话介绍')}

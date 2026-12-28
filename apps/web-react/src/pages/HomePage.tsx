@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Check, EyeOff, FolderPlus, Link2, Pin } from 'lucide-react'
+import { Check, ListTree, EyeOff, FolderPlus, LayoutGrid, Link2, Pin } from 'lucide-react'
 import {
   DragDropProvider, KeyboardSensor, PointerSensor,
   type DragEndEvent, type DragMoveEvent, type DragStartEvent,
@@ -15,6 +15,7 @@ import * as personalApi from '@/api/personal'
 import { API_BASE } from '@/api/client'
 import type { NavGroup, NavItem } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
+import { collectFolderLinks, countFolderLinks, countSubFolders, findFolder, flattenFolders } from '@/utils/folder-tree'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
 import { Hint } from '@/components/common/hint'
@@ -24,6 +25,8 @@ import {
 import { Dock, DockCard, DockDivider } from '@/components/feature/dock'
 import SearchBox from '@/components/nav/SearchBox'
 import GroupSection, { countGroupTags } from '@/components/nav/GroupSection'
+import FolderListView, { type ListMove } from '@/components/nav/FolderListView'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import SkeletonGrid from '@/components/nav/SkeletonGrid'
 import NavEditModal, { type NavEditPayload } from '@/components/nav/NavEditModal'
 import SortableWrap from '@/components/nav/SortableWrap'
@@ -38,6 +41,8 @@ interface EditState {
   item?: NavItem | null; group?: NavGroup | null; targetGroup?: NavGroup | null
   /** 新建链接后直接放入该文件夹（右键「在此文件夹添加链接」） */
   folderId?: number
+  /** 新建子文件夹的父文件夹（文件夹视图「新建子文件夹」预选） */
+  parentFolderId?: number | null
 }
 interface ConfirmState { title: string; body: string; actionLabel: string; run: () => Promise<void> }
 
@@ -98,7 +103,7 @@ export default function HomePage() {
   const itemById = useMemo(() => {
     const m = new Map<string, NavItem>()
     for (const g of nav.groups) for (const item of g.items) {
-      if (item.type === 'folder') for (const c of item.children) m.set(c.id, c)
+      if (item.type === 'folder') for (const c of collectFolderLinks(item)) m.set(c.id, c)
       else m.set(item.id, item)
     }
     return m
@@ -228,20 +233,29 @@ export default function HomePage() {
         if (st.group) await nav.updateGroup(Number(st.group.id), { name: p.title, icon: p.icon, visibility: p.visibility })
         else await nav.createGroup({ name: p.title, icon: p.icon, visibility: p.visibility ?? 'private' })
       } else if (st.kind === 'folder') {
-        if (st.item) await nav.updateFolder(numericId(st.item), { name: p.title, description: p.description, icon: p.icon, visibility: p.visibility })
-        else await nav.createFolder({ groupId: p.groupId!, name: p.title, description: p.description, icon: p.icon, visibility: p.visibility })
+        if (st.item) await nav.updateFolder(numericId(st.item), { name: p.title, description: p.description, icon: p.icon, visibility: p.visibility, parentId: p.parentId })
+        else await nav.createFolder({ groupId: p.groupId!, parentId: p.parentId ?? st.parentFolderId ?? null, name: p.title, description: p.description, icon: p.icon, visibility: p.visibility })
       } else if (st.item) {
+        // 保存前先记当前所在文件夹，改选后移入/移出
+        const currentFolder = flattenFolders(useNavStore.getState().groups)
+          .find(({ folder }) => folder.children.some((c) => c.id === st.item!.id))?.folder
         await nav.updateItem(numericId(st.item), {
           title: p.title, url: p.url, lanUrl: p.lanUrl ?? '', description: p.description, iconUrl: p.icon,
           groupId: p.groupId, visibility: p.visibility,
         })
+        if (p.folderId) {
+          await nav.mutate(() => navApi.addItemToFolder(p.folderId!, numericId(st.item!)))
+        } else if (currentFolder) {
+          await nav.mutate(() => navApi.removeItemFromFolder(numericId(currentFolder), numericId(st.item!)))
+        }
       } else {
         const created = await nav.createItem({
           groupId: p.groupId!, title: p.title, url: p.url!, lanUrl: p.lanUrl || undefined,
           description: p.description, iconUrl: p.icon, visibility: p.visibility,
         }) as { id: number }
-        if (st.folderId && created?.id)
-          await nav.mutate(() => navApi.addItemToFolder(st.folderId!, created.id))
+        const targetFolderId = p.folderId ?? st.folderId
+        if (targetFolderId && created?.id)
+          await nav.mutate(() => navApi.addItemToFolder(targetFolderId, created.id))
       }
       setEditState(null)
     }, '已保存')
@@ -251,7 +265,7 @@ export default function HomePage() {
     setConfirmState({
       title: isFolder ? '解散文件夹？' : '删除链接？',
       body: isFolder
-        ? `「${item.title}」将被解散，里面的 ${item.children.length} 个链接会保留在分组中。`
+        ? `「${item.title}」将被解散，里面的 ${countFolderLinks(item)} 个链接会保留在分组中${countSubFolders(item) ? `，${countSubFolders(item)} 个子文件夹会提升到上一层` : ''}。`
         : `「${item.title}」将被删除，此操作不可恢复。`,
       actionLabel: isFolder ? '解散' : '删除',
       run: async () => {
@@ -325,15 +339,15 @@ export default function HomePage() {
     void guard(async () => { await persistOrder(found.group.id, found.group.id, item) }, '顺序已保存')
   }
   function menuMoveChild(folder: NavItem, child: NavItem, pos: MovePos) {
-    const groups = useNavStore.getState().groups.map((g) => ({ ...g, items: [...g.items] }))
-    const found = findItemIn(groups, folder.id)
+    const groups = structuredClone(useNavStore.getState().groups)
+    const found = findFolder(groups, folder.id)
     if (!found) return
-    const from = found.item.children.findIndex((c) => c.id === child.id)
-    const next = from >= 0 ? reorderInPlace(found.item.children, from, pos) : null
+    const from = found.folder.children.findIndex((c) => c.id === child.id)
+    const next = from >= 0 ? reorderInPlace(found.folder.children, from, pos) : null
     if (!next) { toast('已经到边了'); return }
-    found.group.items[found.index] = { ...found.item, children: next }
+    found.folder.children = next
     nav.setGroups(groups)
-    void reorderChildren(found.item, next.map((c) => c.id))
+    void reorderChildren(found.folder, next.map((c) => c.id))
   }
   function menuMoveGroup(group: NavGroup, dir: -1 | 1) {
     const groups = [...useNavStore.getState().groups]
@@ -352,6 +366,135 @@ export default function HomePage() {
     dest.items.push({ ...raw, groupId: dest.id })
     nav.setGroups(groups)
     void guard(async () => { await persistOrder(found.group.id, dest.id, item) }, `已移到「${target.name}」`)
+  }
+
+  /* ---------- 文件夹视图拖拽/移动菜单 ---------- */
+  function listMove(move: ListMove) {
+    const groups = useNavStore.getState().groups
+    // 定位源：顶层卡片 / 文件夹内链接 / 子文件夹
+    type Ctx = { item: NavItem; group: NavGroup; parent: NavItem | null; container: NavItem[] }
+    const locate = (id: string): Ctx | null => {
+      const top = findItemIn(groups, id)
+      if (top) return { item: top.item, group: top.group, parent: null, container: top.group.items }
+      for (const { folder, group } of flattenFolders(groups)) {
+        const child = folder.children.find((c) => c.id === id)
+        if (child) return { item: child, group, parent: folder, container: folder.children }
+        const sub = folder.folders.find((f) => f.id === id)
+        if (sub) return { item: sub, group, parent: folder, container: folder.folders }
+      }
+      return null
+    }
+    const src = locate(move.sourceId)
+    if (!src || !canManage(src.item, user)) return
+    const isDescendant = (folder: NavItem, id: string): boolean =>
+      folder.id === id || folder.folders.some((f) => isDescendant(f, id))
+
+    void guard(async () => {
+      // 拖入文件夹
+      if (move.position === 'into' && move.targetKind === 'folder') {
+        const tgt = locate(move.targetId)
+        if (!tgt || tgt.item.type !== 'folder') throw new Error('目标文件夹不存在')
+        if (move.sourceKind === 'folder') {
+          if (isDescendant(src.item, tgt.item.id)) throw new Error('不能把文件夹拖进自己或子文件夹')
+          if (src.group.id !== tgt.group.id) throw new Error('文件夹暂不支持跨分组拖动，请在原分组内移动')
+          await navApi.updateFolder(numericId(src.item), { parentId: numericId(tgt.item) })
+          await nav.load(true)
+          toast(`已把「${src.item.title}」移入「${tgt.item.title}」`)
+        } else {
+          await dropInto(src.item.id, tgt.item.id, src.item, tgt.item, tgt.group)
+        }
+        return
+      }
+      // 移到分组顶层
+      if (move.position === 'into' && move.targetKind === 'group') {
+        const dest = findGroupIn(groups, move.targetId)
+        if (!dest) throw new Error('目标分组不存在')
+        if (move.sourceKind === 'folder' && src.parent) {
+          if (src.group.id !== dest.id) throw new Error('文件夹暂不支持跨分组拖动')
+          await navApi.updateFolder(numericId(src.item), { parentId: null })
+          await nav.load(true)
+          toast(`已把「${src.item.title}」移到顶层`)
+          return
+        }
+        if (move.sourceKind === 'link' && src.parent) {
+          await navApi.removeItemFromFolder(numericId(src.parent), numericId(src.item))
+          if (src.group.id !== dest.id)
+            await navApi.updateItem(numericId(src.item), { groupId: Number(dest.id) })
+          await nav.load(true)
+          toast(`已把「${src.item.title}」移到「${dest.name}」顶层`)
+          return
+        }
+        if (src.group.id === dest.id) { toast('已经在这个分组顶层了'); return }
+        menuMoveToGroup(src.item, dest)
+        return
+      }
+      // 排序：拖到某行前/后
+      const tgt = locate(move.targetId)
+      if (!tgt) throw new Error('目标已不存在')
+      const insertIndex = (arr: NavItem[]) => {
+        const i = arr.findIndex((x) => x.id === move.targetId)
+        return move.position === 'after' ? i + 1 : i
+      }
+      // 同容器内排序
+      if (src.container === tgt.container) {
+        const from = src.container.findIndex((x) => x.id === move.sourceId)
+        const next = [...src.container]
+        const [moved] = next.splice(from, 1)
+        let dest = insertIndex(next)
+        if (dest < 0) dest = next.length
+        next.splice(dest, 0, moved)
+        if (next.map((x) => x.id).join() === src.container.map((x) => x.id).join()) return
+        if (!src.parent) {
+          const cloned = groups.map((g) => g.id === src.group.id ? { ...g, items: next } : g)
+          nav.setGroups(cloned)
+          await persistOrder(src.group.id, src.group.id, src.item)
+        } else if (move.sourceKind === 'link') {
+          await reorderChildren(src.parent, next.map((c) => c.id))
+        } else {
+          await navApi.reorderFolders(next.map((f, i) => ({ id: numericId(f), sort: i * 10 })))
+          await nav.load(true)
+          toast('顺序已保存')
+        }
+        return
+      }
+      // 跨容器：链接进/出/换文件夹（按目标行位置插入）
+      if (move.sourceKind === 'link') {
+        if (tgt.parent) {
+          // 目标在文件夹内：进该文件夹并排到目标位置
+          if (src.group.id !== tgt.group.id)
+            await navApi.updateItem(numericId(src.item), { groupId: Number(tgt.group.id) })
+          await navApi.addItemToFolder(numericId(tgt.parent), numericId(src.item))
+          const order = tgt.parent.children.filter((c) => c.id !== src.item.id).map((c) => c.id)
+          order.splice(Math.max(0, insertIndex(tgt.parent.children.filter((c) => c.id !== src.item.id))), 0, src.item.id)
+          await navApi.reorderFolderItems(numericId(tgt.parent),
+            order.map((id, i) => ({ id: Number(id), sort: i * 10 })))
+          await nav.load(true)
+          toast(`已把「${src.item.title}」移入「${tgt.parent.title}」`)
+          return
+        }
+        // 目标在顶层：出文件夹/跨分组并插入
+        if (src.parent) await navApi.removeItemFromFolder(numericId(src.parent), numericId(src.item))
+        const cloned = groups.map((g) => ({ ...g, items: [...g.items] }))
+        const destGroup = cloned.find((g) => g.id === tgt.group.id)!
+        const fromGroup = cloned.find((g) => g.id === src.group.id)!
+        const gi = fromGroup.items.findIndex((i) => i.id === src.item.id)
+        if (gi >= 0) fromGroup.items.splice(gi, 1)
+        destGroup.items.splice(Math.max(0, insertIndex(destGroup.items)), 0,
+          { ...src.item, groupId: destGroup.id })
+        nav.setGroups(cloned)
+        await persistOrder(src.group.id, tgt.group.id, src.item)
+        toast('顺序已保存')
+        return
+      }
+      // 文件夹跨容器排序：挂到目标父级下并排序
+      if (src.group.id !== tgt.group.id) throw new Error('文件夹暂不支持跨分组拖动')
+      if (tgt.parent && isDescendant(src.item, tgt.parent.id))
+        throw new Error('不能把文件夹拖进自己或子文件夹')
+      await navApi.updateFolder(numericId(src.item),
+        { parentId: tgt.parent ? numericId(tgt.parent) : null })
+      await nav.load(true)
+      toast(`已移动「${src.item.title}」`)
+    })
   }
   async function menuCopyLink(item: NavItem) {
     const href = itemHref(item)
@@ -378,8 +521,19 @@ export default function HomePage() {
     addItemToFolder: (folder, group) =>
       setEditState({ kind: 'item', targetGroup: group, folderId: numericId(folder) }),
     addFolder: (group) => setEditState({ kind: 'folder', targetGroup: group }),
+    addSubfolder: (folder, group) =>
+      setEditState({ kind: 'folder', targetGroup: group, parentFolderId: numericId(folder) }),
+    moveFolderTo: (folder, parent) => void guard(async () => {
+      await nav.updateFolder(numericId(folder), { parentId: parent ? numericId(parent) : null })
+    }, parent ? `已移到「${parent.title}」下` : '已移到分组根层'),
     addGroup: () => setEditState({ kind: 'group' }),
     removeItem: askRemoveItem,
+    folderToGroup: (item: NavItem) => setConfirmState({
+      title: '文件夹转为分组？',
+      body: `「${item.title}」将升为分组，子文件夹和书签跟随过去。导入时分类层级错了可以用这个救。`,
+      actionLabel: '转为分组',
+      run: async () => { await nav.mutate(() => navApi.folderToGroup(numericId(item))) },
+    }),
     hideItem: (item) => askHide(item.type === 'folder' ? 'folders' : 'items', numericId(item), item.title),
     removeGroup: askRemoveGroup,
     hideGroup: (group) => askHide('groups', Number(group.id), group.name),
@@ -622,21 +776,20 @@ export default function HomePage() {
       for (const node of nodes) {
         const card = (node as HTMLElement).closest?.('[data-folder-child-id]') as HTMLElement | null
         if (!card || card.dataset.folderChildId === childId) continue
-        for (const g of groups) for (const item of g.items) {
-          if (item.type !== 'folder') continue
+        // 任意层级文件夹内的链接排序：深拷贝后定位所属文件夹再换序
+        const cloned = structuredClone(useNavStore.getState().groups)
+        for (const { folder: item } of flattenFolders(cloned)) {
           const from = item.children.findIndex((c) => c.id === childId)
           const to = item.children.findIndex((c) => c.id === card.dataset.folderChildId)
-          if (from < 0 || to < 0) return
+          if (from < 0 || to < 0) continue
           const r = card.getBoundingClientRect()
           const after = Math.abs(e.clientY - (r.top + r.height / 2)) > r.height * 0.4
             ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2
           const dest = Math.max(0, Math.min(item.children.length - 1, to + (after ? 1 : 0) - (from < to ? 1 : 0)))
           if (dest !== from && reorderGate(`child:${card.dataset.folderChildId}:${dest}`, Math.sign(dest - from), r.width, e)) {
-            const copy = { ...item, children: [...item.children] }
-            g.items[g.items.indexOf(item)] = copy
-            const [moved] = copy.children.splice(from, 1)
-            copy.children.splice(dest, 0, moved)
-            commit()
+            const [moved] = item.children.splice(from, 1)
+            item.children.splice(dest, 0, moved)
+            useNavStore.getState().setGroups(cloned)
           }
           return
         }
@@ -731,9 +884,9 @@ export default function HomePage() {
       }
       if (kind === 'folder-child') {
         const childId = sourceId.replace(/^child-/, '')
-        for (const g of useNavStore.getState().groups) for (const item of g.items) {
-          if (item.type !== 'folder' || !item.children.some((c) => c.id === childId)) continue
-          const before = snapshot?.flatMap((sg) => sg.items).find((i) => i.id === item.id)?.children.map((c) => c.id).join(',')
+        for (const { folder: item } of flattenFolders(useNavStore.getState().groups)) {
+          if (!item.children.some((c) => c.id === childId)) continue
+          const before = snapshot ? findFolder(snapshot, item.id)?.folder.children.map((c) => c.id).join(',') : undefined
           if (before !== item.children.map((c) => c.id).join(',')) await reorderChildren(item, item.children.map((c) => c.id))
           return
         }
@@ -756,7 +909,7 @@ export default function HomePage() {
             const ti = targetFound.group.items.findIndex((i) => i.id === into)
             if (ti >= 0) targetFound.group.items.splice(ti, 1, {
               ...targetFound.item, id: `folder-tmp-${into}`, type: 'folder', title: '新建文件夹',
-              children: [targetFound.item, draggedFound.item],
+              children: [targetFound.item, draggedFound.item], folders: [],
             } as NavItem)
           }
           nav.setGroups(groups)
@@ -815,17 +968,24 @@ export default function HomePage() {
       if (item.type === 'link') {
         await navApi.updateItem(numericId(item), { groupId: Number(toGroupId) })
       } else {
-        // 文件夹无跨分组接口：目标分组新建同名文件夹 -> 子项逐个移组入夹 -> 解散旧夹
+        // 文件夹无跨分组接口：目标分组递归重建整棵树（空文件夹也建）-> 链接逐个移组入夹 -> 旧树自底向上解散
         const target = findGroupIn(useNavStore.getState().groups, toGroupId)!
-        const created = await navApi.createFolder({
-          groupId: Number(toGroupId), name: item.title,
-          icon: item.icon, visibility: target.visibility,
-        })
-        for (const child of item.children) {
-          await navApi.updateItem(numericId(child), { groupId: Number(toGroupId) })
-          await navApi.addItemToFolder(created.id, numericId(child))
+        const recreate = async (src: NavItem, parentId: number | null): Promise<void> => {
+          const created = await navApi.createFolder({
+            groupId: Number(toGroupId), parentId, name: src.title,
+            description: src.description, icon: src.icon, visibility: target.visibility,
+          })
+          for (const child of src.children) {
+            await navApi.updateItem(numericId(child), { groupId: Number(toGroupId) })
+            await navApi.addItemToFolder(created.id, numericId(child))
+          }
+          for (const sub of src.folders) await recreate(sub, created.id)
         }
-        await navApi.deleteFolder(numericId(item))
+        await recreate(item, null)
+        const oldIds: number[] = []
+        const collectOld = (f: NavItem) => { oldIds.push(numericId(f)); f.folders.forEach(collectOld) }
+        collectOld(item)
+        for (const fid of oldIds.reverse()) await navApi.deleteFolder(fid)
       }
     }
     for (const gid of new Set([fromGroupId, toGroupId])) {
@@ -841,9 +1001,11 @@ export default function HomePage() {
   async function dropInto(itemId: string, targetId: string, draggedArg?: NavItem, targetArg?: NavItem, targetGroupArg?: NavGroup) {
     const groups = useNavStore.getState().groups
     const dragged = draggedArg ?? findItemIn(groups, itemId)?.item
+      ?? flattenFolders(groups).flatMap(({ folder }) => folder.children).find((c) => c.id === itemId)
     const targetFound = findItemIn(groups, targetId)
-    const target = targetArg ?? targetFound?.item
-    const targetGroup = targetGroupArg ?? targetFound?.group
+    const targetFolderFound = targetFound ? null : findFolder(groups, targetId)
+    const target = targetArg ?? targetFound?.item ?? targetFolderFound?.folder
+    const targetGroup = targetGroupArg ?? targetFound?.group ?? targetFolderFound?.group
     if (!dragged || !target || !targetGroup) throw new Error('目标已不存在')
     if (dragged.groupId !== targetGroup.id) {
       await navApi.updateItem(numericId(dragged), { groupId: Number(targetGroup.id) })
@@ -920,13 +1082,13 @@ export default function HomePage() {
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}>
       {/* Hero 无框呈现（用户 2026-12-25：大卡片不要框框） */}
-      <section aria-label="极客导航" className="mx-auto max-w-[860px]">
+      <section aria-label="GeekNav" className="mx-auto max-w-[860px]">
         <div className="relative z-[45] px-4 pt-5 pb-4 text-center sm:px-8">
           <div className="mx-auto grid size-[76px] place-items-center rounded-lg border border-border bg-surface max-sm:size-[66px]">
             <SiteLogo className="size-[58px] object-contain max-sm:size-[50px]" />
           </div>
           <h1 className="mt-2.5 text-[32px] tracking-[-.03em] max-sm:text-[30px]">
-            {settings.siteTitle || '极客导航'}
+            {settings.siteTitle || 'GeekNav'}
           </h1>
           {greeting && <p className="mt-2 text-[15px] text-muted-foreground">{greeting}</p>}
           {hitokoto && (
@@ -989,6 +1151,19 @@ export default function HomePage() {
             <span className="text-[13.5px] text-muted-foreground max-sm:hidden">长按卡片也可进入编辑</span>
           </>
         )}
+        <span className="flex-1" />
+        <ToggleGroup type="single" value={settings.homeView} aria-label="书签视图"
+          onValueChange={(v) => { if (v === 'grid' || v === 'folder') settings.update({ homeView: v }) }}
+          className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[2px]">
+          <ToggleGroupItem value="grid" aria-label="宫格视图"
+            className="h-7 min-h-7 flex-none gap-1 rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-surface-2 data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-[state=on]:hover:bg-surface-2 data-[state=on]:hover:text-foreground">
+            <LayoutGrid className="size-3.5" />宫格
+          </ToggleGroupItem>
+          <ToggleGroupItem value="folder" aria-label="文件夹视图"
+            className="h-7 min-h-7 flex-none gap-1 rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-surface-2 data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-[state=on]:hover:bg-surface-2 data-[state=on]:hover:text-foreground">
+            <ListTree className="size-3.5" />文件夹
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       {nav.loading && !nav.loaded ? (
@@ -1014,6 +1189,25 @@ export default function HomePage() {
       ) : (
         <NavContextMenu target={{ kind: 'blank-page' }}>
         <div>
+        {settings.homeView === 'folder' ? (
+          <FolderListView groups={displayGroups} editMode={nav.editMode} pinnedIds={pinnedIds}
+            onTogglePin={(item) => void togglePin(item)}
+            onEdit={(item) => setEditState({ kind: item.type === 'folder' ? 'folder' : 'item', item })}
+            onRemove={askRemoveItem}
+            onHide={(item) => askHide(item.type === 'folder' ? 'folders' : 'items', numericId(item), item.title)}
+            onEditChild={(item) => setEditState({ kind: 'item', item })}
+            onRemoveChild={askRemoveItem}
+            onHideChild={(item) => askHide('items', numericId(item), item.title)}
+            onEjectChild={(f, c) => void ejectChild(f, c)}
+            onAddItem={(group) => setEditState({ kind: 'item', targetGroup: group })}
+            onAddFolder={(group) => setEditState({ kind: 'folder', targetGroup: group })}
+            onAddSubfolder={(folder, group) => setEditState({ kind: 'folder', targetGroup: group, parentFolderId: numericId(folder) })}
+            onAddFolderLink={(folder, group) => setEditState({ kind: 'item', targetGroup: group, folderId: numericId(folder) })}
+            onEditGroup={(group) => setEditState({ kind: 'group', group })}
+            onRemoveGroup={askRemoveGroup}
+            onHideGroup={(group) => askHide('groups', Number(group.id), group.name)}
+            onMove={listMove} />
+        ) : (
         <DragDropProvider sensors={sensors} plugins={plugins}
           onDragStart={onDragStart} onDragMove={onDragMove}
           onDragOver={() => { /* 手动排序，不用乐观更新 */ }}
@@ -1034,6 +1228,8 @@ export default function HomePage() {
                   onHideChild={(item) => askHide('items', numericId(item), item.title)}
                   onEjectChild={(f, c) => void ejectChild(f, c)}
                   onAddItem={(group) => setEditState({ kind: 'item', targetGroup: group })}
+                  onAddSubfolder={(folder, group) => setEditState({ kind: 'folder', targetGroup: group, parentFolderId: numericId(folder) })}
+                  onAddFolderLink={(folder, group) => setEditState({ kind: 'item', targetGroup: group, folderId: numericId(folder) })}
                   onEditGroup={(group) => setEditState({ kind: 'group', group })}
                   onRemoveGroup={askRemoveGroup}
                   onHideGroup={(group) => askHide('groups', Number(group.id), group.name)} />
@@ -1041,6 +1237,7 @@ export default function HomePage() {
             </SortableWrap>
           ))}
         </DragDropProvider>
+        )}
         </div>
         </NavContextMenu>
       )}
@@ -1076,6 +1273,8 @@ export default function HomePage() {
       {editState && (
         <NavEditModal kind={editState.kind} item={editState.item ?? null}
           group={editState.group ?? null} targetGroup={editState.targetGroup ?? null}
+          parentFolderId={editState.parentFolderId ?? null}
+          initialFolderId={editState.folderId ?? null}
           groups={manageableGroups} busy={busy}
           onClose={() => setEditState(null)}
           onSave={(p) => void onSave(p)} onRemove={onModalRemove} />

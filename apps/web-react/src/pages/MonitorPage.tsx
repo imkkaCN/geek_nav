@@ -1,6 +1,7 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Tabs/Button/Badge/Progress 原语 + 卡片入场弹簧）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { intlLocale } from '@/utils/datetime'
 import { Link } from 'react-router'
 import { motion, useReducedMotion } from 'motion/react'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react'
@@ -58,7 +59,7 @@ const agoOf = (iso?: string | null) => {
 }
 const tagList = (s: MonitorServer) => (s.tags || '').split(',').map((x) => x.trim()).filter(Boolean)
 const timeOf = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleTimeString('zh-CN', { hour12: false }) : ''
+  iso ? new Date(iso).toLocaleTimeString(intlLocale(), { hour12: false }) : ''
 type SparkRaw = { ts: string | null; cpuPct: number; memPct?: number | null; diskPct?: number | null; load1?: number | null; netRxBps?: number | null; netTxBps?: number | null }
 type SparkMetric = 'cpu' | 'mem' | 'disk' | 'net'
 const SPARK_TABS: Array<{ v: SparkMetric; l: string }> = [
@@ -214,7 +215,7 @@ export default function MonitorPage() {
       if (!userId) { setServers([]); return [] }
       const res = await opsApi.monitorServers()
       setServers(res.servers)
-      setUpdatedAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
+      setUpdatedAt(new Date().toLocaleTimeString(intlLocale(), { hour12: false }))
       return res.servers
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setServers([])
@@ -329,8 +330,8 @@ export default function MonitorPage() {
     if (!d.length) return []
     const longRange = chartRange === '7d' || chartRange === '30d' || chartRange === '1y'
     const f = (iso: string) => longRange
-      ? new Date(iso).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
-      : new Date(iso).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })
+      ? new Date(iso).toLocaleDateString(intlLocale(), { month: 'numeric', day: 'numeric' })
+      : new Date(iso).toLocaleTimeString(intlLocale(), { hour12: false, hour: '2-digit', minute: '2-digit' })
     return [f(d[0].ts), f(d[Math.floor(d.length / 2)].ts), f(d[d.length - 1].ts)]
   }, [chartData, chartRange])
 
@@ -609,7 +610,7 @@ export default function MonitorPage() {
                         className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1.5 text-[12.5px] whitespace-nowrap shadow-md"
                         style={{ left: `${Math.min(78, Math.max(22, chartActive / Math.max(chartData.length - 1, 1) * 100))}%` }}>
                         <div className="mb-0.5 text-faint">
-                          {new Date(chartData[chartActive].ts).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          {new Date(chartData[chartActive].ts).toLocaleString(intlLocale(), { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </div>
                         {series.map((x) => (
                           <div key={x.name} className="flex items-center gap-1.5">

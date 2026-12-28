@@ -6,7 +6,7 @@
 
 </div>
 
-# GeekNav · 极客导航
+# GeekNav
 
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](../../compose.yml)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](../../apps/web-react)
@@ -14,31 +14,30 @@
 [![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.en.md)
 [![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.en.md)
 
-A self-hosted server & NAS navigation panel with Docker management and monitoring — your browser homepage.
-
-> [!IMPORTANT]
-> Being prepared for open source; the repository is not public yet and features/deployment may change between versions.
+A self-hosted navigation panel where AI manages your collections — bookmarks, prompts, Skills, todos and a knowledge base in one place, plus server & Docker monitoring.
 
 🌐 Live demo: [nav.imkka.cn](https://nav.imkka.cn) · [Public status page](https://nav.imkka.cn/status/imkka)
 
 ## 😎 Features
 
-- 🍉 Black-and-white UI, dark/light, mobile-ready
-- 🧭 Groups + folders, drag to sort, long-press to edit
-- 🔀 LAN / WAN dual addresses, one-click switch
-- 🌐 Public + private resources, multi-user isolation
-- 🔍 Search the web, import browser bookmarks
-- 🐳 Docker management: start/stop, logs, terminal, deploy
-- 📈 Server & service monitoring, alerts, public status page
-- 🤖 Agent reverse-connection or SSH, one-command install
-- 🧩 Prompts / Skills / Notes / Todos
-- 🔐 Local sign-in or OIDC SSO, 9 UI languages
+- 🤖 **AI manages your collections**: three ways, pick one — paste import (chat AIs like Doubao, free, no token), built-in assistant (your own model key, chat in-site), token + Skill (AI tools like Muse / Trae read & write directly)
+- 🛟 **Undo AI mistakes**: automatic pre-write snapshots with one-click restore; idempotent imports never duplicate on retry; tokens only touch the five collection types, never servers
+- 🧩 **Five collections, one site**: bookmarks / prompts / Skills / todos / knowledge base, detail views, unified search
+- 📦 **Skills as packages**: import from GitHub with scripts source included, browse the file tree, check updates with diffs, sync locally installed Skills in one command
+- 🧭 Groups + nested folders, grid/folder views, drag to sort, bulk bookmark import
+- 🐳 Server & Docker monitoring: status, logs, terminal, alerts, public status page; agent installs with one command
+- 🔐 Multi-user private isolation; local sign-in / Google / GitHub / Passkey / OIDC SSO
+- 🍉 Black-and-white UI, dark/light, mobile-ready, 9 UI languages
 
 ## 🖼️ Preview
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
+
+| AI access | Skill package source |
+| --- | --- |
+| ![AI access](../assets/ai-dialog.png) | ![Skill file tree](../assets/skill-files.png) |
 
 ## 🐳 Quick Deploy
 
@@ -81,9 +80,27 @@ docker run -d --name geeknav --restart unless-stopped \
 
 See the [deployment guide](../deployment.en.md) for all sign-in and configuration parameters.
 
+## 🤖 AI Integration
+
+Three ways to let AI organize your content — pick one: **Paste import** for chat AIs (copy a prompt, paste the result back, preview and confirm; free, no token), **built-in assistant** (bring your own model key, chat in-site, writes need your confirmation), or **API token / Skill** for AI tools (scoped tokens for bookmarks/prompts/Skills/todos/knowledge base, one-click copy of the full API docs, or install the GeekNav Skill; sync local Skills as full packages with source files). Bulk writes auto-snapshot first and are idempotent.
+
+## 🗺️ Roadmap (planned)
+
+Features planned after v0.5.0, **with no promised dates or order** — priority discussion welcome in Issues. See [ROADMAP.md](../../ROADMAP.md) for details (Chinese).
+
+- AI organize preview & confirm diff before bulk changes land
+- Browser extension one-click save + mobile PWA share target, AI auto-classifies
+- Remote MCP server for MCP-capable AI tools
+- Semantic search / Q&A over bookmarks and knowledge base, with citations
+- Dead-link detection with cleanup suggestions
+- Duplicate merge suggestions for bookmarks and notes
+- Daily digest: new items, due todos, service status
+- More importers: Raindrop / Notion / Obsidian / browser history
+- AI operation timeline: per-token write history tied to snapshots
+
 ## 📚 Docs
 
-- [Deployment](../deployment.en.md) · [Architecture](../architecture.md) · [Development](../development.md) (Chinese)
+- [Deployment](../deployment.en.md) · [Personal Content API](../knowledge-base-api.en.md) · [Architecture](../architecture.md) · [Development](../development.md) (Chinese)
 - [Contributing](../../CONTRIBUTING.md) · [Security](../../SECURITY.md) · [Changelog](../../CHANGELOG.md)
 
 ## ❤️ Thanks

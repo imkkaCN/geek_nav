@@ -2,6 +2,7 @@
 // 公开服务状态页（免登录）：只展示用户在服务监控里主动开启「公开」的服务。
 // 数据来自 /api/status/<slug>（每人独立，不含 target 等私有信息），30 秒自动刷新。
 import { useCallback, useEffect, useState } from 'react'
+import { intlLocale } from '@/utils/datetime'
 import { useParams } from 'react-router'
 import { motion } from 'motion/react'
 import { Activity, CheckCircle2, AlertTriangle, XCircle, HelpCircle, ExternalLink } from 'lucide-react'
@@ -77,13 +78,13 @@ export default function StatusPage() {
       {error && !data && <p className="mt-5 text-[13.5px] text-bad">{error}</p>}
       {data && (
         <>
-          <Card className="mt-5 flex items-center gap-3 px-5 py-4">
+          <Card className="mt-5 flex flex-col items-center gap-2 px-5 py-5 text-center">
             <meta.Icon size={26} aria-hidden className={cn('shrink-0', meta.cls)} />
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-col items-center">
               <b className="block text-[17px]">{data.label}</b>
               <span className="text-[12.5px] text-muted-foreground">
                 {data.total > 0 ? `${data.up}/${data.total} 个服务正常 · ` : ''}
-                更新于 {new Date(data.updatedAt).toLocaleTimeString('zh-CN', { hour12: false })}
+                更新于 {new Date(data.updatedAt).toLocaleTimeString(intlLocale(), { hour12: false })}
               </span>
             </div>
           </Card>
@@ -125,7 +126,7 @@ export default function StatusPage() {
                     </div>
                     <div className="flex items-end gap-[2px]" aria-label="最近 48 小时状态（每小时一格）">
                       {bars.map(({ at, bucket }, j) => {
-                        const when = at.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+                        const when = at.toLocaleString(intlLocale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
                         const label = !bucket ? `${when} 无数据`
                           : `${when} ${bucket.down === 0 ? '正常' : bucket.up === 0 ? '不可用' : '部分异常'}`
                             + `（${bucket.up}/${bucket.up + bucket.down} 次正常`
@@ -152,7 +153,7 @@ export default function StatusPage() {
                         </Badge>
                       )}
                       {s.lastCheckedAt && (
-                        <span>检查于 {new Date(s.lastCheckedAt).toLocaleTimeString('zh-CN', { hour12: false })}</span>
+                        <span>检查于 {new Date(s.lastCheckedAt).toLocaleTimeString(intlLocale(), { hour12: false })}</span>
                       )}
                     </div>
                   </Card>

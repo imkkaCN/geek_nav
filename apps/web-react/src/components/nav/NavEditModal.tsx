@@ -17,10 +17,15 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { findFolder, flattenFolders, folderSubtreeIds } from '@/utils/folder-tree'
 
 export interface NavEditPayload {
   title: string; url?: string; lanUrl?: string; description?: string; icon?: string
   groupId?: number; visibility?: Visibility
+  /** 文件夹父级：null=分组根层，数字=挂到该文件夹下 */
+  parentId?: number | null
+  /** 书签所属文件夹：null/0=分组根层（未分类），数字=进该文件夹 */
+  folderId?: number | null
 }
 
 export interface NavEditModalProps {
@@ -28,6 +33,10 @@ export interface NavEditModalProps {
   item?: NavItem | null
   group?: NavGroup | null
   targetGroup?: NavGroup | null
+  /** 新建子文件夹时预选的父文件夹 id */
+  parentFolderId?: number | null
+  /** 新建书签时预选的所属文件夹 id */
+  initialFolderId?: number | null
   groups: NavGroup[]
   busy?: boolean
   onClose: () => void
@@ -36,7 +45,7 @@ export interface NavEditModalProps {
 }
 
 export default function NavEditModal({
-  kind, item, group, targetGroup, groups, busy = false, onClose, onSave, onRemove,
+  kind, item, group, targetGroup, parentFolderId = null, initialFolderId = null, groups, busy = false, onClose, onSave, onRemove,
 }: NavEditModalProps) {
   const isAdmin = useIsAdmin()
   const isEdit = !!(item || group)
@@ -51,6 +60,21 @@ export default function NavEditModal({
       : targetGroup ? Number(targetGroup.id)
       : Number(groups[0]?.id ?? 0),
   )
+  // 父文件夹：编辑时取现有 parentId，新建子文件夹取预选，0=分组根层
+  const [parentId, setParentId] = useState<number>(
+    item?.type === 'folder' && item.parentId ? Number(item.parentId.replace(/^folder-/, ''))
+      : parentFolderId ?? 0,
+  )
+  // 书签所属文件夹：编辑时从数据里找当前所在文件夹，新建取预选，0=根层未分类
+  const [folderId, setFolderId] = useState<number>(() => {
+    if (item?.type === 'link') {
+      const hit = flattenFolders(groups).find(({ folder }) =>
+        folder.children.some((c) => c.id === item.id))
+      if (hit) return Number(hit.folder.id.replace(/^folder-/, ''))
+    }
+    return initialFolderId ?? 0
+  })
+  const [folderSearch, setFolderSearch] = useState('')
   const [visibility, setVisibility] = useState<Visibility>(
     item?.visibility ?? group?.visibility ?? targetGroup?.visibility ?? 'private',
   )
@@ -88,14 +112,16 @@ export default function NavEditModal({
         description: description.trim(),
         icon: icon.trim(),
         groupId,
+        folderId: folderId || null,
         ...(isAdmin ? { visibility } : {}),
       })
       return
     }
     onSave({
       title: title.trim(),
-      ...(kind === 'folder' ? { description: description.trim() } : {}),
-      icon: icon.trim(),
+      ...(kind === 'folder' ? { description: description.trim(), parentId: parentId || null } : {}),
+      // 文件夹图标统一，不写自定义 icon（旧数据忽略）
+      ...(kind === 'folder' ? {} : { icon: icon.trim() }),
       ...(kind === 'folder' && !isEdit ? { groupId } : {}),
       ...(isAdmin ? { visibility } : {}),
     })
@@ -150,13 +176,13 @@ export default function NavEditModal({
             <div className={fieldCls}>
               <Label>所属分组</Label>
               <Select value={groupId ? String(groupId) : undefined}
-                onValueChange={(v) => setGroupId(Number(v))}>
+                onValueChange={(v) => { setGroupId(Number(v)); setParentId(0); setFolderId(0) }}>
                 <SelectTrigger aria-label="所属分组" className="h-10 w-full rounded-xl bg-surface">
                   <SelectValue placeholder="选择分组" />
                 </SelectTrigger>
                 <SelectContent>
                   {groups.map((g) => (
-                    <SelectItem key={g.id} value={String(Number(g.id))}>
+                    <SelectItem key={g.id} value={String(Number(g.id))} data-no-i18n>
                       {g.name}{g.visibility === 'public' ? '（公共）' : ''}
                     </SelectItem>
                   ))}
@@ -167,6 +193,64 @@ export default function NavEditModal({
               )}
             </div>
           )}
+          {kind === 'item' && (() => {
+            // 所属文件夹：同分组文件夹树（完整路径），可搜索，含根层未分类
+            const options = flattenFolders(groups.filter((g) => Number(g.id) === groupId))
+              .filter(({ path }) => !folderSearch.trim()
+                || path.join(' / ').toLowerCase().includes(folderSearch.trim().toLowerCase()))
+            return (
+              <div className={fieldCls}>
+                <Label>所属文件夹</Label>
+                <Input value={folderSearch} placeholder="搜索文件夹…" aria-label="搜索文件夹"
+                  onChange={(e) => setFolderSearch(e.target.value)} />
+                <Select value={String(folderId)} onValueChange={(v) => setFolderId(Number(v))}>
+                  <SelectTrigger aria-label="所属文件夹" className="h-10 w-full rounded-xl bg-surface">
+                    <SelectValue placeholder="选择文件夹" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">未分类（分组根层）</SelectItem>
+                    {options.map(({ folder, path }) => (
+                      <SelectItem key={folder.id} value={String(Number(folder.id.replace(/^folder-/, '')))} data-no-i18n>
+                        {'　'.repeat(path.length - 1)}{path.join(' / ')}
+                      </SelectItem>
+                    ))}
+                    {!options.length && (
+                      <SelectItem value="-1" disabled>没有匹配的文件夹</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+                <span className="text-[12.5px] text-faint">保存后书签会进所选文件夹；选未分类则放在分组根层。</span>
+              </div>
+            )
+          })()}
+          {kind === 'folder' && (() => {
+            // 可选父级：同分组全部文件夹（路径缩进），排除自己与后代防环
+            const gid = isEdit && item?.groupId ? Number(item.groupId) : groupId
+            const exclude = item?.type === 'folder'
+              ? folderSubtreeIds(findFolder(groups, item.id)?.folder ?? item) : new Set<string>()
+            const options = flattenFolders(groups.filter((g) => Number(g.id) === gid))
+              .filter(({ folder }) => !exclude.has(folder.id))
+            return (
+              <div className={fieldCls}>
+                <Label>所在位置</Label>
+                <Select value={String(parentId)} onValueChange={(v) => setParentId(Number(v))}>
+                  <SelectTrigger aria-label="所在位置" className="h-10 w-full rounded-xl bg-surface">
+                    <SelectValue placeholder="选择位置" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">分组根层</SelectItem>
+                    {options.map(({ folder, path }) => (
+                      <SelectItem key={folder.id} value={String(Number(folder.id.replace(/^folder-/, '')))} data-no-i18n>
+                        {'　'.repeat(path.length - 1)}{path.join(' / ')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <span className="text-[12.5px] text-faint">可多层嵌套，空文件夹也会保留显示。</span>
+              </div>
+            )
+          })()}
+          {kind !== 'folder' && (
           <div className={fieldCls}>
             <Label htmlFor="nav-edit-icon">图标（可选）</Label>
             <div className="flex items-center gap-2">
@@ -194,6 +278,7 @@ export default function NavEditModal({
               )}
             </div>
           </div>
+          )}
           {/* 非管理员不渲染可见性选择器：默认私有，后端同样强制 */}
           {isAdmin ? (
             <div className={fieldCls}>

@@ -1,7 +1,7 @@
 'use client'
 import { useState, type ComponentType } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { Activity, Blocks, Compass, ListTodo, LogOut, Menu, NotebookPen, Settings, Sparkles, UserRound, X } from 'lucide-react'
+import { Activity, Blocks, Bot, Compass, ListTodo, LogOut, Menu, NotebookPen, Settings, Sparkles, UserRound, X } from 'lucide-react'
 import { siDocker } from 'simple-icons'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
 import { useSettingsStore, type FeatureKey } from '@/stores/settings'
@@ -14,6 +14,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import SettingsMenu from './SettingsMenu'
 import LoginModal from '@/components/auth/LoginModal'
+import AiAccessDialog from '@/components/profile/AiAccessDialog'
 import * as authApi from '@/api/auth'
 import { useT, type MsgKey } from '@/lib/i18n'
 import SiteLogo from '@/components/common/SiteLogo'
@@ -55,6 +56,7 @@ export default function AppHeader() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   // OIDC 已配置直跳 auth，不开中间弹窗；本地模式才弹登录卡
   const openLogin = () => { void authApi.startLogin().then((jumped) => { if (!jumped) setLoginOpen(true) }) }
 
@@ -93,6 +95,12 @@ export default function AppHeader() {
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Button type="button" variant="outline" aria-label="AI 接入"
+            className="ai-accent-btn min-h-9 gap-1.5 px-3 py-1.5 font-medium max-md:size-10 max-md:px-0"
+            onClick={() => { if (isLoggedIn) setAiOpen(true); else openLogin() }}>
+            <Bot size={17} strokeWidth={2} />
+            <span className="max-md:hidden">AI 接入</span>
+          </Button>
           <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
             <PopoverTrigger asChild>
               <Button type="button" variant="ghost" size="icon" aria-label={t('settings')}
@@ -174,6 +182,7 @@ export default function AppHeader() {
         </SheetContent>
       </Sheet>
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+      <AiAccessDialog open={aiOpen} onClose={() => setAiOpen(false)} />
     </header>
   )
 }

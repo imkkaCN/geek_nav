@@ -61,8 +61,10 @@ COPY --from=web-build --chown=app:app /web/dist ./public
 # Agent 反连脚本（GET /api/agent/geeknav-agent.py 下载，与服务端同版本）
 # 源目录权限 2770，容器以宿主 uid 运行读不了，必须 a+rX（同 web dist 处理）
 COPY --chown=app:app apps/api/agent ./agent
+# GeekNav Skill 公开下载源（GET /api/downloads/geeknav-skill.zip 现打包，不含密钥）
+COPY --chown=app:app skills/geeknav ./skills/geeknav
 COPY --from=agent-build --chown=app:app /out ./agent-bin
-RUN chmod -R a+rX /app/agent /app/agent-bin
+RUN chmod -R a+rX /app/agent /app/agent-bin /app/skills
 COPY --chown=app:app apps/api/package.json ./
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh

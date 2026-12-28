@@ -2,8 +2,8 @@
 
 - **imkkaCN** — 项目作者与维护者
   - GitHub：https://github.com/imkkaCN
-  - 作者主页：https://hexkk.com
-  - 公开联系：support@hexkk.com
+  - 作者主页：https://imkka.cn
+  - 公开联系：support@imkka.cn
 
 ## 致谢
 

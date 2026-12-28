@@ -6,7 +6,7 @@
 
 </div>
 
-# GeekNav · 极客导航
+# GeekNav
 
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](../../compose.yml)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](../../apps/web-react)
@@ -14,31 +14,31 @@
 [![SQLite](https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white)](../deployment.md)
 [![MySQL](https://img.shields.io/badge/MySQL-optional-4479A1?logo=mysql&logoColor=white)](../deployment.md)
 
-Docker 管理と監視を備えたセルフホスト型サーバー / NAS ナビゲーションパネル。ブラウザのホームページに。
-
-> [!IMPORTANT]
-> オープンソース化に向けて整理中。リポジトリはまだ非公開で、機能やデプロイ方法はバージョンにより変わる場合があります。
+セルフホスト型ナビゲーション。AI がコレクション（ブックマーク / プロンプト / Skill / Todo / ナレッジベース）を管理し、サーバーと Docker の監視も兼ねます。
 
 🌐 デモサイト：[nav.imkka.cn](https://nav.imkka.cn) · [公開ステータスページ](https://nav.imkka.cn/status/imkka)
 
 ## 😎 機能
 
-- 🍉 黒白ミニマル UI、ダーク/ライト、モバイル対応
-- 🧭 グループ + フォルダ、ドラッグ並び替え、長押し編集
-- 🔀 LAN / WAN 二重アドレスをワンクリック切替
-- 🌐 公共 + プライベート資源、マルチユーザー分離
-- 🔍 Web 検索、ブラウザブックマーク取込
-- 🐳 Docker 管理：起動/停止、ログ、ターミナル、デプロイ
-- 📈 サーバーとサービス監視、アラート、公開ステータスページ
-- 🤖 Agent 逆接続または SSH、ワンコマンド導入
-- 🧩 プロンプト / Skill / メモ / Todo
-- 🔐 ローカルログインまたは OIDC SSO、UI 9 言語
+- 🤖 **AI がコレクションを管理**：3つの方法から1つ——貼り付けインポート（チャット AI、無料・トークン不要）、内蔵アシスタント（自分のモデル Key でサイト内チャット）、トークン + Skill（Muse / Trae などの AI ツールが直接読み書き）
+- 🛟 **整理ミスも復元可能**：一括書き込み前に自動スナップショット、ワンクリック復元。冪等インポートで再試行しても重複なし。トークンは5種類のコレクションのみ、サーバー関連は常に開放されません
+- 🧩 **5種類を1サイトに**：ブックマーク / プロンプト / Skill / Todo / ナレッジベース。詳細表示、横断検索
+- 📦 **Skill を丸ごと保存**：GitHub リンクから scripts を含むソース一式を取込、ファイルツリーでコード閲覧、更新チェックで差分確認、ローカル導入済み Skill をワンクリック同期
+- 🧭 グループ + 多階層フォルダ、グリッド/フォルダ表示切替、ドラッグ並び替え、ブラウザブックマーク一括取込
+- 🐳 サーバーと Docker 監視：状態・ログ・ターミナル・アラート・公開ステータスページ。Agent は逆接続、ワンコマンド導入
+- 🔐 マルチユーザー分離、ローカルログイン / Google / GitHub / Passkey / OIDC SSO
+- 🍉 黒白ミニマル UI、ダーク/ライト、モバイル対応、UI 9言語
+- 🚀 ワンコマンド・ゼロ設定デプロイ：SQLite + 内蔵 Redis、単一コンテナ
 
 ## 🖼️ プレビュー
 
 | Desktop Dark | Desktop Light | Mobile |
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
+
+| AI 連携 | Skill ソース一式 |
+| --- | --- |
+| ![AI 連携](../assets/ai-dialog.png) | ![Skill ファイルツリー](../assets/skill-files.png) |
 
 ## 🐳 クイックデプロイ
 
@@ -70,6 +70,22 @@ docker run -d --name geeknav --restart unless-stopped \
 ## 🔐 認証
 
 ローカルログイン（メールパスワード / メールコード / Google / GitHub / Passkey）、または OIDC SSO（`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI` の4項目が揃った時のみ有効、コールバック `/api/auth/oidc/callback`）。詳細は[デプロイドキュメント](../deployment.md)へ。
+
+## 🤖 AI 連携
+
+トップバーの「AI 接入」→ API トークンでトークンを作成（ナレッジベース / ブックマーク / プロンプト / Skill / Todo の5種類をチェックで選択、有効期限は 7/30/60/90 日・カスタム・無期限、サーバー関連は常に開放されません）。AI に整理させる方法は3つ、合うものを1つ選んでください：
+
+1. **貼り付けインポート（チャット AI）**：Skill を入れられないチャット AI 用。定型文をコピーして整理させ、結果を貼り戻してプレビュー確認後に書き込み。無料・トークン不要。または**内蔵アシスタント**：自分のモデル Key を入れてサイト内で直接チャット、書き込み前に確認カード。
+2. **API ドキュメントをワンクリックコピー**：完全なドキュメント＋使い方をコピーし、AI ツールに貼ってトークンを渡せばそのまま呼び出せます。作成直後は実トークン入りの版もコピー可能。
+3. **Skill をインストール**：[`skills/geeknav`](../../skills/geeknav) をダウンロード（サイト内のトークン画面から zip も可）、AI ツールの skills ディレクトリに置き、環境変数 `GEEKNAV_BASE_URL` / `GEEKNAV_TOKEN` を設定。リンク・Todo・ドキュメントを渡して「nav に整理して」と言えば、分類・重複排除して5種類へ一括書き込み。ローカル導入済み Skill は `scripts/geeknav.py sync-skills` でソース一式（SKILL.md + scripts など）を同期でき、詳細ページのファイルツリーでソース閲覧・zip 書き出しも可能。
+
+一括書き込み前には自動でスナップショットを保存するので、整理を間違えてもワンクリックで復元できます。インポートは冪等で、再試行しても重複しません。
+
+使い方の例は [AI 連携ガイド](../ai-guide.md)（中国語）、API の詳細は [Personal Content API](../knowledge-base-api.en.md)（英語）へ。
+
+## 🗺️ ロードマップ（計画中）
+
+v0.5.0 以降に計画している機能です。**時期と順序の約束はありません**。詳細は [ROADMAP.md](../../ROADMAP.md)（中国語）をご覧ください。AI 整理プレビュー確認、ブラウザ拡張ワンクリック保存、リモート MCP、セマンティック検索/質問応答、リンク切れ検出、重複マージ提案、デイリーダイジェスト、Raindrop/Notion/Obsidian インポート、AI 操作タイムライン。
 
 ## 📚 ドキュメント
 

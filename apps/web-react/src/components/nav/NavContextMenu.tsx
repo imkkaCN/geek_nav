@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import type { AuthUser, NavGroup, NavItem } from '@/api/types'
 import { canManage } from '@/utils/permissions'
+import { flattenFolders, folderSubtreeIds } from '@/utils/folder-tree'
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator,
   ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
@@ -27,8 +28,12 @@ export interface NavMenuActions {
   addItem: (group: NavGroup) => void
   addItemToFolder: (folder: NavItem, group: NavGroup) => void
   addFolder: (group: NavGroup) => void
+  addSubfolder: (folder: NavItem, group: NavGroup) => void
+  /** 文件夹移动：parent=null 移到分组根层 */
+  moveFolderTo: (folder: NavItem, parent: NavItem | null) => void
   addGroup: () => void
   removeItem: (item: NavItem) => void
+  folderToGroup: (item: NavItem) => void
   hideItem: (item: NavItem) => void
   removeGroup: (group: NavGroup) => void
   hideGroup: (group: NavGroup) => void
@@ -154,8 +159,12 @@ function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
   const manageable = canManage(item, user)
   const isFolder = item.type === 'folder'
   const inFolder = target.kind === 'child'
-  const folders = a.groups.flatMap((g) =>
-    g.items.filter((i) => i.type === 'folder' && canManage(i, user)).map((f) => ({ folder: f, group: g })))
+  // 任意层级文件夹（带路径），同组可管理；排除自己子树（防环）与当前所在文件夹
+  const excludeIds = isFolder ? folderSubtreeIds(item) : new Set<string>()
+  const folders = flattenFolders(a.groups)
+    .filter(({ folder, group: fg }) => fg.id === group.id && canManage(folder, user)
+      && !excludeIds.has(folder.id)
+      && !(target.kind === 'child' && target.folder.id === folder.id))
   const otherGroups = a.groups.filter((g) => g.id !== group.id && canManage(g, user))
 
   return (
@@ -173,9 +182,14 @@ function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
         </>
       )}
       {isFolder && manageable && (
-        <ContextMenuItem onSelect={() => a.addItemToFolder(item, group)}>
-          <Link2 />在此文件夹添加链接
-        </ContextMenuItem>
+        <>
+          <ContextMenuItem onSelect={() => a.addItemToFolder(item, group)}>
+            <Link2 />在此文件夹添加链接
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => a.addSubfolder(item, group)}>
+            <FolderPlus />新建子文件夹
+          </ContextMenuItem>
+        </>
       )}
       {manageable && (
         <>
@@ -183,9 +197,9 @@ function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
           <ContextMenuItem onSelect={() => a.editItem(item)}>
             <Pencil />{isFolder ? '编辑文件夹' : '编辑'}
           </ContextMenuItem>
-          <SortSub onMove={(pos) =>
-            inFolder ? a.moveChild(target.folder, item, pos) : a.moveCard(item, pos)} />
-          {!inFolder && otherGroups.length > 0 && (
+          {!item.parentId && (<SortSub onMove={(pos) =>
+            inFolder ? a.moveChild(target.folder, item, pos) : a.moveCard(item, pos)} />)}
+          {!inFolder && !item.parentId && otherGroups.length > 0 && (
             <ContextMenuSub>
               <ContextMenuSubTrigger><FolderInput />移到分组</ContextMenuSubTrigger>
               <ContextMenuSubContent>
@@ -197,14 +211,29 @@ function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
               </ContextMenuSubContent>
             </ContextMenuSub>
           )}
-          {!inFolder && !isFolder && folders.length > 0 && (
+          {!isFolder && folders.length > 0 && (
             <ContextMenuSub>
               <ContextMenuSubTrigger><FolderOpen />移入文件夹</ContextMenuSubTrigger>
               <ContextMenuSubContent>
-                {folders.map(({ folder, group: fg }) => (
+                {folders.map(({ folder, path }) => (
                   <ContextMenuItem key={folder.id} onSelect={() => a.moveIntoFolder(item, folder)}>
-                    <span className="min-w-0 truncate">{folder.title}</span>
-                    <span className="ml-auto pl-3 text-[12.5px] text-muted-foreground">{fg.name}</span>
+                    <span data-no-i18n className="min-w-0 truncate">{path.join(' / ')}</span>
+                  </ContextMenuItem>
+                ))}
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          )}
+          {isFolder && (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger><FolderInput />移动文件夹到</ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <ContextMenuItem disabled={!item.parentId} onSelect={() => a.moveFolderTo(item, null)}>
+                  分组根层
+                </ContextMenuItem>
+                {folders.map(({ folder, path }) => (
+                  <ContextMenuItem key={folder.id} disabled={item.parentId === folder.id}
+                    onSelect={() => a.moveFolderTo(item, folder)}>
+                    <span data-no-i18n className="min-w-0 truncate">{path.join(' / ')}</span>
                   </ContextMenuItem>
                 ))}
               </ContextMenuSubContent>
@@ -235,6 +264,11 @@ function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
       {manageable && (
         <>
           <ContextMenuSeparator />
+          {isFolder && (
+            <ContextMenuItem onSelect={() => a.folderToGroup(item)}>
+              <FolderInput />转为分组（子文件夹与书签跟随）
+            </ContextMenuItem>
+          )}
           <ContextMenuItem variant="destructive" onSelect={() => a.removeItem(item)}>
             <Trash2 />{isFolder ? '解散文件夹' : '删除'}
           </ContextMenuItem>

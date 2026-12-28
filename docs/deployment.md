@@ -138,7 +138,8 @@ docker logs geeknav | grep 默认管理员
 | `OIDC_SUCCESS_REDIRECT` | `/` | OIDC 登录成功后跳转路径 |
 | `OIDC_ACCOUNT_GITHUB_CONNECTOR_ID` | 无 | 账户中心绑定 GitHub 专用 IdP 连接器 ID（GitHub 单回调位，登录与绑定需两个 OAuth App/连接器） |
 | `OAUTH_PROXY_URL` | 无 | 直连 Google/GitHub 不通时的出站代理 `http://user:pass@host:port` |
-| `HTTPS_PROXY` | 无 | `OAUTH_PROXY_URL` 的兜底别名 |
+| `HTTPS_PROXY` | 无 | 出站代理：OAuth 兜底别名；Skill 从 GitHub 导入也走它（仅 GitHub 域名）。家里直连 GitHub 不稳时配，如 `http://user:pass@192.168.1.1:7893` |
+| `GITHUB_TOKEN` | 无 | 可选。Skill 导入调 GitHub API 时带上，限流额度从每小时 60 次升到 5000 次；不配也能用，限流时自动改走整仓下载 |
 | `PASSKEY_RP_ID` | 从请求域名推导 | Passkey 依赖方域名，一般不用填；换域名需重新绑定 |
 | `PASSKEY_ORIGIN` | 从请求推导 | Passkey 来源，如 `https://你的域名` |
 | `PASSKEY_RP_NAME` | `GeekNav` | Passkey 显示名称 |

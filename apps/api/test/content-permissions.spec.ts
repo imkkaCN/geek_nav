@@ -17,7 +17,7 @@ function setup() {
     skill: fakeRepo(), note: fakeRepo(), todo: fakeRepo(),
   };
   const hidden = fakeRepo();
-  const svc = new ContentService(repos.prompt as any, repos.skill as any, repos.note as any, repos.todo as any, hidden as any);
+  const svc = new ContentService(repos.prompt as any, repos.skill as any, repos.note as any, repos.todo as any, hidden as any, fakeRepo() as any, fakeRepo() as any);
   return { svc, repos, hidden };
 }
 
@@ -32,9 +32,15 @@ describe('content permissions', () => {
     const mine = await svc.create(kind, user, dtoFor(kind));
     expect(mine.visibility).toBe('private');
     expect(mine.ownerId).toBe(2);
-    const pub = await svc.create(kind, admin, dtoFor(kind, { visibility: 'public' }));
-    expect(pub.visibility).toBe('public');
-    expect(pub.ownerId).toBeNull();
+    if (kind === 'note') {
+      // 知识库条目一律私有，管理员也不能建公共
+      await expect(svc.create(kind, admin, dtoFor(kind, { visibility: 'public' })))
+        .rejects.toMatchObject({ status: 403 });
+    } else {
+      const pub = await svc.create(kind, admin, dtoFor(kind, { visibility: 'public' }));
+      expect(pub.visibility).toBe('public');
+      expect(pub.ownerId).toBeNull();
+    }
   });
 
   it('访客只看公共，登录看公共+自己私有，看不到别人私有', async () => {
@@ -55,6 +61,22 @@ describe('content permissions', () => {
     // 管理员改公共可以；管理员也不能改别人私有（404）
     expect((await svc.update('prompt', admin, 10, { title: '改名' })).title).toBe('改名');
     await expect(svc.update('prompt', admin, 11, { title: 'hack' })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it.each(kinds)('%s 详情 get：访客读公共、本人读私有；访客/他人读私有统一 404', async (kind) => {
+    const { svc } = setup();
+    // note 一律私有（管理员也不能建公共），公共条目直接造行验证读规则
+    const pub = kind === 'note'
+      ? await svc.create(kind, admin, dtoFor(kind)).then(async (r: any) => {
+          r.visibility = 'public'; r.ownerId = null; return r;
+        })
+      : await svc.create(kind, admin, dtoFor(kind, { visibility: 'public' }));
+    const mine = await svc.create(kind, user, dtoFor(kind));
+    expect((await svc.get(kind, null, pub.id)).id).toBe(pub.id);
+    expect((await svc.get(kind, user, mine.id)).id).toBe(mine.id);
+    await expect(svc.get(kind, null, mine.id)).rejects.toMatchObject({ status: 404 });
+    await expect(svc.get(kind, other, mine.id)).rejects.toMatchObject({ status: 404 });
+    await expect(svc.get(kind, other, 99999)).rejects.toMatchObject({ status: 404 });
   });
 
   it('可见性转换：普通用户私有转公共 403；管理员转公共 owner 置空、转回私有归本人', async () => {

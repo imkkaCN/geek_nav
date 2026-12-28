@@ -14,6 +14,7 @@ function toItem(dto: NavItemDto): NavItem {
     type: 'link',
     status: 'unknown', // 初始未知，状态点由 /items/status 异步探测后更新（不阻塞渲染）
     children: [],
+    folders: [],
     visibility: dto.visibility,
     ownerId: dto.ownerId,
     sort: dto.sort,
@@ -23,6 +24,7 @@ function toFolder(dto: NavFolderDto): NavItem {
   return {
     id: `folder-${dto.id}`,
     groupId: String(dto.groupId),
+    parentId: dto.parentId != null ? `folder-${dto.parentId}` : null,
     title: dto.name,
     description: dto.description ?? undefined,
     url: '',
@@ -30,14 +32,18 @@ function toFolder(dto: NavFolderDto): NavItem {
     type: 'folder',
     status: 'unknown',
     children: dto.items.map(toItem),
+    // 子文件夹递归映射；空文件夹（无链接无子级）同样保留展示
+    folders: (dto.folders ?? []).map(toFolder),
     visibility: dto.visibility,
     ownerId: dto.ownerId,
     sort: dto.sort,
   }
 }
 function toGroup(dto: NavGroupDto): NavGroup {
-  // 文件夹内的条目只在文件夹卡里出现，避免与分组直属条目重复展示
-  const inFolder = new Set(dto.folders.flatMap((f) => f.items.map((i) => i.id)))
+  // 文件夹内（任意层级）的条目只在文件夹视图里出现，避免与分组直属条目重复展示
+  const collectIds = (f: NavFolderDto): number[] =>
+    [...f.items.map((i) => i.id), ...(f.folders ?? []).flatMap(collectIds)]
+  const inFolder = new Set(dto.folders.flatMap(collectIds))
   return {
     id: String(dto.id),
     name: dto.name,
@@ -67,7 +73,7 @@ export interface ItemInput {
   groupId?: number; title?: string; url?: string; lanUrl?: string
   description?: string; iconUrl?: string; visibility?: Visibility
 }
-export interface FolderInput { groupId?: number; name?: string; description?: string; icon?: string; visibility?: Visibility }
+export interface FolderInput { groupId?: number; parentId?: number | null; name?: string; description?: string; icon?: string; visibility?: Visibility }
 
 export const createGroup = (input: Required<Pick<GroupInput, 'name'>> & GroupInput) =>
   apiFetch<NavGroupDto>('/groups', { method: 'POST', ...jsonBody(input) })
@@ -93,6 +99,8 @@ export const updateFolder = (id: number, input: Omit<FolderInput, 'groupId'>) =>
   apiFetch<NavFolderDto>(`/folders/${id}`, { method: 'PATCH', ...jsonBody(input) })
 export const deleteFolder = (id: number) =>
   apiFetch<{ ok: true }>(`/folders/${id}`, { method: 'DELETE' })
+export const folderToGroup = (id: number) =>
+  apiFetch<{ ok: true; groupId: number; groupName: string }>(`/folders/${id}/to-group`, { method: 'POST' })
 export const addItemToFolder = (folderId: number, itemId: number) =>
   apiFetch<{ ok: true }>(`/folders/${folderId}/items`, { method: 'POST', ...jsonBody({ itemId }) })
 export const removeItemFromFolder = (folderId: number, itemId: number) =>
@@ -126,3 +134,17 @@ export async function uploadNavIcon(file: File): Promise<{ url: string }> {
   fd.append('file', file)
   return apiFetch('/nav/icon/upload', { method: 'POST', body: fd })
 }
+
+/** 批量导入一片（书签/备份导航部分）：后端一事务落库，只验 URL 格式不探活 */
+export interface ImportNavFolder {
+  name: string; icon?: string | null; description?: string | null
+  itemUrls: string[]; folders?: ImportNavFolder[]
+}
+export interface ImportNavGroup {
+  name: string; icon?: string | null; countGroup?: boolean
+  items: Array<{ title: string; url: string; lanUrl?: string | null; description?: string | null; iconUrl?: string | null }>
+  folders: ImportNavFolder[]
+}
+export interface ImportNavResult { created: number; skipped: number; failed: number; errors: string[] }
+export const importNavBatch = (groups: ImportNavGroup[]) =>
+  apiFetch<ImportNavResult>('/nav/import', { method: 'POST', ...jsonBody({ groups }) })

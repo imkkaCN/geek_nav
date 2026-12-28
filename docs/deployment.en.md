@@ -138,7 +138,8 @@ Everything is optional. Set values in an optional `.env`, compose `environment:`
 | `OIDC_SUCCESS_REDIRECT` | `/` | Redirect path after OIDC sign-in |
 | `OIDC_ACCOUNT_GITHUB_CONNECTOR_ID` | unset | Bind-only GitHub connector ID in the IdP account center (GitHub OAuth Apps allow one callback, so sign-in and binding need separate connectors) |
 | `OAUTH_PROXY_URL` | unset | Outbound proxy for Google/GitHub, `http://user:pass@host:port` |
-| `HTTPS_PROXY` | unset | Fallback alias of `OAUTH_PROXY_URL` |
+| `HTTPS_PROXY` | unset | Outbound proxy: OAuth fallback alias; Skill import from GitHub also uses it (GitHub hosts only). Set it when direct GitHub access is unreliable, e.g. `http://user:pass@192.168.1.1:7893` |
+| `GITHUB_TOKEN` | unset | Optional. Sent on GitHub API calls during Skill import, raising the rate limit from 60/hr to 5000/hr; without it, rate-limited imports fall back to whole-repo download |
 | `PASSKEY_RP_ID` | derived from request host | Passkey relying-party domain; changing domain requires re-binding |
 | `PASSKEY_ORIGIN` | derived from request | Passkey origin, e.g. `https://your-domain` |
 | `PASSKEY_RP_NAME` | `GeekNav` | Passkey display name |

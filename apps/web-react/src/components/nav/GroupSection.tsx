@@ -14,6 +14,7 @@ import LinkCard from './LinkCard'
 import FolderCard from './FolderCard'
 import SortableWrap from './SortableWrap'
 import NavContextMenu from './NavContextMenu'
+import { collectFolderLinks } from '@/utils/folder-tree'
 
 export interface GroupSectionProps {
   group: NavGroup
@@ -29,17 +30,19 @@ export interface GroupSectionProps {
   onHideChild: (item: NavItem) => void
   onEjectChild: (folder: NavItem, item: NavItem) => void
   onAddItem: (group: NavGroup) => void
+  onAddSubfolder: (folder: NavItem, group: NavGroup) => void
+  onAddFolderLink: (folder: NavItem, group: NavGroup) => void
   onEditGroup: (group: NavGroup) => void
   onRemoveGroup: (group: NavGroup) => void
   onHideGroup: (group: NavGroup) => void
   onTogglePin: (item: NavItem) => void
 }
 
-/** 分组全部标签数：直属链接 + 各文件夹内链接（同一链接在多个文件夹只算一次），文件夹本身不算 */
+/** 分组全部标签数：直属链接 + 各层文件夹内链接（去重），文件夹本身不算 */
 export function countGroupTags(group: NavGroup): number {
   const ids = new Set<string>()
   for (const item of group.items) {
-    if (item.type === 'folder') item.children.forEach((c) => ids.add(c.id))
+    if (item.type === 'folder') collectFolderLinks(item).forEach((c) => ids.add(c.id))
     else ids.add(item.id)
   }
   return ids.size
@@ -76,7 +79,7 @@ export default function GroupSection(props: GroupSectionProps) {
     collisionPriority: 1,
     data: { kind: 'group-drop', groupId: group.id },
   })
-  const childIds = (item: NavItem) => new Set(item.children.filter(manageable).map((c) => c.id))
+  const childIds = (item: NavItem) => new Set(collectFolderLinks(item).filter(manageable).map((c) => c.id))
   // auto-rows 固定行高：单链接卡与文件夹卡严格同宽同高
   const gridCls = layout === 'compact'
     ? 'auto-rows-[88px] grid-cols-[repeat(auto-fill,minmax(190px,1fr))] max-sm:auto-rows-[92px] max-sm:grid-cols-4 max-sm:gap-2'
@@ -153,7 +156,9 @@ export default function GroupSection(props: GroupSectionProps) {
                 manageableChildIds={childIds(item)}
                 onEdit={props.onEdit} onRemove={props.onRemove} onHide={props.onHide}
                 onEditChild={props.onEditChild} onRemoveChild={props.onRemoveChild}
-                onHideChild={props.onHideChild} onEjectChild={props.onEjectChild} />
+                onHideChild={props.onHideChild} onEjectChild={props.onEjectChild}
+                onAddSubfolder={(folder) => props.onAddSubfolder(folder, group)}
+                onAddLink={(folder) => props.onAddFolderLink(folder, group)} />
             ) : (
               <LinkCard item={item} editMode={editMode} manageable={manageable(item)}
                 pinned={pinnedIds.has(item.id)}

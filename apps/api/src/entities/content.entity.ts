@@ -40,18 +40,94 @@ export class Skill extends OwnedContent {
   /** 现网 description 上限 1000，放宽到 1000 避免迁移截断 */
   @Column({ type: 'varchar', length: 1000, nullable: true, comment: '技能描述' }) description: string | null;
   @Column({ name: 'source_url', type: 'varchar', length: 2048, nullable: true, comment: '来源链接' }) sourceUrl: string | null;
+  @Column({ name: 'license_url', type: 'varchar', length: 2048, nullable: true, comment: '许可证链接(开源导入时记录)' }) licenseUrl: string | null;
+  /** 开源导入时的内容 SHA-256：检查更新对比上游、判断本地是否改过都靠它 */
+  @Column({ name: 'import_hash', type: 'varchar', length: 64, nullable: true, comment: '导入时内容哈希(SHA-256)' }) importHash: string | null;
+  @Column({ name: 'import_commit', type: 'varchar', length: 40, nullable: true, comment: '导入时上游commit(GitHub)' }) importCommit: string | null;
+  /** 整包哈希（全部文件 path:hash 集合的 SHA-256）：更新对比整包、判断本地文件是否改过 */
+  @Column({ name: 'import_package_hash', type: 'varchar', length: 64, nullable: true, comment: '导入时整包哈希(SHA-256)' }) importPackageHash: string | null;
   @Column({ type: 'varchar', length: 32, nullable: true, comment: '版本号' }) version: string | null;
   @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
+}
+
+/**
+ * Skill 整包文件（scripts/references/assets 等源码）：私有存储，只经接口按 owner 校验读取，
+ * 永不放公开静态目录。二进制文件只记录路径/大小/哈希，content 为空。
+ * path 长 512 超 utf8mb4 唯一索引安全线，唯一性靠 (skill_id, path_hash)。
+ */
+@Entity({ name: 'skill_files', comment: 'Skill整包文件' })
+@Index('IDX_skill_files_skill', ['skillId'])
+@Index('UQ_skill_files_skill_path', ['skillId', 'pathHash'], { unique: true })
+export class SkillFile {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ name: 'skill_id', type: 'int', comment: '所属Skill ID' }) skillId: number;
+  @ManyToOne(() => Skill, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'skill_id' }) skill: Skill;
+  @Column({ type: 'varchar', length: 512, comment: '相对路径(如scripts/run.py)' }) path: string;
+  @Column({ name: 'path_hash', type: 'varchar', length: 64, comment: '路径SHA-256(唯一索引用)' }) pathHash: string;
+  // MySQL 迁移建 MEDIUMTEXT；实体用 text 兼容 SQLite
+  @Column({ type: 'text', nullable: true, comment: '文本内容(二进制为空)' }) content: string | null;
+  @Column({ type: 'int', default: 0, comment: '文件大小(字节)' }) size: number;
+  @Column({ type: 'varchar', length: 80, comment: '内容哈希(SHA-256,大二进制为git:前缀)' }) hash: string;
+  @Column({ name: 'is_binary', type: 'tinyint', width: 1, default: 0, comment: '是否二进制(1是/0否)' }) isBinary: boolean;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
 }
 
 @Entity({ name: 'notes', comment: '笔记' })
 @Index(['visibility', 'sort'])
 @Index(['ownerId', 'sort'])
+@Index('IDX_notes_owner_category', ['ownerId', 'categoryId'])
+@Index('UQ_notes_owner_source', ['ownerId', 'sourcePath'], { unique: true })
 export class Note extends OwnedContent {
-  @Column({ type: 'varchar', length: 255, comment: '笔记标题' }) title: string;
-  @Column({ type: 'text', comment: '笔记正文' }) content: string;
+  @Column({ type: 'varchar', length: 255, comment: '条目标题' }) title: string;
+  @Column({ type: 'text', comment: '条目正文(Markdown)' }) content: string;
   @Column({ type: 'tinyint', width: 1, default: 0, comment: '是否置顶(1是/0否)' }) pinned: boolean;
   @Column({ name: 'remind_at', type: 'datetime', precision: 6, nullable: true, comment: '提醒时间' }) remindAt: Date | null;
+  /** 知识库分类（note_categories.id），空=未分类；分类删除时置空不删条目 */
+  @Column({ name: 'category_id', type: 'int', nullable: true, comment: '知识库分类ID(空为未分类)' }) categoryId: number | null;
+  @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
+  /** 知识会过期：最后一次人工/Agent 核实内容仍正确的时间 */
+  @Column({ name: 'last_verified_at', type: 'datetime', precision: 6, nullable: true, comment: '最后验证时间' }) lastVerifiedAt: Date | null;
+  /** 导入来源路径（owner 内唯一），批量导入按它去重更新；手动建的条目为空 */
+  @Column({ name: 'source_path', type: 'varchar', length: 191, nullable: true, comment: '导入来源路径(owner内唯一)' }) sourcePath: string | null;
+}
+
+/**
+ * 知识库分类树：照抄文件夹模型（parent_id 自引用、深度上限 10、防环、空分类合法），
+ * 但独立成表——folders 绑导航分组语义，硬塞会互相污染。分类一律私有（owner 隔离），无公共概念。
+ */
+@Entity({ name: 'note_categories', comment: '知识库分类' })
+@Index('IDX_note_categories_owner_parent', ['ownerId', 'parentId', 'sort'])
+export class NoteCategory {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ name: 'owner_id', type: 'int', comment: '所有者用户ID' }) ownerId: number;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'owner_id' }) owner: User;
+  @Column({ name: 'parent_id', type: 'int', nullable: true, comment: '父分类ID(空为根层)' }) parentId: number | null;
+  @Column({ type: 'varchar', length: 128, comment: '分类名称' }) name: string;
+  @Column({ type: 'int', default: 0, comment: '排序值(升序)' }) sort: number;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
+}
+
+/**
+ * API token（给 AI 工具/脚本读写个人内容用）：只存 SHA-256 哈希，明文创建时只回一次。
+ * scope 五类 notes/bookmarks/prompts/skills/todos × read/write 勾选，守卫层按 scope 放行，
+ * 服务器/监控/终端/Docker/管理员等永远拒绝。
+ */
+@Entity({ name: 'api_tokens', comment: 'API令牌(个人内容读写)' })
+@Index('UQ_api_tokens_hash', ['tokenHash'], { unique: true })
+@Index(['ownerId'])
+export class ApiToken {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ name: 'owner_id', type: 'int', comment: '所有者用户ID' }) ownerId: number;
+  @ManyToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'owner_id' }) owner: User;
+  @Column({ type: 'varchar', length: 128, comment: '令牌名称' }) name: string;
+  @Column({ name: 'token_hash', type: 'varchar', length: 64, select: false, comment: '令牌SHA-256哈希' }) tokenHash: string;
+  @Column({ type: 'varchar', length: 255, default: 'notes:read,notes:write', comment: '权限范围(逗号分隔)' }) scopes: string;
+  @Column({ name: 'expires_at', type: 'datetime', precision: 6, nullable: true, comment: '过期时间(空为不过期)' }) expiresAt: Date | null;
+  @Column({ name: 'last_used_at', type: 'datetime', precision: 6, nullable: true, comment: '最后使用时间' }) lastUsedAt: Date | null;
+  @Column({ name: 'revoked_at', type: 'datetime', precision: 6, nullable: true, comment: '吊销时间(非空即失效)' }) revokedAt: Date | null;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
 }
 
 export type TodoPriority = 'low' | 'normal' | 'high';
