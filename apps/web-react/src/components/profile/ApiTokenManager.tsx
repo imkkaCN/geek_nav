@@ -1,7 +1,7 @@
 'use client'
 // API token 管理：五类个人内容（知识库/书签/提示词/Skill/待办）读写勾选，默认全选；
 // 服务器相关永远不在选项里。明文创建时只显示一次，库里只有哈希。
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import { apiTokensApi } from '@/api/content'
 import type { ApiTokenDto } from '@/api/types'
@@ -13,6 +13,8 @@ import { AppSelect, Field } from '@/components/common/form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ConfirmDialog, OpsDialog, Spinner } from '@/components/ops/shared'
 import ApiDocs, { API_RESOURCE_LABELS, buildAiInstruction, buildSkillInstallInstruction } from '@/components/profile/ApiDocs'
@@ -47,6 +49,7 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
   const [expiry, setExpiry] = useState('90')
   const [customDate, setCustomDate] = useState('')
   const [revoking, setRevoking] = useState<ApiTokenDto | null>(null)
+  const scopeIdPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -56,8 +59,10 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
   }, [])
   useEffect(() => { void load() }, [load])
 
-  function toggleScope(scope: string) {
-    setScopes((prev) => prev.includes(scope) ? prev.filter((x) => x !== scope) : [...prev, scope])
+  function setScope(scope: string, on: boolean) {
+    setScopes((prev) => on
+      ? (prev.includes(scope) ? prev : [...prev, scope])
+      : prev.filter((x) => x !== scope))
   }
 
   async function create() {
@@ -124,23 +129,28 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
       </div>
 
       <Field label="权限范围（默认全选）">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col">
           {RESOURCES.map((r) => (
-            <div key={r} className="flex flex-wrap items-center gap-2">
-              <span className="w-16 text-[13.5px]">{API_RESOURCE_LABELS[r]}</span>
+            <div key={r}
+              className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border py-1 last:border-b-0">
+              <span className="w-28 shrink-0 text-[13.5px]">{API_RESOURCE_LABELS[r]}</span>
               {(['read', 'write'] as const).map((a) => {
                 const scope = `${r}:${a}`
-                const on = scopes.includes(scope)
+                const id = `${scopeIdPrefix}-${r}-${a}`
                 return (
-                  <Button key={scope} type="button" size="sm" variant={on ? 'default' : 'outline'}
-                    aria-pressed={on} onClick={() => toggleScope(scope)}>
-                    {a === 'read' ? '读' : '写'}
-                  </Button>
+                  <span key={scope} className="flex items-center gap-2">
+                    <Checkbox id={id} checked={scopes.includes(scope)}
+                      aria-label={`${API_RESOURCE_LABELS[r]}${a === 'read' ? '读' : '写'}`}
+                      onCheckedChange={(v) => setScope(scope, v === true)} />
+                    <Label htmlFor={id} className="cursor-pointer text-[13.5px] font-normal">
+                      {a === 'read' ? '读' : '写'}
+                    </Label>
+                  </span>
                 )
               })}
             </div>
           ))}
-          <p className="text-[12.5px] text-muted-foreground">服务器相关不在选项里，令牌永远访问不了。</p>
+          <p className="pt-1.5 text-[12.5px] text-muted-foreground">打勾就是允许，不打勾就是不允许。服务器相关不在选项里，令牌永远访问不了。</p>
         </div>
       </Field>
 

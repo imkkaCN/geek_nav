@@ -10,6 +10,7 @@ import SnapshotManager from '@/components/profile/SnapshotManager'
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 const MENU: Array<{ id: AiSection; label: string; icon: ComponentType<{ className?: string }> }> = [
@@ -48,16 +49,15 @@ export default function AiAccessDialog({ open, onClose }: { open: boolean; onClo
           <aside className="w-[220px] shrink-0 overflow-y-auto border-r border-border p-3 max-md:w-full max-md:overflow-visible max-md:border-r-0 max-md:border-b max-md:p-2">
             <nav aria-label="AI 接入菜单" className="flex flex-col gap-0.5 max-md:flex-row max-md:overflow-x-auto">
               {MENU.map((m) => (
-                <button key={m.id} type="button" onClick={() => setSection(m.id)}
+                <Button key={m.id} type="button" variant={section === m.id ? 'default' : 'ghost'}
+                  onClick={() => setSection(m.id)}
                   aria-current={section === m.id ? 'page' : undefined}
                   className={cn(
-                    'flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors',
-                    section === m.id
-                      ? 'bg-primary font-semibold text-primary-foreground'
-                      : 'hover:bg-surface-2',
+                    'justify-start px-2.5 font-normal max-md:shrink-0',
+                    section === m.id && 'font-semibold',
                   )}>
                   <m.icon className="size-4 shrink-0" />{m.label}
-                </button>
+                </Button>
               ))}
             </nav>
           </aside>
