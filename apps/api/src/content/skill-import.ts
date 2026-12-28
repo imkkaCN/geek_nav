@@ -1,7 +1,9 @@
 import { createHash } from 'crypto';
 import { lookup } from 'dns/promises';
-import { request as httpsRequest } from 'https';
-import { isIP } from 'net';
+import { request as httpRequest } from 'http';
+import { Agent as HttpsAgent, request as httpsRequest } from 'https';
+import { isIP, type Socket } from 'net';
+import { connect as tlsConnect } from 'tls';
 import { inflateRawSync } from 'zlib';
 
 /**
@@ -213,86 +215,189 @@ export interface SafeFetchDeps {
   lookupFn?: (host: string) => Promise<Array<{ address: string; family: number }>>;
   /** 测试注入：跳过真实连接，仍走 URL/IP 校验与重定向逻辑 */
   requestFn?: (url: URL, pinnedIp: string) => Promise<{ status: number; headers: Record<string, string>; body: Buffer }>;
+  /** 出站代理（http://user:pass@host:port）；null=禁用。未传读 HTTPS_PROXY/HTTP_PROXY/OAUTH_PROXY_URL。只对 GitHub 域名生效 */
+  proxyUrl?: string | null;
+  /** GitHub API token（可选，提高限流额度）；未传读 GITHUB_TOKEN。只发给 api.github.com */
+  githubToken?: string;
+  maxBytes?: number;
+  timeoutMs?: number;
+  headers?: Record<string, string>;
 }
 
 const MAX_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 10_000;
+/** 代理只放行 GitHub 域名：代理在家里能摸到内网，放行任意域名等于给 SSRF 开后门 */
+const GITHUB_HOSTS = new Set(['github.com', 'www.github.com', 'api.github.com', 'raw.githubusercontent.com', 'codeload.github.com']);
 
-async function resolvePublic(hostname: string, deps: SafeFetchDeps): Promise<string> {
+function envProxy(deps: SafeFetchDeps): string | null {
+  if (deps.proxyUrl !== undefined) return deps.proxyUrl;
+  return process.env.HTTPS_PROXY || process.env.https_proxy
+    || process.env.HTTP_PROXY || process.env.http_proxy
+    || process.env.OAUTH_PROXY_URL || null;
+}
+
+async function resolvePublic(hostname: string, deps: SafeFetchDeps): Promise<string[]> {
   const host = hostname.replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal'))
     throw new SkillFetchError('不允许访问内网/本地地址');
   if (isIP(host)) {
     if (isPrivateIp(host)) throw new SkillFetchError('不允许访问内网/保留地址');
-    return host;
+    return [host];
   }
   const addrs = deps.lookupFn
     ? await deps.lookupFn(host)
-    : await lookup(host, { all: true, verbatim: true }).catch(() => { throw new SkillFetchError(`域名解析失败：${host}`); });
-  if (!addrs.length) throw new SkillFetchError(`域名解析失败：${host}`);
+    : await lookup(host, { all: true, verbatim: true }).catch(() => { throw new SkillFetchError(`域名解析失败：${host}（检查网络/DNS，或给部署配 HTTPS_PROXY 代理）`); });
+  if (!addrs.length) throw new SkillFetchError(`域名解析失败：${host}（检查网络/DNS，或给部署配 HTTPS_PROXY 代理）`);
   for (const a of addrs)
     if (isPrivateIp(a.address)) throw new SkillFetchError('该域名解析到内网/保留地址，已拒绝');
-  return addrs[0].address;
+  return [...new Set(addrs.map((a) => a.address))];
 }
 
-function rawHttpsGet(url: URL, pinnedIp: string): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
+/**
+ * 钉住已校验 IP 的 lookup 回调。Node 新版 net.connect 默认 autoSelectFamily，
+ * 会以 { all: true } 调用 lookup 并期望回调数组；旧写法回调单个地址会报
+ * 「Invalid IP address: undefined」（2026-12-28 nav-test 导入 GitHub 仓库失败根因）。
+ */
+export function pinnedLookup(ips: string[]) {
+  return ((_h: string, opts: { all?: boolean } | undefined,
+    cb: (e: Error | null, a: unknown, f?: number) => void) => {
+    if (opts?.all) cb(null, ips.map((address) => ({ address, family: isIP(address) })));
+    else cb(null, ips[0], isIP(ips[0]));
+  }) as never;
+}
+
+type RawRes = { status: number; headers: Record<string, string>; body: Buffer };
+
+function collectBody(req: { destroy: () => void }, res: NodeJS.ReadableStream & { statusCode?: number; headers: Record<string, string | string[] | undefined> },
+  maxBytes: number, resolve: (r: RawRes) => void, reject: (e: Error) => void) {
+  const chunks: Buffer[] = []; let size = 0;
+  res.on('data', (c: Buffer) => {
+    size += c.length;
+    if (size > maxBytes) {
+      req.destroy();
+      reject(new SkillFetchError(`文件超过 ${Math.round(maxBytes / 1024 / 1024)}MB 上限，已拒绝`));
+      return;
+    }
+    chunks.push(c);
+  });
+  res.on('end', () => resolve({
+    status: res.statusCode ?? 0,
+    headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k.toLowerCase(), Array.isArray(v) ? v.join(',') : v ?? ''])),
+    body: Buffer.concat(chunks),
+  }));
+  res.on('error', (e: Error) => reject(new SkillFetchError(`拉取失败：${e.message}`)));
+}
+
+function baseHeaders(url: URL, deps: SafeFetchDeps): Record<string, string> {
+  const h: Record<string, string> = {
+    'User-Agent': 'GeekNav-SkillImport',
+    Accept: 'text/plain, text/markdown, application/json, */*;q=0.1',
+    ...(deps.headers ?? {}),
+  };
+  const token = deps.githubToken ?? process.env.GITHUB_TOKEN;
+  if (token && url.hostname === 'api.github.com') h.Authorization = `Bearer ${token}`;
+  return h;
+}
+
+function rawHttpsGet(url: URL, ips: string[], deps: SafeFetchDeps): Promise<RawRes> {
+  const maxBytes = deps.maxBytes ?? MAX_BYTES;
+  const timeout = deps.timeoutMs ?? TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     const req = httpsRequest({
       protocol: 'https:', hostname: url.hostname, port: url.port || 443,
       path: url.pathname + url.search, method: 'GET', servername: url.hostname,
-      headers: { 'User-Agent': 'GeekNav-SkillImport', Accept: 'text/plain, text/markdown, application/json, */*;q=0.1' },
-      // 连接钉住已校验 IP，防校验后 DNS 重绑定；SNI/证书仍按域名校验
-      lookup: ((_h: string, _o: unknown, cb: (e: Error | null, a: string, f: number) => void) =>
-        cb(null, pinnedIp, isIP(pinnedIp))) as never,
-      timeout: TIMEOUT_MS,
-    }, (res) => {
-      const chunks: Buffer[] = []; let size = 0;
-      res.on('data', (c: Buffer) => {
-        size += c.length;
-        if (size > MAX_BYTES) { req.destroy(); reject(new SkillFetchError('文件超过 1MB 上限，已拒绝')); return; }
-        chunks.push(c);
-      });
-      res.on('end', () => resolve({
-        status: res.statusCode ?? 0,
-        headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : v ?? ''])),
-        body: Buffer.concat(chunks),
-      }));
-    });
-    req.on('timeout', () => { req.destroy(); reject(new SkillFetchError('拉取超时（10 秒），请稍后重试')); });
-    req.on('error', (e) => reject(new SkillFetchError(`拉取失败：${e.message}`)));
+      headers: baseHeaders(url, deps),
+      // 连接钉住已校验 IP（全部候选，Node 自动逐个尝试），防 DNS 重绑定；SNI/证书仍按域名校验
+      lookup: pinnedLookup(ips),
+      timeout,
+    }, (res) => collectBody(req, res as never, maxBytes, resolve, reject));
+    req.on('timeout', () => { req.destroy(); reject(new SkillFetchError(`拉取超时（${Math.round(timeout / 1000)} 秒）：网络不通或太慢，可给部署配 HTTPS_PROXY 代理后重试`)); });
+    req.on('error', (e) => reject(new SkillFetchError(`网络拉取失败：${e.message}（检查网络，或给部署配 HTTPS_PROXY 代理）`)));
     req.end();
   });
 }
 
+/** 经 HTTP CONNECT 代理拉取（仅 GitHub 域名调用方保证）；TLS 证书仍按目标域名校验 */
+function proxyHttpsGet(url: URL, proxyUrl: string, deps: SafeFetchDeps): Promise<RawRes> {
+  const maxBytes = deps.maxBytes ?? MAX_BYTES;
+  const timeout = deps.timeoutMs ?? TIMEOUT_MS;
+  let proxy: URL;
+  try { proxy = new URL(proxyUrl); } catch { throw new SkillFetchError('代理地址配置不对（HTTPS_PROXY 应为 http://user:pass@host:port）'); }
+  const targetPort = url.port ? parseInt(url.port, 10) : 443;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new SkillFetchError(`经代理拉取超时（${Math.round(timeout / 1000)} 秒），检查代理是否可用`)), timeout);
+    const fail = (e: Error) => { clearTimeout(timer); reject(e instanceof SkillFetchError ? e : new SkillFetchError(`经代理拉取失败：${e.message}（检查 HTTPS_PROXY 代理）`)); };
+    const connectReq = httpRequest({
+      host: proxy.hostname, port: proxy.port ? parseInt(proxy.port, 10) : 80,
+      method: 'CONNECT', path: `${url.hostname}:${targetPort}`,
+      headers: proxy.username
+        ? { 'Proxy-Authorization': 'Basic ' + Buffer.from(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`).toString('base64') }
+        : {},
+      timeout,
+    });
+    connectReq.on('connect', (res, socket: Socket) => {
+      if ((res.statusCode ?? 0) !== 200) { socket.destroy(); fail(new SkillFetchError(`代理 CONNECT 被拒（${res.statusCode}），检查 HTTPS_PROXY 账号/权限`)); return; }
+      const agent = new HttpsAgent({ keepAlive: false });
+      (agent as unknown as { createConnection: unknown }).createConnection =
+        (_opts: unknown, cb: (err: Error | null, s?: Socket) => void) => {
+          const tlsSocket = tlsConnect({ socket, servername: url.hostname }, () => cb(null, tlsSocket));
+          tlsSocket.on('error', (e) => cb(e));
+        };
+      const req = httpsRequest({
+        host: url.hostname, port: targetPort, path: url.pathname + url.search,
+        method: 'GET', headers: baseHeaders(url, deps), agent, timeout,
+      }, (r) => collectBody(req, r as never, maxBytes,
+        (v) => { clearTimeout(timer); resolve(v); }, fail));
+      req.on('timeout', () => req.destroy(new Error('proxy request timeout')));
+      req.on('error', fail);
+      req.end();
+    });
+    connectReq.on('timeout', () => connectReq.destroy(new Error('proxy connect timeout')));
+    connectReq.on('error', fail);
+    connectReq.end();
+  });
+}
+
 /** 安全拉取字节：https only、逐跳校验重定向、限大小。整包文件拉取用（含二进制判定）。 */
-export async function fetchSafeBytes(rawUrl: string, deps: SafeFetchDeps = {}): Promise<{ url: string; body: Buffer; status: number; contentType: string }> {
+export async function fetchSafeBytes(rawUrl: string, deps: SafeFetchDeps = {}): Promise<{ url: string; body: Buffer; status: number; contentType: string; headers: Record<string, string> }> {
   let url: URL;
   try { url = new URL(rawUrl); } catch { throw new SkillFetchError('链接格式不对，请粘贴完整的 https:// 链接'); }
+  const maxBytes = deps.maxBytes ?? MAX_BYTES;
   for (let hop = 0; hop <= 5; hop++) {
     if (url.protocol !== 'https:') throw new SkillFetchError('只支持 https:// 链接');
     if (url.username || url.password) throw new SkillFetchError('链接不能带账号密码');
-    const ip = await resolvePublic(url.hostname, deps);
-    const res = deps.requestFn ? await deps.requestFn(url, ip) : await rawHttpsGet(url, ip);
+    const proxy = envProxy(deps);
+    let res: RawRes;
+    if (deps.requestFn) {
+      const ips = await resolvePublic(url.hostname, deps);
+      res = await deps.requestFn(url, ips[0]);
+    } else if (proxy && GITHUB_HOSTS.has(url.hostname)) {
+      // GitHub 域名走部署方配置的代理（家里直连 GitHub 不稳）；域名白名单防 SSRF，证书仍校验
+      res = await proxyHttpsGet(url, proxy, deps);
+    } else {
+      const ips = await resolvePublic(url.hostname, deps);
+      res = await rawHttpsGet(url, ips, deps);
+    }
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       const loc = res.headers.location;
       if (!loc) throw new SkillFetchError('上游重定向缺少地址');
       url = new URL(loc, url);
       continue;
     }
-    if (res.body.length > MAX_BYTES) throw new SkillFetchError('文件超过 1MB 上限，已拒绝');
-    return { url: url.toString(), body: res.body, status: res.status, contentType: (res.headers['content-type'] || '').toLowerCase() };
+    if (res.body.length > maxBytes) throw new SkillFetchError(`文件超过 ${Math.round(maxBytes / 1024 / 1024)}MB 上限，已拒绝`);
+    return { url: url.toString(), body: res.body, status: res.status, contentType: (res.headers['content-type'] || '').toLowerCase(), headers: res.headers };
   }
   throw new SkillFetchError('重定向次数过多');
 }
 
 /** 安全拉取文本：在字节版之上再限类型与纯文本。返回最终 URL 与文本。 */
-export async function fetchSafeText(rawUrl: string, deps: SafeFetchDeps = {}): Promise<{ url: string; text: string; status: number }> {
+export async function fetchSafeText(rawUrl: string, deps: SafeFetchDeps = {}): Promise<{ url: string; text: string; status: number; headers: Record<string, string> }> {
   const r = await fetchSafeBytes(rawUrl, deps);
   if (r.status >= 200 && r.status < 300 && r.contentType && !/^(text\/|application\/(json|octet-stream|x-markdown))/.test(r.contentType))
     throw new SkillFetchError(`上游返回的不是文本（${r.contentType.split(';')[0]}），已拒绝`);
   const text = r.body.toString('utf8');
   if (text.includes('\0')) throw new SkillFetchError('上游内容不是纯文本，已拒绝');
-  return { url: r.url, text, status: r.status };
+  return { url: r.url, text, status: r.status, headers: r.headers };
 }
 
 /* ---------------- GitHub 链接解析 ---------------- */
@@ -337,11 +442,27 @@ export interface FetchedSkill {
   warnings: string[];
 }
 
-async function githubJson(path: string, deps: SafeFetchDeps): Promise<any | null> {
+export type GithubErrorKind = 'notfound' | 'ratelimit' | 'network' | 'http';
+export interface GithubJsonResult { data: any | null; status: number; error?: GithubErrorKind; message?: string }
+
+/** GitHub API 调用，错误分类返回（旧版一律吞成 null，限流/断网被误报成仓库不存在） */
+async function githubJson(path: string, deps: SafeFetchDeps): Promise<GithubJsonResult> {
   try {
-    const r = await fetchSafeText(`https://api.github.com${path}`, deps);
-    return r.status === 200 ? JSON.parse(r.text) : null;
-  } catch { return null; }
+    const r = await fetchSafeText(`https://api.github.com${path}`, {
+      ...deps, headers: { Accept: 'application/vnd.github+json', ...(deps.headers ?? {}) },
+    });
+    if (r.status === 200) {
+      try { return { data: JSON.parse(r.text), status: 200 }; }
+      catch { return { data: null, status: 200, error: 'http', message: 'GitHub 接口返回了无法解析的内容' }; }
+    }
+    if (r.status === 404) return { data: null, status: 404, error: 'notfound' };
+    const remaining = r.headers['x-ratelimit-remaining'];
+    if (r.status === 429 || (r.status === 403 && (remaining === '0' || /rate limit/i.test(r.text))))
+      return { data: null, status: r.status, error: 'ratelimit', message: 'GitHub 接口限流（未配 token 时每小时 60 次）' };
+    return { data: null, status: r.status, error: 'http', message: `GitHub 接口返回 ${r.status}` };
+  } catch (e) {
+    return { data: null, status: 0, error: 'network', message: e instanceof Error ? e.message : '网络拉取失败' };
+  }
 }
 
 /** 仓库根目录找 LICENSE*，返回 blob 链接（找不到返回 null，不编造） */
@@ -350,8 +471,8 @@ async function findLicense(g: Required<GithubRef>, deps: SafeFetchDeps): Promise
   const dir = g.path.includes('/') ? g.path.split('/').slice(0, -1).join('/') : '';
   for (const base of [dir, '']) {
     if (base === '' && dir === '') { /* 只查一次根 */ }
-    const list = await githubJson(
-      `/repos/${g.owner}/${g.repo}/contents/${encPath(base)}?ref=${encodeURIComponent(g.branch)}`, deps);
+    const list = (await githubJson(
+      `/repos/${g.owner}/${g.repo}/contents/${encPath(base)}?ref=${encodeURIComponent(g.branch)}`, deps)).data;
     if (Array.isArray(list)) {
       const lic = list.find((e: any) => e?.type === 'file' && /^licen[cs]e(\..*)?$/i.test(e.name ?? ''));
       if (lic) return githubBlobUrl({ ...g, path: base ? `${base}/${lic.name}` : lic.name });
@@ -363,8 +484,8 @@ async function findLicense(g: Required<GithubRef>, deps: SafeFetchDeps): Promise
 
 async function latestCommit(g: Required<GithubRef>, deps: SafeFetchDeps): Promise<string | null> {
   if (/^[0-9a-f]{40}$/i.test(g.branch)) return g.branch.toLowerCase();
-  const list = await githubJson(
-    `/repos/${g.owner}/${g.repo}/commits?path=${encPath(g.path)}&sha=${encodeURIComponent(g.branch)}&per_page=1`, deps);
+  const list = (await githubJson(
+    `/repos/${g.owner}/${g.repo}/commits?path=${encPath(g.path)}&sha=${encodeURIComponent(g.branch)}&per_page=1`, deps)).data;
   const sha = Array.isArray(list) ? list[0]?.sha : null;
   return typeof sha === 'string' && /^[0-9a-f]{40}$/i.test(sha) ? sha : null;
 }
@@ -382,8 +503,8 @@ async function fetchGithubPackage(
     path: 'SKILL.md', content: skillMdText,
     size: Buffer.byteLength(skillMdText, 'utf8'), hash: sha256(skillMdText), binary: false,
   };
-  const tree = await githubJson(
-    `/repos/${g.owner}/${g.repo}/git/trees/${encodeURIComponent(g.branch)}?recursive=1`, deps);
+  const tree = (await githubJson(
+    `/repos/${g.owner}/${g.repo}/git/trees/${encodeURIComponent(g.branch)}?recursive=1`, deps)).data;
   const blobs: any[] = Array.isArray(tree?.tree)
     ? tree.tree.filter((e: any) => e?.type === 'blob' && typeof e.path === 'string'
       && (dir ? e.path.startsWith(`${dir}/`) : !e.path.includes('/')))
@@ -450,6 +571,97 @@ async function fetchGithubFile(g: Required<GithubRef>, deps: SafeFetchDeps): Pro
 }
 
 /**
+ * API 限流/网络失败时的回退：codeload 下载整仓 zip 解析（不走 API 额度）。
+ * 只列目录找候选，选中后只读该 Skill 目录文件，整包限额照旧。
+ */
+async function fetchRepoViaCodeload(
+  g: GithubRef, rawUrl: string, deps: SafeFetchDeps, reason: string,
+): Promise<FetchedSkill> {
+  const branches = g.branch ? [g.branch] : ['main', 'master'];
+  let lastNetwork: string | null = null;
+  for (const branch of branches) {
+    let r: Awaited<ReturnType<typeof fetchSafeBytes>>;
+    try {
+      r = await fetchSafeBytes(
+        `https://codeload.github.com/${g.owner}/${g.repo}/zip/refs/heads/${encodeURIComponent(branch)}`,
+        { ...deps, maxBytes: 25 * 1024 * 1024, timeoutMs: deps.timeoutMs ?? 30_000 });
+    } catch (e) {
+      lastNetwork = e instanceof Error ? e.message : '网络拉取失败';
+      continue;
+    }
+    if (r.status === 404) continue;
+    if (r.status !== 200) { lastNetwork = `整仓下载失败（上游 ${r.status}）`; continue; }
+    const { entries, readEntry } = parseZipEntries(r.body, { maxEntries: 20_000, maxTotal: 200 * 1024 * 1024 });
+    const files = entries.filter((e) => !e.name.endsWith('/'));
+    const strip = (n: string) => n.split('/').slice(1).join('/');
+    const base = g.path ?? '';
+    const inBase = (n: string) => !base || n === base || n.startsWith(`${base}/`);
+    const skillMds = files.map((e) => ({ e, rel: strip(e.name) }))
+      .filter(({ rel }) => inBase(rel) && /(^|\/)skill\.md$/i.test(rel));
+    const rootSkill = skillMds.find(({ rel }) =>
+      rel.toLowerCase() === (base ? `${base}/skill.md` : 'skill.md'));
+    const subSkills = skillMds.filter(({ rel }) => {
+      const rest = base ? rel.slice(base.length + 1) : rel;
+      return /^skills\/[^/]+\/skill\.md$/i.test(rest);
+    });
+    const warn = `GitHub 接口不可用（${reason}），已改用整仓下载解析`;
+    const buildFrom = (target: { e: ZipEntry; rel: string }): FetchedSkill => {
+      const dir = target.rel.includes('/') ? target.rel.split('/').slice(0, -1).join('/') : '';
+      const prefix = dir ? `${dir}/` : '';
+      const text = readEntry(target.e).toString('utf8');
+      if (text.includes('\0')) throw new SkillFetchError('SKILL.md 不是纯文本');
+      const pkgFiles: SkillPackageFile[] = [];
+      let licenseUrl: string | null = null;
+      for (const f of files) {
+        const rel = strip(f.name);
+        if (/^licen[cs]e(\..*)?$/i.test(rel.split('/').pop() ?? '')
+          && (rel.startsWith(prefix) || !rel.includes('/')))
+          licenseUrl = githubBlobUrl({ ...g, branch, path: rel });
+        if (prefix ? !rel.startsWith(prefix) : rel.includes('/')) continue;
+        const relPath = rel.slice(prefix.length);
+        if (f === target.e) {
+          pkgFiles.push({ path: 'SKILL.md', content: text, size: Buffer.byteLength(text, 'utf8'), hash: sha256(text), binary: false });
+          continue;
+        }
+        if (f.size > 5 * 1024 * 1024) continue;
+        const buf = readEntry(f);
+        if (isBinaryPath(relPath) || buf.includes(0))
+          pkgFiles.push({ path: relPath, content: null, size: buf.length, hash: sha256Buf(buf), binary: true });
+        else {
+          const t = buf.toString('utf8');
+          pkgFiles.push({ path: relPath, content: t, size: buf.length, hash: sha256(t), binary: false });
+        }
+      }
+      const limited = applyPackageLimits(pkgFiles);
+      return {
+        parsed: parseSkillMd(text, dir.split('/').pop() || g.repo),
+        sourceUrl: githubBlobUrl({ ...g, branch, path: target.rel }),
+        licenseUrl, commit: null, hash: sha256(text),
+        files: limited.files, skipped: limited.skipped, warnings: [warn],
+      };
+    };
+    if (rootSkill) return buildFrom(rootSkill);
+    if (subSkills.length === 1) return buildFrom(subSkills[0]);
+    if (subSkills.length > 1) {
+      const candidates: SkillCandidate[] = subSkills.map(({ rel }) => ({
+        name: rel.split('/').slice(-2, -1)[0], path: rel.split('/').slice(0, -1).join('/'),
+        url: githubBlobUrl({ ...g, branch, path: rel }),
+      })).sort((a, b) => a.name.localeCompare(b.name));
+      return {
+        parsed: parseSkillMd(''), sourceUrl: rawUrl.trim(), licenseUrl: null, commit: null, hash: '',
+        candidates, files: [], skipped: [],
+        warnings: [warn, `这个仓库有 ${candidates.length} 个 Skill，选一个导入`],
+      };
+    }
+    throw new SkillFetchError('仓库根目录和 skills/ 下都没找到 SKILL.md，请填具体的 SKILL.md 文件链接（在 GitHub 打开文件后复制浏览器地址）');
+  }
+  if (lastNetwork)
+    throw new SkillFetchError(`连不上 GitHub：${lastNetwork}。仓库本身可能没问题，是部署所在网络到 GitHub 不通——给部署配 HTTPS_PROXY 代理（家里可用旁路由代理）或稍后重试`);
+  throw new SkillFetchError('没找到这个仓库（可能不存在、不是公开仓库，或默认分支不是 main/master），请填具体的 SKILL.md 文件链接');
+}
+
+
+/**
  * 按用户填的链接拉 Skill：
  * - github blob/raw 文件链接 → 直拉；仓库链接 → 根 SKILL.md 或 skills 子目录下的 SKILL.md（多个时回候选列表）；
  * - 其他 https 链接 → 当文本直拉。
@@ -470,20 +682,30 @@ export async function fetchSkillFromUrl(rawUrl: string, deps: SafeFetchDeps = {}
   }
   if (g.branch && g.path && /\.md$/i.test(g.path)) return fetchGithubFile(g as Required<GithubRef>, deps);
 
-  // 仓库链接：先拿默认分支，再看根目录
-  const repoInfo = await githubJson(`/repos/${g.owner}/${g.repo}`, deps);
-  const branch = g.branch || repoInfo?.default_branch;
-  if (!branch) throw new SkillFetchError('没找到这个仓库（可能不存在或不是公开仓库），请填具体的 SKILL.md 文件链接');
+  // 仓库链接：先拿默认分支，再看根目录；API 限流/断网回退整仓 zip，404 才报仓库不存在
+  const repoRes = await githubJson(`/repos/${g.owner}/${g.repo}`, deps);
+  if (repoRes.error === 'notfound')
+    throw new SkillFetchError('没找到这个仓库（可能不存在或不是公开仓库），请填具体的 SKILL.md 文件链接');
+  if (repoRes.error)
+    return fetchRepoViaCodeload(g, rawUrl, deps, repoRes.message ?? 'GitHub 接口失败');
+  const branch = g.branch || repoRes.data?.default_branch;
+  if (!branch) return fetchRepoViaCodeload(g, rawUrl, deps, '没拿到默认分支');
   const base = g.path ?? '';
-  const rootList = await githubJson(
+  const rootRes = await githubJson(
     `/repos/${g.owner}/${g.repo}/contents/${encPath(base)}?ref=${encodeURIComponent(branch)}`, deps);
+  if (rootRes.error && rootRes.error !== 'notfound')
+    return fetchRepoViaCodeload({ ...g, branch }, rawUrl, deps, rootRes.message ?? 'GitHub 接口失败');
+  const rootList = rootRes.data;
   if (Array.isArray(rootList)) {
     const rootSkill = rootList.find((e: any) => e?.type === 'file' && /^skill\.md$/i.test(e.name ?? ''));
     if (rootSkill) return fetchGithubFile({ ...g, branch, path: base ? `${base}/${rootSkill.name}` : rootSkill.name }, deps);
     const skillsDir = rootList.find((e: any) => e?.type === 'dir' && e.name === 'skills');
     if (skillsDir) {
-      const sub = await githubJson(
+      const subRes = await githubJson(
         `/repos/${g.owner}/${g.repo}/contents/${encPath(base ? `${base}/skills` : 'skills')}?ref=${encodeURIComponent(branch)}`, deps);
+      if (subRes.error && subRes.error !== 'notfound')
+        return fetchRepoViaCodeload({ ...g, branch }, rawUrl, deps, subRes.message ?? 'GitHub 接口失败');
+      const sub = subRes.data;
       const dirs = Array.isArray(sub) ? sub.filter((e: any) => e?.type === 'dir') : [];
       const candidates: SkillCandidate[] = dirs.map((d: any) => ({
         name: d.name, path: d.path,
@@ -509,17 +731,20 @@ export interface ZipSkillResult {
   files: SkillPackageFile[]; skipped: SkippedFile[];
 }
 
-export function extractSkillFromZip(buf: Buffer): ZipSkillResult {
+export interface ZipEntry { name: string; method: number; compSize: number; size: number; localOff: number }
+
+/** 解析 zip 中央目录；strict=用户上传（200 条/5MB），整仓 zip 只列目录后按需读选中 Skill 目录 */
+export function parseZipEntries(buf: Buffer, opts: { maxEntries: number; maxTotal: number }):
+  { entries: ZipEntry[]; readEntry: (e: ZipEntry) => Buffer } {
   // 找 End Of Central Directory
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65536); i--)
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new SkillFetchError('这不是有效的 zip 文件');
   const count = buf.readUInt16LE(eocd + 10);
-  if (count > 200) throw new SkillFetchError(`zip 里文件太多（${count} 个，上限 200）`);
+  if (count > opts.maxEntries) throw new SkillFetchError(`zip 里文件太多（${count} 个，上限 ${opts.maxEntries}）`);
   let off = buf.readUInt32LE(eocd + 16);
-  interface Entry { name: string; method: number; compSize: number; size: number; localOff: number }
-  const entries: Entry[] = [];
+  const entries: ZipEntry[] = [];
   let total = 0;
   for (let i = 0; i < count; i++) {
     if (off + 46 > buf.length || buf.readUInt32LE(off) !== 0x02014b50)
@@ -537,17 +762,11 @@ export function extractSkillFromZip(buf: Buffer): ZipSkillResult {
       || name.includes('\\') || name.split('/').some((s) => s === '..'))
       throw new SkillFetchError(`zip 里有不安全的文件路径：${name.slice(0, 80)}`);
     total += size;
-    if (total > 5 * 1024 * 1024) throw new SkillFetchError('zip 解压后超过 5MB 上限，已拒绝');
+    if (total > opts.maxTotal) throw new SkillFetchError(`zip 解压后超过 ${Math.round(opts.maxTotal / 1024 / 1024)}MB 上限，已拒绝`);
     entries.push({ name, method, compSize, size, localOff });
     off += 46 + nameLen + extraLen + commentLen;
   }
-  const files = entries.filter((e) => !e.name.endsWith('/'));
-  const skillEntries = files
-    .filter((e) => /(^|\/)skill\.md$/i.test(e.name))
-    .sort((a, b) => a.name.split('/').length - b.name.split('/').length || a.name.localeCompare(b.name));
-  if (!skillEntries.length) throw new SkillFetchError('zip 里没找到 SKILL.md，请确认压缩包里包含它');
-  const target = skillEntries[0];
-  const readEntry = (e: Entry): Buffer => {
+  const readEntry = (e: ZipEntry): Buffer => {
     const lo = e.localOff;
     if (lo + 30 > buf.length || buf.readUInt32LE(lo) !== 0x04034b50) throw new SkillFetchError('zip 文件损坏');
     const nLen = buf.readUInt16LE(lo + 26); const xLen = buf.readUInt16LE(lo + 28);
@@ -559,6 +778,17 @@ export function extractSkillFromZip(buf: Buffer): ZipSkillResult {
     if (out.length !== e.size || out.length > 5 * 1024 * 1024) throw new SkillFetchError('zip 条目大小异常，已拒绝');
     return out;
   };
+  return { entries, readEntry };
+}
+
+export function extractSkillFromZip(buf: Buffer): ZipSkillResult {
+  const { entries, readEntry } = parseZipEntries(buf, { maxEntries: 200, maxTotal: 5 * 1024 * 1024 });
+  const files = entries.filter((e) => !e.name.endsWith('/'));
+  const skillEntries = files
+    .filter((e) => /(^|\/)skill\.md$/i.test(e.name))
+    .sort((a, b) => a.name.split('/').length - b.name.split('/').length || a.name.localeCompare(b.name));
+  if (!skillEntries.length) throw new SkillFetchError('zip 里没找到 SKILL.md，请确认压缩包里包含它');
+  const target = skillEntries[0];
   const text = readEntry(target).toString('utf8');
   if (text.includes('\0')) throw new SkillFetchError('SKILL.md 不是纯文本');
   const dir = target.name.includes('/') ? target.name.split('/').slice(-2, -1)[0] : null;

@@ -1,6 +1,6 @@
 import {
   buildSkillMd, diffSummary, extractSkillFromZip, fetchSafeText, fetchSkillFromUrl,
-  isPrivateIp, looksLikeSkillMd, parseGithubUrl, parseSkillMd, sha256, SkillFetchError,
+  isPrivateIp, looksLikeSkillMd, parseGithubUrl, parseSkillMd, pinnedLookup, sha256, SkillFetchError,
 } from '../src/content/skill-import';
 import { makeZip } from '../src/common/zip';
 
@@ -100,7 +100,7 @@ describe('GitHub 链接解析与拉取（注入假上游）', () => {
     expect(parseGithubUrl('https://example.com/x')).toBeNull();
   });
 
-  const deps = (routes: Record<string, { status?: number; body: string; ct?: string }>) => ({
+  const deps = (routes: Record<string, { status?: number; body: string | Buffer; ct?: string; headers?: Record<string, string> }>) => ({
     lookupFn: async () => [{ address: '140.82.112.4', family: 4 }],
     requestFn: async (url: URL) => {
       const key = url.hostname + url.pathname + url.search;
@@ -108,8 +108,8 @@ describe('GitHub 链接解析与拉取（注入假上游）', () => {
       if (!hit) return { status: 404, headers: { 'content-type': 'text/plain' }, body: Buffer.from('not found') };
       return {
         status: hit[1].status ?? 200,
-        headers: { 'content-type': hit[1].ct ?? 'text/plain' },
-        body: Buffer.from(hit[1].body),
+        headers: { 'content-type': hit[1].ct ?? 'text/plain', ...(hit[1].headers ?? {}) },
+        body: Buffer.isBuffer(hit[1].body) ? hit[1].body : Buffer.from(hit[1].body),
       };
     },
   });
@@ -143,6 +143,61 @@ describe('GitHub 链接解析与拉取（注入假上游）', () => {
       'api.github.com/repos/o/empty/contents': { body: '[]', ct: 'application/json' },
       'api.github.com/repos/o/empty': { body: JSON.stringify({ default_branch: 'main' }), ct: 'application/json' },
     }))).rejects.toThrow('请填具体的 SKILL.md 文件链接');
+  });
+
+  it('pinnedLookup 兼容 Node autoSelectFamily 的 all:true 回调（nav-test 导入失败根因）', async () => {
+    const fn = pinnedLookup(['140.82.112.4', '2606:50c0::1']) as unknown as
+      (h: string, o: unknown, cb: (e: Error | null, a: unknown, f?: number) => void) => void;
+    const all = await new Promise((res) => fn('api.github.com', { all: true }, (_e, a) => res(a)));
+    expect(all).toEqual([{ address: '140.82.112.4', family: 4 }, { address: '2606:50c0::1', family: 6 }]);
+    const single = await new Promise((res) => fn('api.github.com', {}, (_e, a, f) => res([a, f])));
+    expect(single).toEqual(['140.82.112.4', 4]);
+  });
+
+  const repoZip = () => makeZip([
+    { name: 'skills-main/skills/pdf/SKILL.md', data: Buffer.from(SKILL) },
+    { name: 'skills-main/skills/pdf/scripts/run.py', data: Buffer.from('print(1)') },
+    { name: 'skills-main/skills/pdf/LICENSE.txt', data: Buffer.from('MIT') },
+    { name: 'skills-main/skills/docx/SKILL.md', data: Buffer.from(SKILL.replace('demo-skill', 'docx-skill')) },
+  ]);
+
+  it('API 限流时回退 codeload 整仓 zip 出候选，不误报仓库不存在', async () => {
+    const f = await fetchSkillFromUrl('https://github.com/anthropics/skills', deps({
+      'api.github.com/repos/anthropics/skills': {
+        status: 403, body: '{"message":"API rate limit exceeded"}', ct: 'application/json',
+        headers: { 'x-ratelimit-remaining': '0' },
+      },
+      'codeload.github.com/anthropics/skills/zip/refs/heads/main': { body: repoZip(), ct: 'application/zip' },
+    }));
+    expect(f.candidates?.map((c) => c.name)).toEqual(['docx', 'pdf']);
+    expect(f.warnings.join()).toContain('整仓下载');
+  });
+
+  it('API 断网时回退 codeload 单 Skill 整包导入', async () => {
+    const zip = makeZip([
+      { name: 'r-main/skills/demo/SKILL.md', data: Buffer.from(SKILL) },
+      { name: 'r-main/skills/demo/scripts/run.py', data: Buffer.from('print(1)') },
+    ]);
+    const f = await fetchSkillFromUrl('https://github.com/o/r', {
+      lookupFn: async () => [{ address: '140.82.112.4', family: 4 }],
+      requestFn: async (url: URL) => {
+        if (url.hostname === 'api.github.com') throw new SkillFetchError('网络拉取失败：connect timeout');
+        return { status: 200, headers: { 'content-type': 'application/zip' }, body: zip };
+      },
+    });
+    expect(f.parsed.name).toBe('demo-skill');
+    expect(f.files.map((x) => x.path)).toContain('scripts/run.py');
+    expect(f.sourceUrl).toBe('https://github.com/o/r/blob/main/skills/demo/SKILL.md');
+  });
+
+  it('仓库真不存在报不存在；API 与整仓都连不上报网络问题', async () => {
+    await expect(fetchSkillFromUrl('https://github.com/o/nope', deps({
+      'api.github.com/repos/o/nope': { status: 404, body: '{}', ct: 'application/json' },
+    }))).rejects.toThrow('没找到这个仓库');
+    await expect(fetchSkillFromUrl('https://github.com/o/r', {
+      lookupFn: async () => [{ address: '140.82.112.4', family: 4 }],
+      requestFn: async () => { throw new SkillFetchError('网络拉取失败：connect timeout'); },
+    })).rejects.toThrow('连不上 GitHub');
   });
 });
 
