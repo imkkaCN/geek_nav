@@ -101,8 +101,6 @@ export default function FolderCard({
         </span>
         <span className={`flex min-w-0 flex-col gap-0.5 max-sm:w-full max-sm:items-center ${layout === 'list' ? 'max-sm:w-auto max-sm:items-start' : ''}`}>
           <span className="flex min-w-0 items-center gap-1.5 max-sm:justify-center">
-            {item.icon && <img src={item.icon} alt="" data-folder-icon
-              className="size-[18px] shrink-0 rounded-[5px] object-cover" />}
             <span data-no-i18n className="truncate text-[15px] font-semibold max-sm:max-w-full max-sm:text-[13.5px]">
               {item.title}
             </span>
@@ -192,9 +190,7 @@ export default function FolderCard({
                       aria-label={`子文件夹 ${sub.title}，${subLinks} 个链接`}
                       onClick={() => setPathIds([...path.slice(1).map((n) => n.id), sub.id])}
                       className="nav-card-surface flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-3 text-center font-normal whitespace-normal text-foreground hover:bg-transparent">
-                      {sub.icon
-                        ? <img src={sub.icon} alt="" className="size-10 rounded-xl object-cover" />
-                        : <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-muted-foreground"><FolderIcon className="size-5" /></span>}
+                      <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-muted-foreground"><FolderIcon className="size-5" /></span>
                       <span data-no-i18n className="w-full truncate text-[13.5px] font-medium">{sub.title}</span>
                       <span className="text-[12px] text-faint">
                         {subLinks} 个链接{countSubFolders(sub) ? ` · ${countSubFolders(sub)} 个文件夹` : ''}

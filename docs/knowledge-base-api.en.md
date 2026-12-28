@@ -26,7 +26,7 @@ Base URL is your site origin plus `/api`; examples use `https://nav.example.com`
 
 ### Bookmarks
 `GET /api/groups` all groups with folder tree + items · `GET /api/items?q=` search · `GET /api/items/{id}` ·
-`POST /api/bookmarks/import` flat bulk import: `group` name + `folderPath` (e.g. `Dev/Docs`) auto-created,
+`POST /api/bookmarks/import` flat bulk import: `group` is the top-level category (e.g. `Games`), `folderPath` is the folder path inside the group (e.g. `Open world`) — do not put the top level into `folderPath`; both auto-created,
 same-group same-URL skipped, folders reused by parent+name, all private (max 500) ·
 `POST/PATCH/DELETE /api/groups[/{id}]` · `POST/PATCH/DELETE /api/items[/{id}]` ·
 `POST/PATCH/DELETE /api/folders[/{id}]` (delete = dissolve, items stay) ·
@@ -36,7 +36,7 @@ same-group same-URL skipped, folders reused by parent+name, all private (max 500
 Each: `GET /api/{prompts|skills|todos}?q=` · `GET .../{id}` · `POST ...` · `PATCH .../{id}` · `DELETE .../{id}` ·
 `POST .../import` bulk upsert (prompts by `title`, skills by `name` or `title`, todos by `title`; max 200, all private).
 
-Fields: prompts `title/content/category/tags`; skills `name/title/content/description/sourceUrl/version/tags`;
+Fields: prompts `title/content/category/tags`; skills `name/title/content/description/sourceUrl/version/tags` plus optional `files: [{path, content}]` for the whole package (SKILL.md + scripts/references/assets; single file ≤512KB, total ≤5MB, ≤200 files, oversized skipped and reported; syncing locally installed Skills must include `files`, `content` alone does not carry source code). `GET /api/skills/{id}/files` lists package files, `GET /api/skills/{id}/files/content?path=` reads one file;
 todos `title/description/dueAt/done`.
 
 ## Examples
@@ -62,7 +62,7 @@ curl -X POST -H "Authorization: Bearer gk_your_token" -H "Content-Type: applicat
   -d '{"entries":[{"title":"Translate","content":"Translate to English…","category":"Language","tags":"en"}]}' \
   "https://nav.example.com/api/prompts/import"
 curl -X POST -H "Authorization: Bearer gk_your_token" -H "Content-Type: application/json" \
-  -d '{"entries":[{"name":"deploy","title":"Deploy","content":"# Steps…","tags":"ops"}]}' \
+  -d '{"entries":[{"name":"deploy","title":"Deploy","content":"# Steps…","tags":"ops","files":[{"path":"SKILL.md","content":"# Steps…"},{"path":"scripts/run.py","content":"print(1)"}]}]}' \
   "https://nav.example.com/api/skills/import"
 curl -X POST -H "Authorization: Bearer gk_your_token" -H "Content-Type: application/json" \
   -d '{"entries":[{"title":"Renew domain","dueAt":"2026-02-01T00:00:00.000Z"}]}' \
@@ -72,7 +72,8 @@ curl -X POST -H "Authorization: Bearer gk_your_token" -H "Content-Type: applicat
 ## Conventions for AI tools
 
 - Search before writing; update via import dedupe keys instead of duplicating.
-- Bookmarks: organize with `group` + `folderPath`; notes with `categoryPath`. Keep names/tags stable.
+- Bookmarks: top-level category in `group`, sub-folders in `folderPath`; notes with `categoryPath`. Keep names/tags stable.
+- Skills: when syncing installed Skills, always send the whole package via `files` (see above), never MD only.
 - Markdown for note/skill bodies; set `lastVerifiedAt` after verifying note content.
 - Ask the user before deleting anything. Never leak the token or store it in content.
 - Server-related endpoints are out of scope — do not attempt them.

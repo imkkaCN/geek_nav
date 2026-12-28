@@ -91,16 +91,26 @@ export class ContentController {
     res.send(md);
   }
   @Get('skills/:id/export.zip') async exportSkillZip(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number, @Res() res: any) {
-    const { slug, md, sourceNote } = await this.content.exportSkill(me, id);
+    const { slug, md, sourceNote, files } = await this.content.exportSkill(me, id);
     const entries = [{ name: `${slug}/SKILL.md`, data: Buffer.from(md, 'utf8') }];
+    for (const f of files) entries.push({ name: `${slug}/${f.path}`, data: Buffer.from(f.content, 'utf8') });
     if (sourceNote) entries.push({ name: `${slug}/SOURCE.md`, data: Buffer.from(sourceNote, 'utf8') });
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${slug}-skill.zip"`);
     res.send(makeZip(entries));
   }
+  /** 整包文件树/源码（私有存储，owner 校验；源码只展示不执行） */
+  @Get('skills/:id/files') listSkillFiles(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number) { return this.content.listSkillFiles(me, id); }
+  @Get('skills/:id/files/content') getSkillFile(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number, @Query('path') path: string) { return this.content.getSkillFile(me, id, path ?? ''); }
   @Get('skills/:id') getSkill(@CurrentUser() me: User | null, @Param('id', ParseIntPipe) id: number) { return this.content.get('skill', me, id); }
-  @Post('skills') @RequireAuth() createSkill(@CurrentUser() me: User, @ViaApiToken() via: boolean, @Body() dto: D.CreateSkillDto) { return this.content.create('skill', me, dto, via); }
-  @Patch('skills/:id') @RequireAuth() updateSkill(@CurrentUser() me: User, @ViaApiToken() via: boolean, @Param('id', ParseIntPipe) id: number, @Body() dto: D.UpdateSkillDto) { return this.content.update('skill', me, id, dto, via); }
+  @Post('skills') @RequireAuth() async createSkill(@CurrentUser() me: User, @ViaApiToken() via: boolean, @ApiTokenName() tn: string | null, @Body() dto: D.CreateSkillDto) {
+    if (dto.files?.length) await this.snapshots.capture(me, 'skills', '新建 Skill（带整包）前快照', tn);
+    return this.content.create('skill', me, dto, via);
+  }
+  @Patch('skills/:id') @RequireAuth() async updateSkill(@CurrentUser() me: User, @ViaApiToken() via: boolean, @ApiTokenName() tn: string | null, @Param('id', ParseIntPipe) id: number, @Body() dto: D.UpdateSkillDto) {
+    if (dto.files?.length) await this.snapshots.capture(me, 'skills', `编辑 Skill #${id} 整包前快照`, tn);
+    return this.content.update('skill', me, id, dto, via);
+  }
   @Delete('skills/:id') @RequireAuth() deleteSkill(@CurrentUser() me: User, @ViaApiToken() via: boolean, @ApiTokenName() tn: string | null, @Param('id', ParseIntPipe) id: number) { return this.guardWrite(me, 'skills', '删除Skill #' + id, via, tn, () => this.content.remove('skill', me, id, via)); }
   @Post('skills/:id/hide') @RequireAuth() @HttpCode(200) hideSkill(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.setHidden('skill', me, id, true); }
   @Delete('skills/:id/hide') @RequireAuth() unhideSkill(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.content.setHidden('skill', me, id, false); }

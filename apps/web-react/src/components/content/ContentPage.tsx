@@ -7,6 +7,7 @@ import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import { notesApi, promptsApi, skillImportApi, skillsApi, todosApi } from '@/api/content'
 import { API_BASE } from '@/api/client'
 import { SkillImportDialog, SkillUpdateDialog } from './SkillImport'
+import SkillFileManager, { type EditableSkillFile } from './SkillFileManager'
 import * as navApi from '@/api/nav'
 import type { Visibility } from '@/api/types'
 import { canManage, errMsg, isMine as isMineRow } from '@/utils/permissions'
@@ -166,12 +167,13 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const [editing, setEditing] = useState<Row | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<FormState>(emptyForm)
+  const [skillFiles, setSkillFiles] = useState<EditableSkillFile[]>([])
   const [formError, setFormError] = useState('')
   const patch = (p: Partial<FormState>) => setForm((f) => ({ ...f, ...p }))
 
   function openCreate() {
     setReturnTo('')
-    setEditing(null); setForm(emptyForm()); setFormError(''); setShowForm(true)
+    setEditing(null); setForm(emptyForm()); setFormError(''); setSkillFiles([]); setShowForm(true)
   }
   /** 关闭编辑弹窗；从详情页跳来的编辑，取消后回到详情 */
   function closeForm() {
@@ -187,7 +189,7 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
       done: !!r.done, dueAt: toLocalInput(r.dueAt), priority: r.priority || 'normal',
       visibility: r.visibility,
     })
-    setFormError(''); setShowForm(true)
+    setFormError(''); setSkillFiles([]); setShowForm(true)
   }
   /** 详情页「编辑」跳回列表自动打开现有编辑弹窗（?edit=id&return=详情路径） */
   useEffect(() => {
@@ -229,6 +231,11 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
     if (kind === 'skills') Object.assign(payload, {
       content: f.content, description: f.description.trim(),
       sourceUrl: f.sourceUrl.trim() || undefined, version: f.version.trim(), tags: f.tags.trim(),
+      // 整包：SKILL.md 以内容框为准 + 文件管理区附带文件；新建也可直接带整包
+      files: [
+        { path: 'SKILL.md', content: f.content, binary: false },
+        ...skillFiles.map((x) => ({ path: x.path, content: x.content, binary: x.binary, size: x.size, hash: x.hash })),
+      ],
     })
     if (kind === 'notes') Object.assign(payload, {
       content: f.content, pinned: f.pinned,
@@ -607,7 +614,13 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                 <FieldRow>
                   <Field label="分类">
                     <Input value={form.category} maxLength={64} placeholder="如：写作 / 编程"
+                      list="prompt-category-options"
                       onChange={(e) => patch({ category: e.target.value })} />
+                    <datalist id="prompt-category-options">
+                      {[...new Set(rows.map((r) => r.category?.trim()).filter(Boolean))].map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
                   </Field>
                   <Field label="标签">
                     <Input value={form.tags} maxLength={255} placeholder="逗号分隔"
@@ -644,6 +657,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                   <Textarea rows={9} value={form.content} placeholder="SKILL.md 内容或说明…"
                     className={textareaClass} onChange={(e) => patch({ content: e.target.value })} />
                 </Field>
+                <SkillFileManager skillId={editing?.id ?? null} files={skillFiles}
+                  onChange={setSkillFiles}
+                  onSkillMd={(md) => patch({ content: md })} />
               </>
             )}
             {kind === 'notes' && (

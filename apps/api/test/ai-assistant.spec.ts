@@ -295,3 +295,31 @@ describe('AI 助手迁移', () => {
     expect(await run(true)).toBe('');
   });
 });
+
+describe('AI 助手直接干活（100 个游戏官网）', () => {
+  it('系统提示词要求直接做/禁连环提问/可生成URL标待核实；mock 一次出确认卡含分组文件夹条数', async () => {
+    const kinds = ['开放世界', 'MOBA', 'FPS', '二次元', '休闲'];
+    const entries = Array.from({ length: 100 }, (_, i) => ({
+      title: `游戏${i + 1}`, url: `https://example.com/game-${i + 1}`,
+      group: '游戏', folderPath: kinds[i % kinds.length],
+      description: i % 10 === 0 ? '官网 待核实' : '官网',
+    }));
+    const mock = await mockModel([toolReply('import_resources', { resource: 'bookmarks', entries })]);
+    try {
+      const { svc } = harness();
+      await saveMockConfig(svc, mock.baseUrl);
+      const r: any = await svc.chat(me, { messages: [{ role: 'user', content: '帮我整理常见的100个游戏的官网，按游戏种类' }] } as any);
+      const sys = mock.requests[0].body.messages[0].content as string;
+      expect(sys).toContain('禁止');
+      expect(sys).toContain('连环提问');
+      expect(sys).toContain('待核实');
+      expect(sys).toContain('确认卡');
+      expect(sys).toContain('group:"游戏"');
+      expect(r.pendingAction).toBeTruthy();
+      expect(r.pendingAction.summary).toContain('100 条');
+      expect(r.pendingAction.summary).toContain('分组「游戏」');
+      expect(r.pendingAction.summary).toContain('开放世界');
+      expect(r.reply).not.toMatch(/请问|方案A|补.*网址/);
+    } finally { await mock.close(); }
+  });
+});

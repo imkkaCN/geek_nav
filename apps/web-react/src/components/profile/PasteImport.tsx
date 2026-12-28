@@ -9,12 +9,13 @@ import { fetchGroupsRaw } from '@/api/nav'
 import { notesApi, promptsApi, skillsApi, todosApi } from '@/api/content'
 import type { NavGroupDto } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { CopyButton } from '@/components/common/CopyButton'
 import { toast } from '@/components/common/toast'
 import {
-  parsePasteImport, annotateDuplicates, pasteDedupKey, noteSourcePath,
+  parsePasteImport, annotateDuplicates, pasteDedupKey, noteSourcePath, firstLevelAsGroup, hasLegacyFolderPath,
   PASTE_PROMPT_TEMPLATE, PASTE_KINDS, PASTE_KIND_LABEL,
   type PasteKind, type PasteData,
 } from '@/lib/paste-import'
@@ -29,7 +30,7 @@ function entryTitle(kind: PasteKind, e: PasteData[PasteKind][number]): string {
 }
 function entrySub(kind: PasteKind, e: PasteData[PasteKind][number]): string {
   switch (kind) {
-    case 'bookmarks': { const b = e as PasteData['bookmarks'][number]; return [b.folderPath, b.url].filter(Boolean).join(' · ') }
+    case 'bookmarks': { const b = e as PasteData['bookmarks'][number]; return [[b.group, b.folderPath].filter(Boolean).join(' > '), b.url].filter(Boolean).join(' · ') }
     case 'todos': { const t = e as PasteData['todos'][number]; return t.dueAt ? `截止 ${new Date(t.dueAt).toLocaleString()}` : '' }
     case 'notes': { const n = e as PasteData['notes'][number]; return n.categoryPath ?? '' }
     case 'prompts': { const p = e as PasteData['prompts'][number]; return p.category ?? '' }
@@ -79,12 +80,19 @@ export default function PasteImport() {
   const [existing, setExisting] = useState<ExistingKeys>({})
   const [importing, setImporting] = useState(false)
   const [results, setResults] = useState<KindResult[] | null>(null)
+  const [firstAsGroup, setFirstAsGroup] = useState(true)
   const batchRef = useRef<{ text: string; id: string } | null>(null)
 
   const parsed = useMemo(() => (text.trim() ? parsePasteImport(text) : null), [text])
+  const legacy = parsed?.ok ? hasLegacyFolderPath(parsed.data.bookmarks) : false
+  const effectiveData = useMemo<PasteData | null>(() => {
+    if (!parsed?.ok) return null
+    if (!firstAsGroup) return parsed.data
+    return { ...parsed.data, bookmarks: firstLevelAsGroup(parsed.data.bookmarks) }
+  }, [parsed, firstAsGroup])
   const annotated = useMemo(
-    () => (parsed?.ok ? annotateDuplicates(parsed.data, existing) : null),
-    [parsed, existing],
+    () => (effectiveData ? annotateDuplicates(effectiveData, existing) : null),
+    [effectiveData, existing],
   )
   const internalDups = annotated
     ? PASTE_KINDS.reduce((n, k) => n + annotated[k].filter((x) => x.dup === 'internal').length, 0)
@@ -99,14 +107,18 @@ export default function PasteImport() {
   }, [parsed])
 
   const folderTree = useMemo(() => {
-    if (!parsed?.ok) return []
-    const counts = new Map<string, number>()
-    for (const b of parsed.data.bookmarks) {
-      const path = [b.group, b.folderPath].filter(Boolean).join('/') || '书签（根目录）'
-      counts.set(path, (counts.get(path) ?? 0) + 1)
+    if (!effectiveData) return []
+    const byGroup = new Map<string, Map<string, number>>()
+    for (const b of effectiveData.bookmarks) {
+      const g = b.group || '默认分组'
+      const f = b.folderPath || '（分组根层）'
+      if (!byGroup.has(g)) byGroup.set(g, new Map())
+      const m = byGroup.get(g)!
+      m.set(f, (m.get(f) ?? 0) + 1)
     }
-    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [parsed])
+    return [...byGroup.entries()].sort(([a], [b]) => a.localeCompare(b))
+      .map(([g, m]) => [g, [...m.entries()].sort(([a], [b]) => a.localeCompare(b))] as const)
+  }, [effectiveData])
 
   async function confirmImport() {
     if (!parsed?.ok || !annotated || importing) return
@@ -206,14 +218,30 @@ export default function PasteImport() {
 
           {folderTree.length > 0 && (
             <div className="rounded-lg border border-border bg-surface px-4 py-3.5">
-              <p className="mb-2 flex items-center gap-2 font-medium">
-                <FolderTree className="size-4" /> 书签文件夹
-              </p>
-              <ul className="flex flex-col gap-1 text-[12.5px] text-muted-foreground">
-                {folderTree.map(([path, n]) => (
-                  <li key={path} className="flex min-w-0 justify-between gap-3">
-                    <span className="min-w-0 truncate">{path}</span>
-                    <span className="shrink-0">{n} 条</span>
+              <div className="mb-2 flex flex-wrap items-center gap-3">
+                <p className="flex items-center gap-2 font-medium">
+                  <FolderTree className="size-4" /> 分组 &gt; 文件夹
+                </p>
+                {legacy && (
+                  <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                    <Switch checked={firstAsGroup} onCheckedChange={setFirstAsGroup} aria-label="把第一层当分组" />
+                    把第一层当分组（旧格式 folderPath 如「游戏/开放世界」）
+                  </label>
+                )}
+              </div>
+              <ul className="flex flex-col gap-1.5 text-[12.5px]">
+                {folderTree.map(([group, folders]) => (
+                  <li key={group} className="min-w-0">
+                    <span data-no-i18n className="font-medium">{group}</span>
+                    <span className="text-muted-foreground">（分组）</span>
+                    <ul className="mt-0.5 flex flex-col gap-0.5 pl-4 text-muted-foreground">
+                      {folders.map(([path, n]) => (
+                        <li key={path} className="flex min-w-0 justify-between gap-3">
+                          <span data-no-i18n className="min-w-0 truncate">{path}</span>
+                          <span className="shrink-0">{n} 条</span>
+                        </li>
+                      ))}
+                    </ul>
                   </li>
                 ))}
               </ul>

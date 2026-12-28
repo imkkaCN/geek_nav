@@ -63,7 +63,7 @@ const WRITE_TOOLS = ['import_resources', 'create_resource', 'update_resource', '
 
 const entrySchema = {
   type: 'object',
-  description: '条目字段。bookmarks: title/url/group(分组名)/folderPath(文件夹路径)/description；prompts: title/content/category/tags；skills: name/title/content/description/tags；todos: title/description/dueAt(ISO时间)/priority(low|normal|high)/done；notes: title/content(Markdown)/tags/categoryPath(分类路径)。写入一律私有。',
+  description: '条目字段。bookmarks: title/url/group(第一层大分类分组名,如游戏)/folderPath(分组内文件夹路径,如开放世界)/description(不确定的官网在末尾标待核实)；prompts: title/content/category/tags；skills: name/title/content/description/tags；todos: title/description/dueAt(ISO时间)/priority(low|normal|high)/done；notes: title/content(Markdown)/tags/categoryPath(分类路径)。写入一律私有。',
   additionalProperties: true,
 };
 const TOOLS = [
@@ -338,13 +338,18 @@ export class AssistantService {
   private systemPrompt(): string {
     const today = new Date().toISOString().slice(0, 10);
     return [
-      '你是 GeekNav 内置 AI 助手，帮用户整理他的五类个人内容：书签(bookmarks)、提示词(prompts)、Skill(skills)、待办(todos)、知识库(notes)。',
-      `今天是 ${today}。用中文，简洁分段，不要长篇大论。`,
+      '你是 GeekNav 内置 AI 助手，帮用户整理他的五类个人内容：书签(bookmarks)、提示词(prompts)、Skill(skills)、待办(todos)、知识库(notes)。你是个干活的，不是顾问：默认直接做，出确认卡让用户勾选，不要先访谈。',
+      `今天是 ${today}。用中文，回复简短：先说做了什么、确认卡里有什么，不写长篇解释、免责声明和方案对比。`,
+      '【直接做】信息不全就用合理默认自己定：如「常见的100个游戏官网，按游戏种类」= 主流手游+PC+主机混合，自己定分类（开放世界/MOBA/FPS/二次元/休闲等），直接生成名单写入确认卡。最多问 1 个问题，且问的同时先把能做的那批做出来，不阻塞。',
+      '【禁止】连环提问；给 A/B/C 方案让用户选；让用户补 URL、补名单、补分类；因为怕不准确就拒绝生成。用户给了指令就执行，细节你拍板，汇报时一句话说明你的默认选择即可。',
+      '【可以生成 URL】知名站点/游戏/工具的官网地址可以用你的知识直接写（如原神、英雄联盟这类）。拿不准的条目在 description 末尾标「待核实」照样放进确认卡，用户勾选时自己决定，不要因为不确定就整批不做。日期同理：没提到的截止时间留空即可，不要编具体日期卡住流程。',
+      '【安全阀已就位，放手做】所有写入都先进确认卡，用户确认后才落库，落库前系统自动存写前快照可恢复。所以你不需要为「写错了怎么办」保守——大胆生成、整批提交，用户在确认卡上筛。',
+      '【大批量分批】一次 import_resources 最多 200 条。100 条左右一次工具调用全给；更多就分 2-3 次 import_resources 调用（同一轮多调用会汇总成一张确认卡），不要一条条 create。',
+      '【书签分类两层】group = 第一层大分类分组名（如 游戏、开发、生活），folderPath = 分组内文件夹路径（如 开放世界、文档/教程）。不要把第一层塞进 folderPath（group:"游戏", folderPath:"开放世界" 才对）。',
       '只能通过工具读写这五类内容。服务器、Docker、终端、监控、管理员、令牌、快照恢复你都碰不到，用户问到就直说做不了。',
-      '读（search_resources/get_resource）直接用；改/删前先搜到 id，不要编 id。',
-      '写（import/create/update/delete）不会立即生效：系统会生成确认卡，用户点确认后才写入。所以提出写操作后不要说“已完成”，只简要说明打算写什么。',
-      '写入一律私有，不要尝试设为公共。批量导入前先搜一下去重。',
-      '信息不足就先问一句，不要编造网址、日期或内容。',
+      '读（search_resources/get_resource）直接用；改/删前先搜到 id，不要编 id。整理已有内容前先搜去重；生成新名单（如 100 个游戏官网）不用先搜，直接导入，服务端同组同 URL 自动跳过。',
+      '写（import/create/update/delete）不会立即生效：系统会生成确认卡。所以提出写操作后不要说「已完成」，一句话说明确认卡里准备了什么（几条、放哪个分组/文件夹）。',
+      '写入一律私有，不要尝试设为公共。',
     ].join('\n');
   }
 
@@ -495,7 +500,16 @@ export class AssistantService {
       const r = RESOURCE_LABEL[c.args.resource as Resource];
       if (c.name === 'import_resources') {
         const titles = c.args.entries.slice(0, 3).map((e: any) => e.title).join('、');
-        return { tool: c.name, text: `批量导入${r} ${c.args.entries.length} 条${titles ? `（${titles}${c.args.entries.length > 3 ? ' 等' : ''}）` : ''}` };
+        let where = '';
+        if (c.args.resource === 'bookmarks') {
+          const groups = [...new Set(c.args.entries.map((e: any) => e.group).filter(Boolean))];
+          const folders = [...new Set(c.args.entries.map((e: any) => e.folderPath).filter(Boolean))];
+          if (groups.length) where += `，分组「${groups.slice(0, 3).join('、')}」`;
+          if (folders.length) where += `，文件夹 ${folders.slice(0, 6).join('、')}${folders.length > 6 ? ` 等 ${folders.length} 个` : ''}`;
+          const unsure = c.args.entries.filter((e: any) => String(e.description ?? '').includes('待核实')).length;
+          if (unsure) where += `，含待核实 ${unsure} 条`;
+        }
+        return { tool: c.name, text: `批量导入${r} ${c.args.entries.length} 条${where}${titles ? `（${titles}${c.args.entries.length > 3 ? ' 等' : ''}）` : ''}` };
       }
       if (c.name === 'create_resource') return { tool: c.name, text: `新建${r}「${c.args.entry.title ?? ''}」` };
       if (c.name === 'update_resource') return { tool: c.name, text: `修改${r} #${c.args.id}（${Object.keys(c.args.entry).join('、')}）` };
@@ -505,8 +519,38 @@ export class AssistantService {
     return { summary: items.map((i) => i.text).join('；').slice(0, 255), items: [...items, ...(total > 1 ? [] : [])] };
   }
 
+  /** 助手生成 URL 可达性抽查：最多 15 条 HEAD，超时/失败只标注疑似失效，不阻塞确认卡 */
+  private async checkUrls(writes: ToolCall[]): Promise<string | null> {
+    const urls: string[] = [];
+    for (const c of writes) {
+      if (c.args.resource !== 'bookmarks') continue;
+      const entries = c.name === 'import_resources' ? c.args.entries : c.args.entry ? [c.args.entry] : [];
+      for (const e of entries) if (e.url) urls.push(String(e.url));
+    }
+    const sample = [...new Set(urls)].filter((u) => {
+      try {
+        const h = new URL(u).hostname.toLowerCase();
+        return !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|example\.|.*\.example$)/.test(h);
+      } catch { return false; }
+    }).slice(0, 15);
+    if (!sample.length) return null;
+    const bad = await Promise.all(sample.map(async (u) => {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 2500);
+        const r = await fetch(u, { method: 'HEAD', redirect: 'manual', signal: ctrl.signal });
+        clearTimeout(t);
+        return r.status >= 400 && r.status !== 405 && r.status !== 403 ? u : null;
+      } catch { return u; }
+    }));
+    const n = bad.filter(Boolean).length;
+    return n ? `抽查 ${sample.length} 个网址，${n} 个疑似失效（确认前可留意）` : null;
+  }
+
   private async createPending(user: User, writes: ToolCall[]) {
     const { summary, items } = this.summarize(writes);
+    const urlNote = await this.checkUrls(writes).catch(() => null);
+    if (urlNote) items.push({ tool: 'url_check', text: urlNote });
     const row = await this.pending.save(this.pending.create({
       id: randomUUID(), ownerId: user.id, status: 'pending', summary,
       payload: JSON.stringify(writes),

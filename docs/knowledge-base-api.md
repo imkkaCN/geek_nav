@@ -21,7 +21,7 @@ GeekNav 个人内容提供一套给外部工具（AI 工具、脚本等）读写
 ## 使用规则
 1. 写入前先搜索（各资源的 GET ?q=），避免重复；已有内容用批量导入的去重键更新，不要新建重复条目。
 2. 批量写入优先用各资源的 import 接口：知识库按 sourcePath 去重、书签同组同 URL 跳过、提示词/待办按 title、Skill 按 name（无 name 用 title）。
-3. 书签按 group 分组名 + folderPath 文件夹路径归类（如 开发/文档），路径会自动创建；知识库用 categoryPath 分类路径。
+3. 书签分类两层：第一层大分类放 group 分组名（如 游戏、开发），分组内细分放 folderPath（如 开放世界、文档/教程），不要把第一层塞进 folderPath，路径会自动创建；知识库用 categoryPath 分类路径。
 4. 正文用 Markdown（知识库/Skill）；分类、标签命名保持稳定，不要每次换一套。
 5. 知识库内容核实/更新后把 lastVerifiedAt 设为当前时间（ISO 8601）。
 6. 删除任何内容前先向我确认，不要擅自删除。
@@ -291,7 +291,7 @@ curl -X POST -H "Authorization: Bearer gk_你的令牌" -H "Content-Type: applic
 响应示例：{"ok":true,"created":1,"updated":0,"ids":[3]}
 
 ## Skill（skills）
-name 标识 + title + Markdown content。批量导入按 name（无 name 用 title）去重更新。
+name 标识 + title + Markdown content + files 整包源码。同步本地已装 Skill 时必须带 files 整包（SKILL.md 连同 scripts/references/assets 等全部文本文件），只传 content 源码过不来。批量导入按 name（无 name 用 title）去重更新，同名重复同步不重复创建。
 
 ### GET /api/skills — 搜索 / 列表 Skill
 q 匹配标题/正文/描述/标签。

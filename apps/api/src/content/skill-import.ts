@@ -22,6 +22,81 @@ export interface ParsedSkill {
 }
 
 export const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+export const sha256Buf = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+
+/* ---------------- 整包文件 ---------------- */
+
+/** Skill 整包里的一个文件：文本存内容，二进制只记录路径/大小/哈希（content=null） */
+export interface SkillPackageFile {
+  path: string;
+  content: string | null;
+  size: number;
+  hash: string;
+  binary: boolean;
+}
+export interface SkippedFile { path: string; reason: string }
+
+export const PKG_MAX_FILES = 200;
+export const PKG_MAX_FILE_BYTES = 512 * 1024;
+export const PKG_MAX_TOTAL_BYTES = 5 * 1024 * 1024;
+
+const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|bmp|tiff?|pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|exe|dll|so|dylib|bin|dat|woff2?|ttf|otf|eot|mp3|mp4|mov|avi|wav|ogg|webm|pyc|class|jar|wasm|db|sqlite3?)$/i;
+export const isBinaryPath = (p: string) => BINARY_EXT.test(p);
+
+/** 相对路径合法性：禁绝对路径/盘符/反斜杠/.. 段/空段，长度 ≤512 */
+export function isSafeRelPath(p: string): boolean {
+  return !!p && p.length <= 512 && !p.startsWith('/') && !p.includes('\\')
+    && !/^[a-zA-Z]:/.test(p)
+    && p.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+}
+
+/** 整包哈希：全部文件 path:hash 排序后取 SHA-256（SKILL.md 也在内） */
+export function packageHash(files: Array<{ path: string; hash: string }>): string {
+  const lines = files.map((f) => `${f.path}:${f.hash}`).sort();
+  return sha256(lines.join('\n'));
+}
+
+/**
+ * 整包限额裁剪：SKILL.md 优先、其余按路径排序；单文件 ≤512KB、文本总 ≤5MB、≤200 个。
+ * 超限文件进 skipped 并说明原因（不静默丢）。二进制不占文本总量。
+ */
+export function applyPackageLimits(files: SkillPackageFile[]): { files: SkillPackageFile[]; skipped: SkippedFile[] } {
+  const sorted = [...files].sort((a, b) => {
+    const rank = (f: SkillPackageFile) => (/^skill\.md$/i.test(f.path) ? 0 : 1);
+    return rank(a) - rank(b) || a.path.localeCompare(b.path);
+  });
+  const kept: SkillPackageFile[] = []; const skipped: SkippedFile[] = [];
+  let total = 0;
+  for (const f of sorted) {
+    if (!isSafeRelPath(f.path)) { skipped.push({ path: f.path.slice(0, 80), reason: '路径不合法' }); continue; }
+    if (kept.length >= PKG_MAX_FILES) { skipped.push({ path: f.path, reason: `超过 ${PKG_MAX_FILES} 个文件上限` }); continue; }
+    if (!f.binary && f.size > PKG_MAX_FILE_BYTES) {
+      skipped.push({ path: f.path, reason: `单文件 ${Math.round(f.size / 1024)}KB 超过 512KB 上限` }); continue;
+    }
+    if (!f.binary && total + f.size > PKG_MAX_TOTAL_BYTES) {
+      skipped.push({ path: f.path, reason: '整包文本超过 5MB 上限' }); continue;
+    }
+    if (!f.binary) total += f.size;
+    kept.push(f);
+  }
+  return { files: kept, skipped };
+}
+
+/** 文件哈希集合差异（整包更新预览）：新增/修改/删除路径列表 */
+export function diffPackage(
+  current: Array<{ path: string; hash: string }>,
+  upstream: Array<{ path: string; hash: string }>,
+): { added: string[]; modified: string[]; removed: string[] } {
+  const cur = new Map(current.map((f) => [f.path, f.hash]));
+  const up = new Map(upstream.map((f) => [f.path, f.hash]));
+  const added: string[] = []; const modified: string[] = []; const removed: string[] = [];
+  for (const [p, h] of up) {
+    if (!cur.has(p)) added.push(p);
+    else if (cur.get(p) !== h) modified.push(p);
+  }
+  for (const p of cur.keys()) if (!up.has(p)) removed.push(p);
+  return { added: added.sort(), modified: modified.sort(), removed: removed.sort() };
+}
 
 /** 极简 YAML frontmatter：只取顶层标量（name/description/version/license），支持引号与 > / | 折叠块 */
 function parseFrontmatter(text: string): Record<string, string> {
@@ -189,8 +264,8 @@ function rawHttpsGet(url: URL, pinnedIp: string): Promise<{ status: number; head
   });
 }
 
-/** 安全拉取文本：https only、逐跳校验重定向、限大小/类型。返回最终 URL 与文本。 */
-export async function fetchSafeText(rawUrl: string, deps: SafeFetchDeps = {}): Promise<{ url: string; text: string; status: number }> {
+/** 安全拉取字节：https only、逐跳校验重定向、限大小。整包文件拉取用（含二进制判定）。 */
+export async function fetchSafeBytes(rawUrl: string, deps: SafeFetchDeps = {}): Promise<{ url: string; body: Buffer; status: number; contentType: string }> {
   let url: URL;
   try { url = new URL(rawUrl); } catch { throw new SkillFetchError('链接格式不对，请粘贴完整的 https:// 链接'); }
   for (let hop = 0; hop <= 5; hop++) {
@@ -205,14 +280,19 @@ export async function fetchSafeText(rawUrl: string, deps: SafeFetchDeps = {}): P
       continue;
     }
     if (res.body.length > MAX_BYTES) throw new SkillFetchError('文件超过 1MB 上限，已拒绝');
-    const ct = (res.headers['content-type'] || '').toLowerCase();
-    if (res.status >= 200 && res.status < 300 && ct && !/^(text\/|application\/(json|octet-stream|x-markdown))/.test(ct))
-      throw new SkillFetchError(`上游返回的不是文本（${ct.split(';')[0]}），已拒绝`);
-    const text = res.body.toString('utf8');
-    if (text.includes('\0')) throw new SkillFetchError('上游内容不是纯文本，已拒绝');
-    return { url: url.toString(), text, status: res.status };
+    return { url: url.toString(), body: res.body, status: res.status, contentType: (res.headers['content-type'] || '').toLowerCase() };
   }
   throw new SkillFetchError('重定向次数过多');
+}
+
+/** 安全拉取文本：在字节版之上再限类型与纯文本。返回最终 URL 与文本。 */
+export async function fetchSafeText(rawUrl: string, deps: SafeFetchDeps = {}): Promise<{ url: string; text: string; status: number }> {
+  const r = await fetchSafeBytes(rawUrl, deps);
+  if (r.status >= 200 && r.status < 300 && r.contentType && !/^(text\/|application\/(json|octet-stream|x-markdown))/.test(r.contentType))
+    throw new SkillFetchError(`上游返回的不是文本（${r.contentType.split(';')[0]}），已拒绝`);
+  const text = r.body.toString('utf8');
+  if (text.includes('\0')) throw new SkillFetchError('上游内容不是纯文本，已拒绝');
+  return { url: r.url, text, status: r.status };
 }
 
 /* ---------------- GitHub 链接解析 ---------------- */
@@ -250,6 +330,9 @@ export interface FetchedSkill {
   licenseUrl: string | null;
   commit: string | null;
   hash: string;
+  /** 整包文件（含 SKILL.md）；粘贴/非 GitHub 链接只有 SKILL.md 一份 */
+  files: SkillPackageFile[];
+  skipped: SkippedFile[];
   candidates?: SkillCandidate[];
   warnings: string[];
 }
@@ -286,14 +369,83 @@ async function latestCommit(g: Required<GithubRef>, deps: SafeFetchDeps): Promis
   return typeof sha === 'string' && /^[0-9a-f]{40}$/i.test(sha) ? sha : null;
 }
 
+/**
+ * 拉整包：git trees 递归列出 Skill 目录全部文件，文本逐个 raw 拉取，
+ * 二进制只记录（小文件拉字节算哈希、大文件用 git blob sha 记 git: 前缀）。
+ * trees 接口失败（限流等）时退化为只拉 SKILL.md 并警告，不阻断导入。
+ */
+async function fetchGithubPackage(
+  g: Required<GithubRef>, skillMdText: string, deps: SafeFetchDeps,
+): Promise<{ files: SkillPackageFile[]; skipped: SkippedFile[]; warnings: string[] }> {
+  const dir = g.path.includes('/') ? g.path.split('/').slice(0, -1).join('/') : '';
+  const mdFile: SkillPackageFile = {
+    path: 'SKILL.md', content: skillMdText,
+    size: Buffer.byteLength(skillMdText, 'utf8'), hash: sha256(skillMdText), binary: false,
+  };
+  const tree = await githubJson(
+    `/repos/${g.owner}/${g.repo}/git/trees/${encodeURIComponent(g.branch)}?recursive=1`, deps);
+  const blobs: any[] = Array.isArray(tree?.tree)
+    ? tree.tree.filter((e: any) => e?.type === 'blob' && typeof e.path === 'string'
+      && (dir ? e.path.startsWith(`${dir}/`) : !e.path.includes('/')))
+    : [];
+  // 根目录 Skill 只取根层文件，避免把整个仓库塞进来；子目录 Skill 取目录内全部
+  if (!blobs.length)
+    return { files: [mdFile], skipped: [], warnings: ['没能列出整包文件（GitHub 接口限流或目录为空），本次只导入 SKILL.md，可稍后点检查更新补齐'] };
+  const warnings: string[] = [];
+  if (tree?.truncated) warnings.push('仓库文件太多，GitHub 目录列表被截断，整包可能不完整');
+  const rel = (p: string) => (dir ? p.slice(dir.length + 1) : p);
+  const files: SkillPackageFile[] = [];
+  const skipped: SkippedFile[] = [];
+  // 先按大小预筛，超限的不浪费拉取
+  const queue = blobs
+    .map((b) => ({ relPath: rel(b.path), fullPath: b.path, size: Number(b.size ?? 0), gitSha: String(b.sha ?? '') }))
+    .sort((a, b) => (/^skill\.md$/i.test(a.relPath) ? -1 : /^skill\.md$/i.test(b.relPath) ? 1 : a.relPath.localeCompare(b.relPath)));
+  let textTotal = 0;
+  for (const item of queue) {
+    if (/^skill\.md$/i.test(item.relPath)) { files.push(mdFile); textTotal += mdFile.size; continue; }
+    if (files.length >= PKG_MAX_FILES) { skipped.push({ path: item.relPath, reason: `超过 ${PKG_MAX_FILES} 个文件上限` }); continue; }
+    const binary = isBinaryPath(item.relPath);
+    if (!binary && item.size > PKG_MAX_FILE_BYTES) {
+      skipped.push({ path: item.relPath, reason: `单文件 ${Math.round(item.size / 1024)}KB 超过 512KB 上限` }); continue;
+    }
+    if (!binary && textTotal + item.size > PKG_MAX_TOTAL_BYTES) {
+      skipped.push({ path: item.relPath, reason: '整包文本超过 5MB 上限' }); continue;
+    }
+    if (binary && item.size > PKG_MAX_FILE_BYTES) {
+      files.push({ path: item.relPath, content: null, size: item.size, hash: `git:${item.gitSha}`, binary: true });
+      continue;
+    }
+    try {
+      const r = await fetchSafeBytes(githubRawUrl({ ...g, path: item.fullPath }), deps);
+      if (r.status !== 200) { skipped.push({ path: item.relPath, reason: `拉取失败（上游 ${r.status}）` }); continue; }
+      const buf = r.body;
+      if (binary || buf.includes(0)) {
+        files.push({ path: item.relPath, content: null, size: buf.length, hash: sha256Buf(buf), binary: true });
+      } else {
+        const text = buf.toString('utf8');
+        files.push({ path: item.relPath, content: text, size: buf.length, hash: sha256(text), binary: false });
+        textTotal += buf.length;
+      }
+    } catch (e) {
+      skipped.push({ path: item.relPath, reason: e instanceof Error ? e.message : '拉取失败' });
+    }
+  }
+  if (!files.some((f) => /^skill\.md$/i.test(f.path))) files.unshift(mdFile);
+  const limited = applyPackageLimits(files);
+  return { files: limited.files, skipped: [...skipped, ...limited.skipped], warnings };
+}
+
 async function fetchGithubFile(g: Required<GithubRef>, deps: SafeFetchDeps): Promise<FetchedSkill> {
   const r = await fetchSafeText(githubRawUrl(g), deps);
   if (r.status === 404) throw new SkillFetchError('这个文件在仓库里不存在（404），请确认链接指向具体的 SKILL.md 文件');
   if (r.status !== 200) throw new SkillFetchError(`拉取失败（上游 ${r.status}），请稍后重试`);
-  const [licenseUrl, commit] = await Promise.all([findLicense(g, deps), latestCommit(g, deps)]);
+  const [licenseUrl, commit, pkg] = await Promise.all([
+    findLicense(g, deps), latestCommit(g, deps), fetchGithubPackage(g, r.text, deps),
+  ]);
   return {
     parsed: parseSkillMd(r.text, g.path.split('/').slice(-2, -1)[0] || g.repo),
-    sourceUrl: githubBlobUrl(g), licenseUrl, commit, hash: sha256(r.text), warnings: [],
+    sourceUrl: githubBlobUrl(g), licenseUrl, commit, hash: sha256(r.text),
+    files: pkg.files, skipped: pkg.skipped, warnings: pkg.warnings,
   };
 }
 
@@ -311,7 +463,9 @@ export async function fetchSkillFromUrl(rawUrl: string, deps: SafeFetchDeps = {}
     const file = new URL(r.url).pathname.split('/').filter(Boolean).pop();
     return {
       parsed: parseSkillMd(r.text, file), sourceUrl: r.url,
-      licenseUrl: null, commit: null, hash: sha256(r.text), warnings: [],
+      licenseUrl: null, commit: null, hash: sha256(r.text),
+      files: [{ path: 'SKILL.md', content: r.text, size: Buffer.byteLength(r.text, 'utf8'), hash: sha256(r.text), binary: false }],
+      skipped: [], warnings: [],
     };
   }
   if (g.branch && g.path && /\.md$/i.test(g.path)) return fetchGithubFile(g as Required<GithubRef>, deps);
@@ -339,7 +493,7 @@ export async function fetchSkillFromUrl(rawUrl: string, deps: SafeFetchDeps = {}
       if (candidates.length > 1) {
         return {
           parsed: parseSkillMd(''), sourceUrl: rawUrl.trim(), licenseUrl: null, commit: null, hash: '',
-          candidates, warnings: [`这个仓库有 ${candidates.length} 个 Skill，选一个导入`],
+          candidates, files: [], skipped: [], warnings: [`这个仓库有 ${candidates.length} 个 Skill，选一个导入`],
         };
       }
     }
@@ -349,7 +503,11 @@ export async function fetchSkillFromUrl(rawUrl: string, deps: SafeFetchDeps = {}
 
 /* ---------------- zip 解析 ---------------- */
 
-export interface ZipSkillResult { parsed: ParsedSkill; filePath: string; extraFiles: string[]; hasLicense: boolean; hash: string }
+export interface ZipSkillResult {
+  parsed: ParsedSkill; filePath: string; extraFiles: string[]; hasLicense: boolean; hash: string;
+  /** 整包文件（相对 SKILL.md 所在目录）；二进制只记录不存内容 */
+  files: SkillPackageFile[]; skipped: SkippedFile[];
+}
 
 export function extractSkillFromZip(buf: Buffer): ZipSkillResult {
   // 找 End Of Central Directory
@@ -404,11 +562,30 @@ export function extractSkillFromZip(buf: Buffer): ZipSkillResult {
   const text = readEntry(target).toString('utf8');
   if (text.includes('\0')) throw new SkillFetchError('SKILL.md 不是纯文本');
   const dir = target.name.includes('/') ? target.name.split('/').slice(-2, -1)[0] : null;
+  const prefix = target.name.includes('/') ? target.name.split('/').slice(0, -1).join('/') + '/' : '';
+  const pkgFiles: SkillPackageFile[] = [];
+  for (const e of files) {
+    if (prefix && !e.name.startsWith(prefix)) continue; // Skill 目录外的文件不收
+    const relPath = e.name.slice(prefix.length);
+    if (e === target) {
+      pkgFiles.push({ path: 'SKILL.md', content: text, size: Buffer.byteLength(text, 'utf8'), hash: sha256(text), binary: false });
+      continue;
+    }
+    const buf = readEntry(e);
+    if (isBinaryPath(relPath) || buf.includes(0))
+      pkgFiles.push({ path: relPath, content: null, size: buf.length, hash: sha256Buf(buf), binary: true });
+    else {
+      const t = buf.toString('utf8');
+      pkgFiles.push({ path: relPath, content: t, size: buf.length, hash: sha256(t), binary: false });
+    }
+  }
+  const limited = applyPackageLimits(pkgFiles);
   return {
     parsed: parseSkillMd(text, dir),
     filePath: target.name,
     extraFiles: files.filter((e) => e !== target).map((e) => e.name),
     hasLicense: files.some((e) => /(^|\/)licen[cs]e(\..*)?$/i.test(e.name)),
     hash: sha256(text),
+    files: limited.files, skipped: limited.skipped,
   };
 }

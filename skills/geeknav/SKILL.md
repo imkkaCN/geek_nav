@@ -27,6 +27,7 @@ python3 scripts/geeknav.py add    <资源> --json '{"title":"..."}'
 python3 scripts/geeknav.py import <资源> --file entries.json   # 批量，数组或 {"entries":[...]}
 python3 scripts/geeknav.py update <资源> <id> --json '{"title":"..."}'
 python3 scripts/geeknav.py delete <资源> <id>
+python3 scripts/geeknav.py sync-skills [目录...]  # 本地已装 Skill 整包同步（默认扫 ~/.trae/skills、~/.muse/skills 等）
 ```
 
 输出都是 JSON。401=令牌问题，403=范围没勾选（服务器相关永远无权限，不要尝试），404=不存在或不属于用户。
@@ -36,7 +37,7 @@ python3 scripts/geeknav.py delete <资源> <id>
 用户把杂乱内容丢过来时，主动按五类归位，一份材料可拆到多类：
 
 1. **一堆链接/书签** → 先 `search bookmarks <关键词>` 去重，再按主题归类，写 entries.json 后 `import bookmarks`：
-   每条 `{"title":"站点名","url":"https://...","group":"分组名","folderPath":"主题/子主题","description":"一句用途"}`。
+   每条 `{"title":"站点名","url":"https://...","group":"第一层大分类分组名（如 游戏）","folderPath":"分组内文件夹路径（如 开放世界）","description":"一句用途"}`。第一层分类放 group，不要塞进 folderPath。
    folderPath 自动建文件夹；同组同 URL 服务端自动跳过。
 2. **一段文字/会议记录/聊天记录** → 提取待办（做什么、截止时间），`import todos`：
    每条 `{"title":"...","description":"...","dueAt":"2026-02-01T00:00:00.000Z"}`。没有明确待办不要硬凑。
@@ -45,6 +46,12 @@ python3 scripts/geeknav.py delete <资源> <id>
    sourcePath 用稳定英文路径，是去重键：更新同一条用同一个 sourcePath。
 4. **好用的提示词** → `import prompts`：`{"title":"...","content":"...","category":"分类","tags":"标签"}`，按 title 去重。
 5. **Skill/工作流/操作手册** → `import skills`：`{"name":"english-id","title":"...","content":"# Markdown 步骤","tags":"标签"}`，按 name 去重。
+6. **同步本地已装 Skill**（用户说「把我已装的 Skill 同步到 GeekNav」）→ 直接跑 `sync-skills [目录]`：
+   脚本扫描 Skill 目录（默认 ~/.trae/skills、~/.muse/skills、~/.codex/skills、项目 .trae/skills 等，
+   扫不到提示用户手动指定），逐个读 SKILL.md + 全部文本文件整包同步，输出每个 Skill 文件数/跳过项。
+   手工调 API 时同理：import skills 必须带 `files:[{"path":"scripts/run.py","content":"..."}]` 整包，
+   只传 content 源码过不来。限制单文件 ≤512KB、整包 ≤5MB、≤200 文件，超限跳过并汇报；
+   二进制只记录路径/大小/哈希。重复同步同名更新不重复创建。
 
 写入前先搜索避免重复；分类、文件夹、标签命名保持稳定，不要每次换一套。完成后简要汇报：每类写了几条、放在哪个分类/文件夹、跳过多少重复。
 

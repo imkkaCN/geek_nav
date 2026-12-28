@@ -105,7 +105,7 @@ const RESOURCES: ResourceDoc[] = [
         response: '{"id":9,"groupId":1,"title":"文档站","url":"https://example.com/docs","description":null,"visibility":"private"}' },
       { method: 'POST', path: '/api/bookmarks/import', title: '批量导入书签（推荐）',
         desc: '扁平格式：group 分组名（默认「书签」）、folderPath 文件夹路径自动建（≤10 层）。去重：分组同名复用、同组同 URL 跳过、文件夹同父同名复用。全部私有，单次最多 500 条。响应 created/skipped/failed 计数（分组+条目+文件夹合计）。',
-        params: ['entries[].title / url（必填，url 须 http/https/ftp）', 'entries[].group / folderPath（如 开发/文档）/ description / lanUrl / iconUrl（可选）'],
+        params: ['entries[].title / url（必填，url 须 http/https/ftp）', 'entries[].group 第一层分组名（如 游戏）/ folderPath 分组内文件夹路径（如 开放世界）/ description / lanUrl / iconUrl（可选）'],
         curl: (o, t) => `curl -X POST ${auth(t)} ${json} -d '{"entries":[{"title":"文档站","url":"https://example.com/docs","group":"收藏","folderPath":"开发/文档","description":"官方文档"}]}' "${o}/api/bookmarks/import"`,
         response: '{"created":3,"skipped":0,"failed":0,"errors":[]}' },
       { method: 'POST', path: '/api/groups', title: '新建分组',
@@ -193,7 +193,7 @@ const RESOURCES: ResourceDoc[] = [
   },
   {
     key: 'skills', label: 'Skill',
-    intro: 'name 标识 + title + Markdown content。批量导入按 name（无 name 用 title）去重更新。',
+    intro: 'name 标识 + title + Markdown content + files 整包源码。同步本地已装 Skill 时必须带 files 整包（SKILL.md 连同 scripts/references/assets 等全部文本文件），只传 content 源码过不来。批量导入按 name（无 name 用 title）去重更新，同名重复同步不重复创建。',
     endpoints: [
       { method: 'GET', path: '/api/skills', title: '搜索 / 列表 Skill',
         desc: 'q 匹配标题/正文/描述/标签。',
@@ -218,10 +218,19 @@ const RESOURCES: ResourceDoc[] = [
         curl: (o, t) => `curl -X DELETE ${auth(t)} "${o}/api/skills/4"`,
         response: '{"ok":true}' },
       { method: 'POST', path: '/api/skills/import', title: '批量导入 Skill（推荐）',
-        desc: '按 name（无 name 用 title）去重：命中更新、未命中新建。单次最多 200 条，全部私有。',
-        params: ['entries[].title / content（必填）', 'entries[].name / description / sourceUrl / version / tags（可选）'],
-        curl: (o, t) => `curl -X POST ${auth(t)} ${json} -d '{"entries":[{"name":"deploy","title":"部署","content":"# 部署步骤…","tags":"ops"}]}' "${o}/api/skills/import"`,
-        response: '{"ok":true,"created":1,"updated":0,"ids":[4]}' },
+        desc: '按 name（无 name 用 title）去重：命中更新、未命中新建。单次最多 200 条，全部私有。同步已装 Skill 必须带 files 整包：每项 {path 相对路径, content 文本内容}，二进制 {path, content:null, binary:true, size, hash} 只记录。限制：单文件 ≤512KB、整包文本 ≤5MB、≤200 个文件，超限逐条跳过并在响应 files[].skipped 报告，不整批失败。',
+        params: ['entries[].title / content（必填）', 'entries[].name / description / sourceUrl / version / tags（可选）', 'entries[].files[].path / content（整包源码，同步已装 Skill 必带）'],
+        curl: (o, t) => `curl -X POST ${auth(t)} ${json} -d '{"entries":[{"name":"deploy","title":"部署","content":"# 部署步骤…","files":[{"path":"SKILL.md","content":"# 部署步骤…"},{"path":"scripts/run.py","content":"print(1)"}]}]}' "${o}/api/skills/import"`,
+        response: '{"ok":true,"created":1,"updated":0,"ids":[4],"files":[{"id":4,"title":"部署","fileCount":2,"skipped":[]}]}' },
+      { method: 'GET', path: '/api/skills/{id}/files', title: 'Skill 整包文件列表',
+        desc: '文件树元信息（路径/大小/是否二进制），不含内容。',
+        curl: (o, t) => `curl ${auth(t)} "${o}/api/skills/4/files"`,
+        response: '{"files":[{"id":1,"path":"SKILL.md","size":120,"binary":false},{"id":2,"path":"scripts/run.py","size":9,"binary":false}],"hasPackage":true}' },
+      { method: 'GET', path: '/api/skills/{id}/files/content', title: 'Skill 单个文件源码',
+        desc: '按相对路径读源码文本；二进制 content 为 null。',
+        params: ['path（必填，如 scripts/run.py）'],
+        curl: (o, t) => `curl ${auth(t)} "${o}/api/skills/4/files/content?path=scripts%2Frun.py"`,
+        response: '{"path":"scripts/run.py","content":"print(1)","size":9,"binary":false}' },
     ],
   },
   {
@@ -294,7 +303,7 @@ export function buildAiInstruction(origin: string, token: string = TOKEN_PLACEHO
 ## 使用规则
 1. 写入前先搜索（各资源的 GET ?q=），避免重复；已有内容用批量导入的去重键更新，不要新建重复条目。
 2. 批量写入优先用各资源的 import 接口：知识库按 sourcePath 去重、书签同组同 URL 跳过、提示词/待办按 title、Skill 按 name（无 name 用 title）。
-3. 书签按 group 分组名 + folderPath 文件夹路径归类（如 开发/文档），路径会自动创建；知识库用 categoryPath 分类路径。
+3. 书签分类两层：第一层大分类放 group 分组名（如 游戏、开发），分组内细分放 folderPath 文件夹路径（如 开放世界、文档/教程），不要把第一层塞进 folderPath；路径会自动创建。知识库用 categoryPath 分类路径。
 4. 正文用 Markdown（知识库/Skill）；分类、标签命名保持稳定，不要每次换一套。
 5. 知识库内容核实/更新后把 lastVerifiedAt 设为当前时间（ISO 8601）。
 6. 删除任何内容前先向我确认，不要擅自删除。
@@ -309,8 +318,8 @@ export function buildAiInstruction(origin: string, token: string = TOKEN_PLACEHO
 
 ## 典型场景（用户把杂乱内容丢给你时，主动按五类归位）
 - 用户丢一堆链接/书签，说「整理放进 nav」：先 GET /api/items 搜索去重，再按主题归类，
-  用 POST /api/bookmarks/import 批量导入，group 填分组名、folderPath 填主题文件夹路径
-  （如 开发/文档、生活/购物），标题取站点名、description 写一句用途。导入后汇报建了哪些分组/文件夹、跳过多少重复。
+  用 POST /api/bookmarks/import 批量导入，group 填第一层大分类分组名（如 游戏、开发、生活），folderPath 填分组内文件夹路径
+  （如 开放世界、文档/教程、购物），标题取站点名、description 写一句用途。导入后汇报建了哪些分组/文件夹、跳过多少重复。
 - 用户丢一段文字/会议记录/聊天记录：提取其中的待办事项（谁、做什么、截止时间），
   用 POST /api/todos/import 写入，dueAt 填截止时间；没有明确待办就不要硬凑。
 - 用户丢一篇文档/笔记/资料：整理成 Markdown 知识库条目，POST /api/notes/import 写入，
@@ -318,6 +327,10 @@ export function buildAiInstruction(origin: string, token: string = TOKEN_PLACEHO
   （如 infra/home-server）方便以后更新同一条。
 - 用户分享好用的提示词：存 POST /api/prompts/import，category 分类、tags 打标；
   分享 Skill/工作流/操作手册：存 POST /api/skills/import，name 用英文标识、content 用 Markdown 写清步骤。
+- 用户说「把我已装的 Skill 同步到 GeekNav」：扫描本地 Skill 目录（如 ~/.trae/skills、~/.muse/skills、项目 .trae/skills），
+  每个 Skill 读 SKILL.md + 全部文本文件（scripts/references/assets 等），用 POST /api/skills/import 带 files 整包同步，
+  只传 content 源码过不来。限制单文件 ≤512KB、整包 ≤5MB、≤200 文件，超限跳过并汇报。装了 GeekNav Skill 的可直接跑
+  scripts/geeknav.py sync-skills [目录]。重复同步同名更新不重复创建。
 - 一份材料可能同时拆到多类（如会议记录里既有待办又有值得沉淀的结论）：分别归位，不要全塞一处。
 - 归位完成后简要汇报：每类写了几条、放在哪个分类/文件夹、有没有跳过的重复。
 
@@ -326,7 +339,7 @@ ${sections}`
 
 /** 一句话让 AI 自己装 Skill：下载站点托管 zip + 配环境变量，带令牌即可直接用。 */
 export function buildSkillInstallInstruction(origin: string, token: string = TOKEN_PLACEHOLDER): string {
-  return `请安装 GeekNav Skill：从 ${origin}/api/downloads/geeknav-skill.zip 下载并解压到你的 skills 目录（解压后是 geeknav/ 文件夹，含 SKILL.md 和 scripts/geeknav.py），设置环境变量 GEEKNAV_BASE_URL=${origin}、GEEKNAV_TOKEN=${token}，装好后用它帮我整理书签、待办、文档、提示词和 Skill 进 GeekNav。注意：token 只放环境变量，不要写进任何文件，也不要在回复里复述 token。`
+  return `请安装 GeekNav Skill：从 ${origin}/api/downloads/geeknav-skill.zip 下载并解压到你的 skills 目录（解压后是 geeknav/ 文件夹，含 SKILL.md 和 scripts/geeknav.py），设置环境变量 GEEKNAV_BASE_URL=${origin}、GEEKNAV_TOKEN=${token}，装好后用它帮我整理书签、待办、文档、提示词和 Skill 进 GeekNav；同步我本地已装的 Skill 时用 scripts/geeknav.py sync-skills 整包同步（SKILL.md + scripts 等全部源码文件，不要只传 MD）。注意：token 只放环境变量，不要写进任何文件，也不要在回复里复述 token。`
 }
 
 function CodeBlock({ label, code }: { label: string; code: string }) {

@@ -398,6 +398,30 @@ export class NavService {
     });
     return { ok: true };
   }
+  /** 文件夹转为分组：同名分组复用否则新建；子文件夹升为新分组根层，整棵子树书签跟随 */
+  async folderToGroup(user: User, id: number, viaToken = false) {
+    const f = await this.getFolder(user, id);
+    this.assertCanManage(f, user, viaToken);
+    return this.ds.transaction(async (m) => {
+      let group = await m.findOne(NavGroup, { where: { name: f.name, ownerId: f.ownerId ?? IsNull(), visibility: f.visibility } });
+      if (!group) {
+        const max = await m.maximum(NavGroup, 'sort', { ownerId: f.ownerId ?? IsNull() }) ?? -1;
+        group = await m.save(NavGroup, m.create(NavGroup, { name: f.name, icon: null, visibility: f.visibility, ownerId: f.ownerId, sort: max + 1 }));
+      }
+      const all = await m.find(Folder, { where: { groupId: f.groupId } });
+      const subtree: Folder[] = []; const queue = [f]; const seen = new Set<number>();
+      while (queue.length) { const cur = queue.shift()!; if (seen.has(cur.id)) continue; seen.add(cur.id); subtree.push(cur); queue.push(...all.filter((x) => x.parentId === cur.id)); }
+      const fis = await m.find(FolderItem, { where: { folderId: In(subtree.map((x) => x.id)) } });
+      for (const fi of fis) await m.update(NavItem, fi.itemId, { groupId: group.id });
+      for (const sub of subtree) {
+        if (sub.id === f.id) continue;
+        await m.update(Folder, sub.id, { groupId: group.id, parentId: sub.parentId === f.id ? null : sub.parentId });
+      }
+      await m.delete(FolderItem, { folderId: f.id });
+      await m.delete(Folder, { id: f.id });
+      return { ok: true, groupId: group.id, groupName: group.name };
+    });
+  }
   async addItemToFolder(user: User, folderId: number, itemId: number, viaToken = false) {
     const f = await this.getFolder(user, folderId);
     this.assertCanManage(f, user, viaToken);

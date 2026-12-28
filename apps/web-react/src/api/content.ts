@@ -87,20 +87,39 @@ export interface SkillImportPreview {
     name: string | null; title: string; description: string | null
     contentLength: number; sourceUrl: string | null; licenseUrl: string | null
     commit: string | null; hash: string
+    fileCount?: number
+    files?: Array<{ path: string; size: number; binary: boolean }>
   }
   conflict?: { id: number; name: string | null; title: string } | null
   candidates?: Array<{ name: string; path: string; url: string }>
   warnings: string[]
+  skipped?: Array<{ path: string; reason: string }>
 }
 export interface SkillUpdateCheck {
   status: 'latest' | 'update-available'
   localModified: boolean
-  current: { name: string | null; title: string; description: string | null; commit: string | null }
+  current: { name: string | null; title: string; description: string | null; commit: string | null; fileCount?: number }
   upstream: {
     name: string | null; title: string; description: string | null; contentLength: number
     sourceUrl: string; licenseUrl: string | null; commit: string | null; hash: string
+    fileCount?: number; skipped?: Array<{ path: string; reason: string }>
   }
-  diff: { nameChanged: boolean; descriptionChanged: boolean; addedLines: number; removedLines: number } | null
+  diff: {
+    nameChanged: boolean; descriptionChanged: boolean; addedLines: number; removedLines: number
+    files?: { added: string[]; modified: string[]; removed: string[] }
+  } | null
+}
+
+/** Skill 整包文件树/源码（私有存储，owner 校验） */
+export interface SkillFileMeta {
+  id: number; path: string; size: number; hash: string; binary: boolean; hasContent: boolean
+}
+export const skillFilesApi = {
+  list: (id: number) =>
+    apiFetch<{ files: SkillFileMeta[]; hasPackage: boolean }>(`/skills/${id}/files`),
+  content: (id: number, path: string) =>
+    apiFetch<{ path: string; content: string | null; size: number; binary: boolean }>(
+      `/skills/${id}/files/content?path=${encodeURIComponent(path)}`),
 }
 export const skillImportApi = {
   preview: (input: { mode: 'paste' | 'url' | 'zip'; text?: string; url?: string; zipBase64?: string; fileName?: string }) =>

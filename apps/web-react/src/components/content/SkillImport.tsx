@@ -104,7 +104,7 @@ export function SkillImportDialog({ onClose, onDone }: { onClose: () => void; on
           ]} />
         {mode === 'url' && (
           <Field label="仓库或 SKILL.md 文件链接"
-            hint="支持 github.com 仓库链接（自动找根目录或 skills/ 下的 SKILL.md）、blob 文件链接、raw 链接。只拉取公开内容，导入为私有收藏并记录来源与许可证。">
+            hint="支持 github.com 仓库链接（自动找根目录或 skills/ 下的 Skill）、blob 文件链接、raw 链接。整包导入：SKILL.md 连同 scripts/references 等源码一起保存，导入为私有收藏并记录来源与许可证。">
             <Input value={url} inputMode="url" autoFocus placeholder="https://github.com/owner/repo 或 …/blob/main/skills/xxx/SKILL.md"
               onChange={(e) => { setUrl(e.target.value); reset() }} />
           </Field>
@@ -117,7 +117,7 @@ export function SkillImportDialog({ onClose, onDone }: { onClose: () => void; on
           </Field>
         )}
         {mode === 'zip' && (
-          <Field label="zip 文件" hint="压缩包内含 SKILL.md 即可（多层目录自动查找），上限 6MB / 解压 5MB / 200 个文件。">
+          <Field label="zip 文件" hint="压缩包内含 SKILL.md 即可（多层目录自动查找），整包文件一起导入。上限 6MB / 解压 5MB / 200 个文件，单文件 512KB。">
             <div className="flex items-center gap-2.5">
               <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>选择 zip</Button>
               <span className="min-w-0 truncate text-[13.5px] text-muted-foreground">{zipName || '未选择文件'}</span>
@@ -146,6 +146,7 @@ export function SkillImportDialog({ onClose, onDone }: { onClose: () => void; on
               <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">{p.title}</span>
               {p.name && <Badge variant="outline">{p.name}</Badge>}
               <Badge variant="outline">正文 {p.contentLength} 字</Badge>
+              {p.fileCount != null && <Badge variant="outline">整包 {p.fileCount} 个文件</Badge>}
             </div>
             {p.description && <p className="text-[13.5px] text-muted-foreground [overflow-wrap:anywhere]">{p.description}</p>}
             {p.sourceUrl && (
@@ -158,6 +159,21 @@ export function SkillImportDialog({ onClose, onDone }: { onClose: () => void; on
               <p className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">
                 许可证：<a className="underline underline-offset-4" href={p.licenseUrl} target="_blank" rel="noopener">{p.licenseUrl}</a>
               </p>
+            )}
+            {p.files && p.files.length > 1 && (
+              <ul className="max-h-36 overflow-y-auto rounded-md border border-border bg-surface-2/40 px-3 py-2 font-mono text-[12px] text-muted-foreground" data-preview-files>
+                {p.files.map((f) => (
+                  <li key={f.path} className="truncate">{f.path}{f.binary ? '（二进制，只记录）' : ''}</li>
+                ))}
+              </ul>
+            )}
+            {result.skipped && result.skipped.length > 0 && (
+              <div className="text-[13px] text-muted-foreground">
+                <p>以下文件跳过未导入：</p>
+                <ul className="list-disc pl-5">
+                  {result.skipped.map((sk) => <li key={sk.path} className="[overflow-wrap:anywhere]">{sk.path}：{sk.reason}</li>)}
+                </ul>
+              </div>
             )}
             {result.warnings.map((w) => (
               <p key={w} className="text-[13px] text-muted-foreground">{w}</p>
@@ -233,7 +249,7 @@ export function SkillUpdateDialog({ skillId, title, onClose, onDone }: {
         </>
       )}>
       <div className="flex flex-col gap-3">
-        {busy && <p className="text-[13.5px] text-muted-foreground">正在拉取上游最新 SKILL.md 对比…</p>}
+        {busy && <p className="text-[13.5px] text-muted-foreground">正在拉取上游整包文件对比…</p>}
         {error && errBox(error)}
         {check && !hasUpdate && (
           <p className="text-[14px]" data-update-latest>
@@ -250,6 +266,14 @@ export function SkillUpdateDialog({ skillId, title, onClose, onDone }: {
                 <li className="[overflow-wrap:anywhere]">描述有变化：{check.upstream.description ?? '（上游已删除描述）'}</li>
               )}
               <li>正文新增 {check.diff?.addedLines ?? 0} 行、删除 {check.diff?.removedLines ?? 0} 行（上游共 {check.upstream.contentLength} 字）</li>
+              {check.diff?.files && (check.diff.files.added.length > 0 || check.diff.files.modified.length > 0 || check.diff.files.removed.length > 0) && (
+                <li>
+                  整包文件变化（上游共 {check.upstream.fileCount ?? '?'} 个）：
+                  {check.diff.files.added.length > 0 && <>新增 {check.diff.files.added.join('、')}；</>}
+                  {check.diff.files.modified.length > 0 && <>修改 {check.diff.files.modified.join('、')}；</>}
+                  {check.diff.files.removed.length > 0 && <>删除 {check.diff.files.removed.join('、')}</>}
+                </li>
+              )}
               {check.upstream.commit && (
                 <li>上游 commit {check.upstream.commit.slice(0, 7)}
                   {check.current.commit ? `（导入时 ${check.current.commit.slice(0, 7)}）` : ''}</li>

@@ -135,6 +135,7 @@ export interface SkillDto extends OwnedContent {
   licenseUrl: string | null
   importHash: string | null
   importCommit: string | null
+  importPackageHash?: string | null
   version: string | null
   tags: string | null
 }

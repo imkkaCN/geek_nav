@@ -1,8 +1,8 @@
 'use client'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowUpFromLine, ChevronDown, ChevronRight, EyeOff, Folder as FolderIcon,
-  FolderOpen, FolderPlus, LayoutGrid, Link2, Pencil, Pin, X,
+  ArrowDown, ArrowUp, ArrowUpFromLine, ChevronDown, ChevronRight, EyeOff, Folder as FolderIcon,
+  FolderInput, FolderOpen, FolderPlus, GripVertical, LayoutGrid, Link2, Pencil, Pin, X,
 } from 'lucide-react'
 import type { NavGroup, NavItem } from '@/api/types'
 import { useSettingsStore } from '@/stores/settings'
@@ -13,10 +13,23 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { Hint } from '@/components/common/hint'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
 import ItemIcon from './ItemIcon'
 import StatusDot from './StatusDot'
 import NavContextMenu from './NavContextMenu'
 import { countGroupTags } from './GroupSection'
+
+export interface ListMove {
+  sourceId: string
+  sourceKind: 'link' | 'folder'
+  targetId: string
+  targetKind: 'link' | 'folder' | 'group'
+  position: 'before' | 'after' | 'into'
+}
 
 export interface FolderListViewProps {
   groups: NavGroup[]
@@ -37,6 +50,8 @@ export interface FolderListViewProps {
   onRemoveGroup: (group: NavGroup) => void
   onHideGroup: (group: NavGroup) => void
   onTogglePin: (item: NavItem) => void
+  /** 文件夹视图拖拽/移动菜单：拖到其他文件夹、排序、文件夹拖入文件夹 */
+  onMove?: (move: ListMove) => void
 }
 
 const rowBtn = 'size-7 shrink-0 bg-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground [&_svg]:size-3.5'
@@ -63,6 +78,126 @@ export default function FolderListView(props: FolderListViewProps) {
     return next
   })
 
+  /* ---- 拖拽编辑（编辑模式）：把手拖动，行上/下三分之一排序、文件夹中间三分之一拖入；
+   * 移动端把手 touch-none 长按拖动，另有移动菜单兜底（上移/下移/移入文件夹） ---- */
+  const [dragging, setDragging] = useState<{ id: string; kind: 'link' | 'folder' } | null>(null)
+  const [dropHint, setDropHint] = useState<{ id: string; position: 'before' | 'after' | 'into' } | null>(null)
+  const dragRef = useRef<{ id: string; kind: 'link' | 'folder'; startX: number; startY: number; active: boolean } | null>(null)
+
+  function startDrag(e: React.PointerEvent, item: NavItem) {
+    if (!editMode || !props.onMove) return
+    e.preventDefault(); e.stopPropagation()
+    const kind = item.type === 'folder' ? 'folder' as const : 'link' as const
+    dragRef.current = { id: item.id, kind, startX: e.clientX, startY: e.clientY, active: false }
+    const move = (ev: PointerEvent) => {
+      const d = dragRef.current
+      if (!d) return
+      if (!d.active && Math.hypot(ev.clientX - d.startX, ev.clientY - d.startY) < 6) return
+      if (!d.active) { d.active = true; setDragging({ id: d.id, kind: d.kind }) }
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)
+        ?.closest<HTMLElement>('[data-list-row-id]')
+      if (!el || el.dataset.listRowId === d.id) { setDropHint(null); return }
+      const r = el.getBoundingClientRect()
+      const ratio = (ev.clientY - r.top) / Math.max(1, r.height)
+      const targetKind = el.dataset.listRowKind as 'link' | 'folder'
+      const position = targetKind === 'folder' && ratio > 0.33 && ratio < 0.67
+        ? 'into' as const : ratio <= 0.5 ? 'before' as const : 'after' as const
+      setDropHint({ id: el.dataset.listRowId!, position })
+      if (position === 'into') setExpanded((cur) => new Set(cur).add(el.dataset.listRowId!))
+    }
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      const d = dragRef.current
+      dragRef.current = null
+      setDragging(null)
+      const hint = dropHintRef.current
+      setDropHint(null)
+      if (!d?.active || !hint) return
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)
+        ?.closest<HTMLElement>('[data-list-row-id]')
+      const targetKind = (el?.dataset.listRowKind ?? 'link') as 'link' | 'folder'
+      props.onMove?.({
+        sourceId: d.id, sourceKind: d.kind,
+        targetId: hint.id, targetKind, position: hint.position,
+      })
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+  const dropHintRef = useRef<typeof dropHint>(null)
+  dropHintRef.current = dropHint
+
+  const dragHandle = (item: NavItem) => editMode && props.onMove && canManage(item, user) ? (
+    <Hint label="拖动排序 / 拖入文件夹">
+      <Button type="button" variant="ghost" size="icon-xs" aria-label={`拖动 ${item.title}`}
+        data-drag-handle={item.id}
+        className={`${rowBtn} cursor-grab touch-none active:cursor-grabbing`}
+        onPointerDown={(e) => startDrag(e, item)}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation() }}>
+        <GripVertical />
+      </Button>
+    </Hint>
+  ) : null
+
+  /** 移动菜单兜底（移动端不用拖也能移）：上移/下移/移入文件夹/移到分组顶层 */
+  const moveMenu = (item: NavItem, group: NavGroup, siblings: NavItem[]) => {
+    if (!editMode || !props.onMove || !canManage(item, user)) return null
+    const kind = item.type === 'folder' ? 'folder' as const : 'link' as const
+    const idx = siblings.findIndex((x) => x.id === item.id)
+    const folders = flattenFolders(groups)
+      .filter(({ folder }) => folder.id !== item.id)
+    return (
+      <DropdownMenu>
+        <Hint label="移动">
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label={`移动 ${item.title}`}
+              className={rowBtn} onClick={(e) => e.stopPropagation()}>
+              <FolderInput />
+            </Button>
+          </DropdownMenuTrigger>
+        </Hint>
+        <DropdownMenuContent align="end" className="max-h-[60dvh] overflow-y-auto">
+          <DropdownMenuItem disabled={idx <= 0}
+            onSelect={() => props.onMove?.({ sourceId: item.id, sourceKind: kind, targetId: siblings[idx - 1].id, targetKind: siblings[idx - 1].type === 'folder' ? 'folder' : 'link', position: 'before' })}>
+            <ArrowUp />上移
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={idx < 0 || idx >= siblings.length - 1}
+            onSelect={() => props.onMove?.({ sourceId: item.id, sourceKind: kind, targetId: siblings[idx + 1].id, targetKind: siblings[idx + 1].type === 'folder' ? 'folder' : 'link', position: 'after' })}>
+            <ArrowDown />下移
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>移入文件夹</DropdownMenuLabel>
+          {folders.map(({ folder, group: fg }) => (
+            <DropdownMenuItem key={folder.id}
+              onSelect={() => props.onMove?.({ sourceId: item.id, sourceKind: kind, targetId: folder.id, targetKind: 'folder', position: 'into' })}>
+              <FolderIcon />{folder.title}<span className="ml-1 text-faint">{fg.name}</span>
+            </DropdownMenuItem>
+          ))}
+          {!folders.length && <DropdownMenuItem disabled>暂无文件夹</DropdownMenuItem>}
+          <DropdownMenuSeparator />
+          {groups.map((g) => (
+            <DropdownMenuItem key={g.id}
+              onSelect={() => props.onMove?.({ sourceId: item.id, sourceKind: kind, targetId: g.id, targetKind: 'group', position: 'into' })}>
+              <LayoutGrid />移到「{g.name}」顶层
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+  }
+
+  const dropClass = (id: string) => {
+    if (!dragging || dragging.id === id || dropHint?.id !== id) return ''
+    return dropHint.position === 'into'
+      ? 'bg-surface-2 outline-2 -outline-offset-2 outline-foreground/50'
+      : dropHint.position === 'before'
+        ? 'shadow-[inset_0_2px_0_0_var(--foreground)]'
+        : 'shadow-[inset_0_-2px_0_0_var(--foreground)]'
+  }
+
   const actions = (buttons: ReactNode) => (
     <span className="edit-badge ml-auto flex shrink-0 items-center gap-0.5">{buttons}</span>
   )
@@ -76,7 +211,7 @@ export default function FolderListView(props: FolderListViewProps) {
     </Hint>
   )
 
-  function linkRow(item: NavItem, group: NavGroup, depth: number, parent?: NavItem) {
+  function linkRow(item: NavItem, group: NavGroup, depth: number, parent?: NavItem, siblings: NavItem[] = []) {
     const manageable = canManage(item, user)
     const showHide = editMode && !!user && item.visibility === 'public'
     const href = linkMode === 'lan' ? item.lanUrl || item.url : item.url || item.lanUrl || ''
@@ -85,13 +220,14 @@ export default function FolderListView(props: FolderListViewProps) {
     const row = (
       <a href={editMode ? undefined : href} target="_blank" rel="noopener"
         data-list-link-id={item.id}
+        data-list-row-id={item.id} data-list-row-kind="link"
         data-card-id={parent ? undefined : item.id}
         data-folder-child-id={parent ? item.id : undefined}
         data-manageable={manageable ? 1 : 0}
         onClick={(e) => { if (editMode) e.preventDefault() }}
         onDragStart={(e) => e.preventDefault()}
         style={{ paddingLeft: 12 + depth * 22 }}
-        className="flex min-h-11 min-w-0 items-center gap-2.5 pr-2.5 text-foreground transition-colors select-none hover:bg-surface-2/70">
+        className={cn("flex min-h-11 min-w-0 items-center gap-2.5 pr-2.5 text-foreground transition-colors select-none hover:bg-surface-2/70", dragging?.id === item.id && "opacity-50", dropClass(item.id))}>
         <span aria-hidden className="w-5 shrink-0" />
         <ItemIcon title={item.title} icon={item.icon} url={item.url} size={26} />
         <span data-no-i18n className="min-w-0 truncate text-[14px] font-medium">{item.title}</span>
@@ -102,6 +238,8 @@ export default function FolderListView(props: FolderListViewProps) {
         )}
         {!editMode && <span className="ml-auto shrink-0"><StatusDot status={item.status} /></span>}
         {editMode && (manageable || showHide) && actions(<>
+          {dragHandle(item)}
+          {moveMenu(item, group, siblings.length ? siblings : group.items)}
           {!parent && iconBtn(pinnedIds.has(item.id) ? '取消置顶' : '置顶',
             () => props.onTogglePin(item),
             <Pin strokeWidth={2.2} fill={pinnedIds.has(item.id) ? 'currentColor' : 'none'} />)}
@@ -124,7 +262,7 @@ export default function FolderListView(props: FolderListViewProps) {
     )
   }
 
-  function folderRows(folder: NavItem, group: NavGroup, depth: number): ReactNode {
+  function folderRows(folder: NavItem, group: NavGroup, depth: number, siblings: NavItem[] = []): ReactNode {
     const manageable = canManage(folder, user)
     const showHide = editMode && !!user && folder.visibility === 'public'
     const open = expanded.has(folder.id)
@@ -135,6 +273,7 @@ export default function FolderListView(props: FolderListViewProps) {
       <div key={folder.id}>
         <NavContextMenu target={{ kind: 'card', item: folder, group }}>
           <div role="button" tabIndex={0} data-list-folder-id={folder.id}
+            data-list-row-id={folder.id} data-list-row-kind="folder"
             aria-expanded={open}
             aria-label={`文件夹 ${folder.title}，${links} 个链接，${subs} 个子文件夹，${open ? '已展开' : '已收起'}`}
             onClick={() => toggleFolder(folder.id)}
@@ -142,7 +281,7 @@ export default function FolderListView(props: FolderListViewProps) {
               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleFolder(folder.id) }
             }}
             style={{ paddingLeft: 12 + depth * 22 }}
-            className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 pr-2.5 transition-colors select-none hover:bg-surface-2/70">
+            className={cn("flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 pr-2.5 transition-colors select-none hover:bg-surface-2/70", dragging?.id === folder.id && "opacity-50", dropClass(folder.id))}>
             <span aria-hidden className="grid w-5 shrink-0 place-items-center text-faint">
               {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
             </span>
@@ -161,6 +300,8 @@ export default function FolderListView(props: FolderListViewProps) {
               </span>
             )}
             {editMode && (manageable || showHide) && actions(<>
+              {dragHandle(folder)}
+              {moveMenu(folder, group, siblings.length ? siblings : group.items)}
               {manageable && iconBtn('新建子文件夹', () => props.onAddSubfolder(folder, group),
                 <FolderPlus strokeWidth={2.2} />)}
               {manageable && iconBtn('添加链接', () => props.onAddFolderLink(folder, group),
@@ -176,8 +317,8 @@ export default function FolderListView(props: FolderListViewProps) {
         </NavContextMenu>
         {open && (
           <div className="divide-y divide-border/60">
-            {folder.folders.map((sub) => folderRows(sub, group, depth + 1))}
-            {folder.children.map((c) => linkRow(c, group, depth + 1, folder))}
+            {folder.folders.map((sub) => folderRows(sub, group, depth + 1, folder.folders))}
+            {folder.children.map((c) => linkRow(c, group, depth + 1, folder, folder.children))}
             {empty && (
               <p style={{ paddingLeft: 12 + (depth + 1) * 22 + 30 }}
                 className="flex min-h-11 items-center pr-2.5 text-[13px] text-faint">
@@ -267,8 +408,8 @@ export default function FolderListView(props: FolderListViewProps) {
               <NavContextMenu target={{ kind: 'blank-group', group }}>
                 <div className="divide-y divide-border/60 overflow-hidden rounded-md border border-border bg-surface">
                   {group.items.map((item) => item.type === 'folder'
-                    ? folderRows(item, group, 0)
-                    : linkRow(item, group, 0))}
+                    ? folderRows(item, group, 0, group.items)
+                    : linkRow(item, group, 0, undefined, group.items))}
                   {!group.items.length && (
                     <p className="flex min-h-11 items-center px-3.5 text-[13.5px] text-muted-foreground">
                       该分组暂无链接

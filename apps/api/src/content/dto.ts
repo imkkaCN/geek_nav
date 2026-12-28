@@ -18,6 +18,15 @@ export class UpdatePromptDto {
   @IsOptional() @IsIn(vis) visibility?: 'public' | 'private';
 }
 
+/** Skill 整包文件（API 同步/导入带源码）：文本存内容，二进制 content 传 null 只记录 */
+export class SkillFileDto {
+  @IsString() @MinLength(1) @MaxLength(512) path: string;
+  @IsOptional() @IsString() @MaxLength(600000) content?: string | null;
+  @IsOptional() @IsInt() size?: number;
+  @IsOptional() @IsString() @MaxLength(80) hash?: string;
+  @IsOptional() @IsBoolean() binary?: boolean;
+}
+
 export class CreateSkillDto {
   @IsOptional() @IsString() @MaxLength(100) name?: string;
   @IsString() @MinLength(1) @MaxLength(255) title: string;
@@ -27,6 +36,8 @@ export class CreateSkillDto {
   @IsOptional() @IsUrl({ require_protocol: true, require_tld: false }) @MaxLength(2048) licenseUrl?: string;
   @IsOptional() @IsString() @MaxLength(64) importHash?: string;
   @IsOptional() @IsString() @MaxLength(40) importCommit?: string;
+  @IsOptional() @IsString() @MaxLength(64) importPackageHash?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => SkillFileDto) files?: SkillFileDto[];
   @IsOptional() @IsString() @MaxLength(32) version?: string;
   @IsOptional() @IsString() @MaxLength(255) tags?: string;
   @IsOptional() @IsIn(vis) visibility?: 'public' | 'private';
@@ -40,6 +51,8 @@ export class UpdateSkillDto {
   @IsOptional() @IsUrl({ require_protocol: true, require_tld: false }) @MaxLength(2048) licenseUrl?: string;
   @IsOptional() @IsString() @MaxLength(64) importHash?: string;
   @IsOptional() @IsString() @MaxLength(40) importCommit?: string;
+  @IsOptional() @IsString() @MaxLength(64) importPackageHash?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => SkillFileDto) files?: SkillFileDto[];
   @IsOptional() @IsString() @MaxLength(32) version?: string;
   @IsOptional() @IsString() @MaxLength(255) tags?: string;
   @IsOptional() @IsIn(vis) visibility?: 'public' | 'private';

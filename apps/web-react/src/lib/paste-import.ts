@@ -52,18 +52,18 @@ export const PASTE_PROMPT_TEMPLATE = `请把我下面给你的内容整理成固
 要求：
 1. 只输出一个 JSON 代码块，不要任何解释、不要前后缀文字。
 2. 按内容归类到 bookmarks（书签）/ todos（待办）/ notes（知识库）/ prompts（提示词）/ skills（Skill）五个数组，没有的类省略或留空数组。
-3. 链接归 bookmarks：title 用站点或文章名，url 必须是完整网址，folderPath 是文件夹路径（如 "开发/文档"，按主题分，没有把握就省略），description 一句话说明用途。
+3. 链接归 bookmarks：title 用站点或文章名，url 必须是完整网址。分类分两层：第一层大分类放 group（分组名，如 "游戏"、"开发"），分组内的细分放 folderPath（文件夹路径，如 "开放世界"、"文档/教程"）。不要把第一层塞进 folderPath（写成 "游戏/开放世界" 是错的，要写 group:"游戏", folderPath:"开放世界"）。没有把握分类就都省略。description 一句话说明用途。
 4. 要做的事归 todos：title 写清做什么，dueAt 是截止时间（ISO 格式如 2027-01-15T18:00:00+08:00，没提到就省略，不要编），priority 只能是 low/normal/high。
 5. 值得长期保存的资料归 notes：content 用 Markdown 写清正文，categoryPath 是分类路径（如 "生活/旅行"），tags 是逗号分隔的关键词，sourcePath 用英文小写加连字符的唯一标识（如 travel-japan-2027）。
 6. 可复用的 AI 提示词归 prompts：content 是提示词全文，需要每次替换的部分用 [占位符] 标出，category 是用途分类，tags 逗号分隔。
-7. 固定流程/操作手册归 skills：name 是英文小写标识，title 中文说明用途，content 用 Markdown 写清什么时候用、步骤、注意事项。
+7. 固定流程/操作手册归 skills：name 是英文小写标识，title 中文说明用途，content 用 Markdown 写清什么时候用、步骤、注意事项。注意粘贴导入只能带 Skill 的 MD 正文，带 scripts 等代码文件的 Skill 请提醒我用 GeekNav 的导入 zip/GitHub 或 AI 工具同步，不要假装代码能粘贴过来。
 8. 不要编造我没给的网址、日期和内容；同一条不要重复输出。
 
 格式示例（只是示例，换成我的真实内容）：
 \`\`\`json
 {
   "bookmarks": [
-    { "title": "示例站点", "url": "https://example.com/", "folderPath": "开发/文档", "description": "一句话说明用途" }
+    { "title": "示例站点", "url": "https://example.com/", "group": "开发", "folderPath": "文档", "description": "一句话说明用途" }
   ],
   "todos": [
     { "title": "续费域名", "dueAt": "2027-01-15T18:00:00+08:00", "priority": "high" }
@@ -408,4 +408,23 @@ export function annotateDuplicates(
     }) as never
   }
   return out
+}
+
+/**
+ * 旧格式兼容：书签只有 folderPath 没有 group 时，把路径第一层当分组
+ * （如 "游戏/开放世界" → group 游戏、folderPath 开放世界）。
+ * 已有 group 的条目不动；单层 folderPath 变成纯分组、无文件夹。
+ */
+export function firstLevelAsGroup(bookmarks: BookmarkEntry[]): BookmarkEntry[] {
+  return bookmarks.map((b) => {
+    if (b.group || !b.folderPath) return b
+    const parts = b.folderPath.split('/').map((x) => x.trim()).filter(Boolean)
+    if (!parts.length) return b
+    return { ...b, group: parts[0], folderPath: parts.slice(1).join('/') || undefined }
+  })
+}
+
+/** 是否存在需要兼容的旧格式书签（无 group 但有 folderPath） */
+export function hasLegacyFolderPath(bookmarks: BookmarkEntry[]): boolean {
+  return bookmarks.some((b) => !b.group && !!b.folderPath?.trim())
 }

@@ -33,6 +33,7 @@ export interface NavMenuActions {
   moveFolderTo: (folder: NavItem, parent: NavItem | null) => void
   addGroup: () => void
   removeItem: (item: NavItem) => void
+  folderToGroup: (item: NavItem) => void
   hideItem: (item: NavItem) => void
   removeGroup: (group: NavGroup) => void
   hideGroup: (group: NavGroup) => void
@@ -263,6 +264,11 @@ function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
       {manageable && (
         <>
           <ContextMenuSeparator />
+          {isFolder && (
+            <ContextMenuItem onSelect={() => a.folderToGroup(item)}>
+              <FolderInput />转为分组（子文件夹与书签跟随）
+            </ContextMenuItem>
+          )}
           <ContextMenuItem variant="destructive" onSelect={() => a.removeItem(item)}>
             <Trash2 />{isFolder ? '解散文件夹' : '删除'}
           </ContextMenuItem>

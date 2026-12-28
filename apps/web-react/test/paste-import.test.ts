@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  parsePasteImport, annotateDuplicates, pasteDedupKey, PASTE_PROMPT_TEMPLATE,
+  parsePasteImport, annotateDuplicates, pasteDedupKey, PASTE_PROMPT_TEMPLATE, firstLevelAsGroup, hasLegacyFolderPath,
 } from '../src/lib/paste-import.ts'
 
 test('JSON 代码块：五类齐全，字段对齐导入接口', () => {
@@ -130,4 +130,18 @@ test('SKILL.md 全文粘贴：识别为一个 Skill，正文原样', () => {
   assert.equal(r.data.skills[0].description, '演示用 Skill')
   assert.equal(r.data.skills[0].content, md.trim())
   assert.equal(r.data.bookmarks.length, 0)
+})
+
+test('旧格式 folderPath 第一层当分组（游戏/开放世界）', () => {
+  const r = parsePasteImport('```json\n' + JSON.stringify({ bookmarks: [
+    { title: '原神', url: 'https://example.com/g', folderPath: '游戏/开放世界' },
+    { title: '文档', url: 'https://example.com/d', group: '开发', folderPath: '文档' },
+    { title: '单层', url: 'https://example.com/s', folderPath: '生活' },
+  ] }) + '\n```')
+  assert.equal(hasLegacyFolderPath(r.data.bookmarks), true)
+  const out = firstLevelAsGroup(r.data.bookmarks)
+  assert.deepEqual([out[0].group, out[0].folderPath], ['游戏', '开放世界'])
+  assert.deepEqual([out[1].group, out[1].folderPath], ['开发', '文档'])
+  assert.deepEqual([out[2].group, out[2].folderPath], ['生活', undefined])
+  assert.match(PASTE_PROMPT_TEMPLATE, /"group": "开发"/)
 })

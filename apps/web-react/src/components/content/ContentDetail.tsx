@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ConfirmDialog } from '@/components/ops/shared'
 import Markdown from './Markdown'
+import SkillFiles from './SkillFiles'
+import { API_BASE } from '@/api/client'
 import { SkillUpdateDialog } from './SkillImport'
 import { DetailShell, splitTags } from './DetailShell'
 import { cn } from '@/lib/utils'
@@ -126,6 +128,13 @@ export default function ContentDetail({ kind }: { kind: DetailKind }) {
                 <Download />导出 SKILL.md
               </Button>
             )}
+            {skill && (
+              <Button variant="outline" size="sm" asChild>
+                <a href={`${API_BASE}/skills/${skill.id}/export.zip`} download>
+                  <Download />导出整包 zip
+                </a>
+              </Button>
+            )}
             {skill?.sourceUrl && (
               <Button variant="outline" size="sm" asChild>
                 <a href={skill.sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -195,9 +204,7 @@ export default function ContentDetail({ kind }: { kind: DetailKind }) {
                 )}
               </dl>
             )}
-            {skill.content?.trim()
-              ? <Markdown content={skill.content} />
-              : <p className="text-muted-foreground">暂无正文。</p>}
+            <SkillFiles skillId={skill.id} mdContent={skill.content || ''} />
           </>
         )}
         {prompt && (

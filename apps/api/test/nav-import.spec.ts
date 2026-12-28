@@ -17,7 +17,17 @@ function setup() {
   const byEntity = new Map<any, any>([
     [NavGroup, groups], [NavItem, items], [Folder, folders], [FolderItem, folderItems],
   ]);
-  const ds = { transaction: async (cb: any) => cb({ getRepository: (e: any) => byEntity.get(e) }) };
+  const manager = {
+    getRepository: (e: any) => byEntity.get(e),
+    find: (e: any, o: any) => byEntity.get(e).find(o),
+    findOne: (e: any, o: any) => byEntity.get(e).findOne(o),
+    create: (e: any, x: any) => byEntity.get(e).create(x),
+    save: (e: any, x: any) => byEntity.get(e).save(x),
+    update: (e: any, id: any, x: any) => byEntity.get(e).update(typeof id === 'number' ? { id } : id, x),
+    delete: (e: any, w: any) => byEntity.get(e).delete(w),
+    maximum: (e: any, col: string, w: any) => byEntity.get(e).maximum(col, w),
+  };
+  const ds = { transaction: async (cb: any) => cb(manager) };
   const svc = new NavService(groups as any, items as any, folders as any, folderItems as any, fakeRepo() as any, ds as any);
   return { svc, groups, items, folders, folderItems };
 }
@@ -171,5 +181,26 @@ describe('扁平书签导入 importBookmarks（AI 工具）', () => {
     await expect(svc.deleteGroup(admin, pub.id, true)).rejects.toMatchObject({ status: 403 });
     const mine = await svc.createGroup(user, { name: '我的组' }, true);
     expect(mine.visibility).toBe('private');
+  });
+});
+
+describe('文件夹转为分组 folderToGroup', () => {
+  it('游戏文件夹升分组，子文件夹与书签跟随', async () => {
+    const { svc, groups, items, folders, folderItems } = setup();
+    await svc.importBookmarks(user, [
+      { title: '原神', url: 'https://example.com/genshin', folderPath: '游戏/开放世界' },
+      { title: '散链', url: 'https://example.com/loose', group: '书签' },
+    ] as any);
+    const game = folders.rows.find((f: any) => f.name === '游戏');
+    const r = await svc.folderToGroup(user, game.id);
+    expect(r.groupName).toBe('游戏');
+    const group = groups.rows.find((g: any) => g.name === '游戏');
+    const open = folders.rows.find((f: any) => f.name === '开放世界');
+    expect(open.groupId).toBe(group.id);
+    expect(open.parentId).toBeNull();
+    expect(folders.rows.some((f: any) => f.name === '游戏')).toBe(false);
+    const item = items.rows.find((i: any) => i.title === '原神');
+    expect(item.groupId).toBe(group.id);
+    expect(folderItems.rows.some((fi: any) => fi.folderId === open.id && fi.itemId === item.id)).toBe(true);
   });
 });

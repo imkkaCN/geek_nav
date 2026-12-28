@@ -44,8 +44,33 @@ export class Skill extends OwnedContent {
   /** 开源导入时的内容 SHA-256：检查更新对比上游、判断本地是否改过都靠它 */
   @Column({ name: 'import_hash', type: 'varchar', length: 64, nullable: true, comment: '导入时内容哈希(SHA-256)' }) importHash: string | null;
   @Column({ name: 'import_commit', type: 'varchar', length: 40, nullable: true, comment: '导入时上游commit(GitHub)' }) importCommit: string | null;
+  /** 整包哈希（全部文件 path:hash 集合的 SHA-256）：更新对比整包、判断本地文件是否改过 */
+  @Column({ name: 'import_package_hash', type: 'varchar', length: 64, nullable: true, comment: '导入时整包哈希(SHA-256)' }) importPackageHash: string | null;
   @Column({ type: 'varchar', length: 32, nullable: true, comment: '版本号' }) version: string | null;
   @Column({ type: 'varchar', length: 255, nullable: true, comment: '标签(逗号分隔)' }) tags: string | null;
+}
+
+/**
+ * Skill 整包文件（scripts/references/assets 等源码）：私有存储，只经接口按 owner 校验读取，
+ * 永不放公开静态目录。二进制文件只记录路径/大小/哈希，content 为空。
+ * path 长 512 超 utf8mb4 唯一索引安全线，唯一性靠 (skill_id, path_hash)。
+ */
+@Entity({ name: 'skill_files', comment: 'Skill整包文件' })
+@Index('IDX_skill_files_skill', ['skillId'])
+@Index('UQ_skill_files_skill_path', ['skillId', 'pathHash'], { unique: true })
+export class SkillFile {
+  @PrimaryGeneratedColumn({ comment: '主键' }) id: number;
+  @Column({ name: 'skill_id', type: 'int', comment: '所属Skill ID' }) skillId: number;
+  @ManyToOne(() => Skill, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'skill_id' }) skill: Skill;
+  @Column({ type: 'varchar', length: 512, comment: '相对路径(如scripts/run.py)' }) path: string;
+  @Column({ name: 'path_hash', type: 'varchar', length: 64, comment: '路径SHA-256(唯一索引用)' }) pathHash: string;
+  // MySQL 迁移建 MEDIUMTEXT；实体用 text 兼容 SQLite
+  @Column({ type: 'text', nullable: true, comment: '文本内容(二进制为空)' }) content: string | null;
+  @Column({ type: 'int', default: 0, comment: '文件大小(字节)' }) size: number;
+  @Column({ type: 'varchar', length: 80, comment: '内容哈希(SHA-256,大二进制为git:前缀)' }) hash: string;
+  @Column({ name: 'is_binary', type: 'tinyint', width: 1, default: 0, comment: '是否二进制(1是/0否)' }) isBinary: boolean;
+  @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
 }
 
 @Entity({ name: 'notes', comment: '笔记' })

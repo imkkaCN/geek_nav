@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException, Optional } from '@n
 import { DataSource, EntityManager, In } from 'typeorm';
 import {
   ApiSnapshot, Folder, FolderItem, IdempotencyRecord, NavGroup, NavItem,
-  Note, NoteCategory, Prompt, Skill, Todo, User,
+  Note, NoteCategory, Prompt, Skill, SkillFile, Todo, User,
 } from '../entities';
 
 export type SnapshotResource = 'bookmarks' | 'notes' | 'prompts' | 'skills' | 'todos' | 'all';
@@ -51,12 +51,24 @@ export class SnapshotsService {
     const rows = await this.repo(entity, m).find({ where: { ownerId: user.id, visibility: 'private' } });
     return { rows: rows.map(({ owner, ...r }: any) => r) };
   }
+  /** Skill 快照含整包文件（按旧 skill id 分组），恢复时重映射到新 id */
+  private async dumpSkills(user: User, m?: EntityManager) {
+    const base = await this.dumpContent(Skill, user, m);
+    const ids = base.rows.map((r: any) => r.id);
+    let files: any[] = [];
+    try {
+      files = ids.length
+        ? await this.repo(SkillFile, m).find({ where: { skillId: In(ids) } })
+        : [];
+    } catch { files = []; }
+    return { ...base, files: files.map(({ skill, ...r }: any) => r) };
+  }
   private async dump(user: User, resource: SnapshotResource, m?: EntityManager): Promise<any> {
     switch (resource) {
       case 'bookmarks': return this.dumpBookmarks(user, m);
       case 'notes': return this.dumpNotes(user, m);
       case 'prompts': return this.dumpContent(Prompt, user, m);
-      case 'skills': return this.dumpContent(Skill, user, m);
+      case 'skills': return this.dumpSkills(user, m);
       case 'todos': return this.dumpContent(Todo, user, m);
       case 'all': {
         const out: Record<string, any> = {};
@@ -173,14 +185,28 @@ export class SnapshotsService {
   private async restoreContent(entity: any, user: User, data: any, m: EntityManager) {
     const repo = m.getRepository(entity);
     for (const r of await repo.find({ where: { ownerId: user.id, visibility: 'private' } }))
-      await repo.remove(r);
+      await repo.remove(r); // Skill 级联删整包文件
+    const idMap = new Map<number, number>();
     for (const r of data.rows ?? []) {
       const row = { ...this.clean(r), ownerId: user.id, visibility: 'private' };
       for (const k of ['dueAt', 'remindAt', 'lastVerifiedAt'])
         if (row[k]) row[k] = new Date(row[k]);
       if ('done' in row) row.done = !!row.done;
       if ('pinned' in row) row.pinned = !!row.pinned;
-      await repo.save(repo.create(row));
+      const saved: any = await repo.save(repo.create(row));
+      idMap.set(r.id, saved.id);
+    }
+    return idMap;
+  }
+  private async restoreSkills(user: User, data: any, m: EntityManager) {
+    const idMap = await this.restoreContent(Skill, user, data, m);
+    const filesRepo = m.getRepository(SkillFile);
+    for (const f of data.files ?? []) {
+      const skillId = idMap.get(f.skillId);
+      if (!skillId) continue;
+      await filesRepo.save(filesRepo.create({
+        ...this.clean(f), skillId, isBinary: !!f.isBinary,
+      }));
     }
   }
   private async applyRestore(user: User, resource: SnapshotResource, data: any, m: EntityManager) {
@@ -188,7 +214,7 @@ export class SnapshotsService {
       case 'bookmarks': return this.restoreBookmarks(user, data, m);
       case 'notes': return this.restoreNotes(user, data, m);
       case 'prompts': return this.restoreContent(Prompt, user, data, m);
-      case 'skills': return this.restoreContent(Skill, user, data, m);
+      case 'skills': return this.restoreSkills(user, data, m);
       case 'todos': return this.restoreContent(Todo, user, data, m);
       case 'all':
         for (const r of RESOURCES) await this.applyRestore(user, r, data[r] ?? {}, m);

@@ -99,6 +99,8 @@ export const updateFolder = (id: number, input: Omit<FolderInput, 'groupId'>) =>
   apiFetch<NavFolderDto>(`/folders/${id}`, { method: 'PATCH', ...jsonBody(input) })
 export const deleteFolder = (id: number) =>
   apiFetch<{ ok: true }>(`/folders/${id}`, { method: 'DELETE' })
+export const folderToGroup = (id: number) =>
+  apiFetch<{ ok: true; groupId: number; groupName: string }>(`/folders/${id}/to-group`, { method: 'POST' })
 export const addItemToFolder = (folderId: number, itemId: number) =>
   apiFetch<{ ok: true }>(`/folders/${folderId}/items`, { method: 'POST', ...jsonBody({ itemId }) })
 export const removeItemFromFolder = (folderId: number, itemId: number) =>
