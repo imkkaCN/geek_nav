@@ -2610,14 +2610,14 @@
   "ru": "За сколько дней предупреждать о SSL-сертификате (0 = выкл)"
  },
  "Skill · GeekNav": {
-  "de": "Skill · GeekNav",
-  "en": "Skill · GeekNav",
-  "es": "Skill · GeekNav",
-  "fr": "Skill · GeekNav",
+  "de": "Skills · GeekNav",
+  "en": "Skills · GeekNav",
+  "es": "Skills · GeekNav",
+  "fr": "Skills · GeekNav",
   "ja": "Skill · GeekNav",
   "ko": "Skill · GeekNav",
-  "pt": "Skill · GeekNav",
-  "ru": "Skill · GeekNav"
+  "pt": "Skills · GeekNav",
+  "ru": "Skills · GeekNav"
  },
  "Skill 内容 *": {
   "de": "Skill-Inhalt *",
@@ -27988,5 +27988,15 @@
   "ko": "; 편집 모드에서는 하위 folder 생성, 링크 추가, 드래그 정렬 가능",
   "pt": "; no modo de edição você pode criar subpastas, adicionar links e arrastar para ordenar",
   "ru": "; в режиме редактирования можно создавать подпапки, добавлять ссылки и перетаскивать для сортировки"
+ },
+ "Skill": {
+  "en": "Skills",
+  "es": "Skills",
+  "fr": "Skills",
+  "de": "Skills",
+  "pt": "Skills",
+  "ru": "Skills",
+  "ja": "Skill",
+  "ko": "Skill"
  }
 }

@@ -260,7 +260,7 @@
 "SSL 证书提前": "Lembrar antes do vencimento do certificado SSL",
 "SSL证书到期时间": "Data de expiração do certificado SSL",
 "SSL证书提前告警天数(0关闭)": "Dias de antecedência para alertar do certificado SSL (0 = desligado)",
-"Skill · GeekNav": "Skill · GeekNav",
+"Skill · GeekNav": "Skills · GeekNav",
 "Skill 内容 *": "Conteúdo da Skill *",
 "Skill 单个文件源码": "Código-fonte de um único arquivo Skill",
 "Skill 安装": "Instalação de Skill",
@@ -2797,5 +2797,6 @@
 "：容器内 shell（最高风险）": ": shell dentro do contêiner (risco máximo)",
 "：看容器/日志/Compose": ": ver contêineres/logs/Compose",
 "；保存前自动备份原文件（.bak.时间戳），保存并部署会执行 docker compose up -d。": "; o arquivo original é automaticamente copiado antes de salvar (.bak.timestamp), e Salvar e implantar executará docker compose up -d.",
-"；编辑模式可新建子文件夹、添加链接、拖动排序": "; no modo de edição você pode criar subpastas, adicionar links e arrastar para ordenar"
+"；编辑模式可新建子文件夹、添加链接、拖动排序": "; no modo de edição você pode criar subpastas, adicionar links e arrastar para ordenar",
+"Skill": "Skills"
 }
