@@ -71,6 +71,10 @@ docker run -d --name geeknav --restart unless-stopped \
 
 Início local (palavra-passe / código por e-mail / Google / GitHub / Passkey) ou OIDC SSO (só com `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI`, callback `/api/auth/oidc/callback`). Detalhes no [guia de implantação](../deployment.md).
 
+## 🤖 Integração com IA
+
+Três formas de a IA organizar o seu conteúdo, escolha uma: **importação por colagem** para IAs de chat (grátis, sem token), **assistente integrado** (a sua própria chave de modelo, confirmação antes de escrever) ou **token de API / Skill** para ferramentas de IA (tokens com permissões, copie a documentação da API num clique, sincronize Skills locais como pacotes completos). Escritas em lote criam snapshots automáticos e são idempotentes.
+
 ## 📚 Documentação
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)

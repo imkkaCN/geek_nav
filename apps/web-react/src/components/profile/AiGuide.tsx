@@ -3,6 +3,7 @@
 // 精简版：默认只露三种方式卡片 + 话术卡片网格，技巧/安全/FAQ 手风琴折叠。
 // 内容与 docs/ai-guide.md 同步维护。
 import { useState, type ReactNode } from 'react'
+import { translateText } from '@/lib/i18n'
 import { ChevronDown, ClipboardPaste, KeyRound, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -132,7 +133,7 @@ function ExampleCard({ title, when, text }: { title: string; when: string; text:
     <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
         <p className="font-medium">{title}</p>
-        <CopyButton variant="outline" size="sm" label="复制" text={text}
+        <CopyButton variant="outline" size="sm" label="复制" getText={() => translateText(text)}
           okMsg="话术已复制，粘贴给 AI 即可" fallbackTitle={`复制话术：${title}`} />
       </div>
       <p className="text-[12.5px] text-muted-foreground">{when}</p>

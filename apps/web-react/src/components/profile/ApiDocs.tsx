@@ -9,6 +9,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/common/CopyButton'
 import { Button } from '@/components/ui/button'
+import { translateText } from '@/lib/i18n'
 
 export const TOKEN_PLACEHOLDER = 'gk_你的令牌'
 
@@ -292,7 +293,7 @@ export function buildAiInstruction(origin: string, token: string = TOKEN_PLACEHO
     return `## ${r.label}（${r.key}）\n${r.intro}\n\n${eps}`
   }).join('\n\n')
 
-  return `你可以使用我的 GeekNav 个人内容 API 来查询和写入数据。下面是完整文档，照着调用即可，不用再查其他资料。
+  return translateText(`你可以使用我的 GeekNav 个人内容 API 来查询和写入数据。下面是完整文档，照着调用即可，不用再查其他资料。
 
 ## 连接信息
 - API 基地址：${origin}/api
@@ -336,12 +337,12 @@ export function buildAiInstruction(origin: string, token: string = TOKEN_PLACEHO
 - 一份材料可能同时拆到多类（如会议记录里既有待办又有值得沉淀的结论）：分别归位，不要全塞一处。
 - 归位完成后简要汇报：每类写了几条、放在哪个分类/文件夹、有没有跳过的重复。
 
-${sections}`
+${sections}`)
 }
 
 /** 一句话让 AI 自己装 Skill：下载站点托管 zip + 配环境变量，带令牌即可直接用。 */
 export function buildSkillInstallInstruction(origin: string, token: string = TOKEN_PLACEHOLDER): string {
-  return `请安装 GeekNav Skill：从 ${origin}/api/downloads/geeknav-skill.zip 下载并解压到你的 skills 目录（解压后是 geeknav/ 文件夹，含 SKILL.md 和 scripts/geeknav.py），设置环境变量 GEEKNAV_BASE_URL=${origin}、GEEKNAV_TOKEN=${token}，装好后用它帮我整理书签、待办、文档、提示词和 Skill 进 GeekNav；同步我本地已装的 Skill 时用 scripts/geeknav.py sync-skills 整包同步（SKILL.md + scripts 等全部源码文件，不要只传 MD）。注意：token 只放环境变量，不要写进任何文件，也不要在回复里复述 token。`
+  return translateText(`请安装 GeekNav Skill：从 ${origin}/api/downloads/geeknav-skill.zip 下载并解压到你的 skills 目录（解压后是 geeknav/ 文件夹，含 SKILL.md 和 scripts/geeknav.py），设置环境变量 GEEKNAV_BASE_URL=${origin}、GEEKNAV_TOKEN=${token}，装好后用它帮我整理书签、待办、文档、提示词和 Skill 进 GeekNav；同步我本地已装的 Skill 时用 scripts/geeknav.py sync-skills 整包同步（SKILL.md + scripts 等全部源码文件，不要只传 MD）。注意：token 只放环境变量，不要写进任何文件，也不要在回复里复述 token。`)
 }
 
 function CodeBlock({ label, code }: { label: string; code: string }) {

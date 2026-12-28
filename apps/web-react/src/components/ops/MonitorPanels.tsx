@@ -1,6 +1,7 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Input/Select/Checkbox/Button/Badge 原语）
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { intlLocale } from '@/utils/datetime'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { nezhaApi, type AlertBinding, type ServiceMonitor } from '@/api/nezha'
@@ -22,7 +23,7 @@ import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
 
 const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('zh-CN', { hour12: false })
+  new Date(iso).toLocaleString(intlLocale(), { hour12: false })
 
 /* 服务信号灯：组件与分级逻辑定义在模块顶层，避免每次渲染新组件类型导致子树重挂 */
 const grade = (status: string | null, ms: number | null) =>
@@ -57,7 +58,7 @@ function Signal({ s }: { s: ServiceMonitor }) {
       <span className="flex items-center gap-[3px] overflow-visible py-1" aria-label="最近检查信号灯" data-signal-dots={recent.length}>
         {dots.map((c, i) => c == null
           ? <i key={i} aria-hidden className="size-[6px] shrink-0 rounded-full bg-border" />
-          : <Hint key={i} label={`${new Date(c.ts).toLocaleTimeString('zh-CN', { hour12: false })} ${c.status === 'up' ? '正常' : '不可用'}${c.latencyMs != null ? ` ${c.latencyMs}ms` : ''}`}>
+          : <Hint key={i} label={`${new Date(c.ts).toLocaleTimeString(intlLocale(), { hour12: false })} ${c.status === 'up' ? '正常' : '不可用'}${c.latencyMs != null ? ` ${c.latencyMs}ms` : ''}`}>
               <motion.i aria-hidden whileHover={{ scale: 1.9 }} transition={{ type: 'spring', stiffness: 500, damping: 24 }}
                 className={cn('size-[6px] shrink-0 cursor-default rounded-full', gradeCls[grade(c.status, c.latencyMs)],
                   grade(c.status, c.latencyMs) === 'bad' && 'opacity-60')} />

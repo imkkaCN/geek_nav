@@ -8,6 +8,7 @@ import { AppModule } from './app.module';
 import { uploadDir } from './common/uploads';
 import { buildCsp, injectAnalytics } from './common/csp';
 import { PersonalService } from './personal/personal.service';
+import { ApiErrorFilter } from './common/api-error.filter';
 
 /**
  * 单容器定版（2026-12-24）：一个进程同端口 serve 前端静态（public/）+
@@ -80,6 +81,7 @@ async function bootstrap() {
   app.use(cookieParser());
   // SFTP 上传走 base64 JSON（上限 10MB 文件 ≈ 13.4MB base64），默认 100kb 会直接 413
   app.useBodyParser('json', { limit: '15mb' });
+  app.useGlobalFilters(new ApiErrorFilter());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:3011,http://127.0.0.1:3011').split(',');
   app.enableCors({ origin: origins, credentials: true });

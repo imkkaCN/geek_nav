@@ -71,6 +71,10 @@ docker run -d --name geeknav --restart unless-stopped \
 
 Lokale Anmeldung (E-Mail-Passwort / E-Mail-Code / Google / GitHub / Passkey) oder OIDC SSO (nur mit `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI`, Callback `/api/auth/oidc/callback`). Details in der [Deployment-Doku](../deployment.md).
 
+## 🤖 KI-Integration
+
+Drei Wege, wie KI Ihre Inhalte organisiert – wählen Sie einen: **Einfüge-Import** für Chat-KIs (kostenlos, kein Token), **integrierter Assistent** (eigener Modell-Key, Bestätigung vor dem Schreiben) oder **API-Token / Skill** für KI-Tools (Token mit Rechten, API-Doku per Klick kopieren, lokale Skills als Gesamtpaket synchronisieren). Massen-Schreibvorgänge erstellen automatische Snapshots und sind idempotent.
+
 ## 📚 Dokumentation
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)

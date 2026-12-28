@@ -1,6 +1,7 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Dialog/Button/Input/Textarea/Checkbox/Select 原语）
 import { useMemo, useState } from 'react'
+import { intlLocale } from '@/utils/datetime'
 import type { ServerDto, ServerInput } from '@/api/types'
 import { errMsg } from '@/utils/permissions'
 import { buildTlsScript, parseTlsPaste } from '@/utils/tls-wizard'
@@ -367,7 +368,7 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
                 {server.agentOs && ` · ${server.agentOs}`}
                 {server.agentArch && ` · ${server.agentArch}`}
                 {` · Docker ${server.agentDockerAvailable ? '可用' : '不可用（权限或未安装）'}`}
-                {server.agentConnectedAt && ` · 最近连接 ${new Date(server.agentConnectedAt).toLocaleString('zh-CN', { hour12: false })}`}
+                {server.agentConnectedAt && ` · 最近连接 ${new Date(server.agentConnectedAt).toLocaleString(intlLocale(), { hour12: false })}`}
               </p>
             )}
           </>

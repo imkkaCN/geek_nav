@@ -71,6 +71,10 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ローカルログイン（メールパスワード / メールコード / Google / GitHub / Passkey）、または OIDC SSO（`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI` の4項目が揃った時のみ有効、コールバック `/api/auth/oidc/callback`）。詳細は[デプロイドキュメント](../deployment.md)へ。
 
+## 🤖 AI 連携
+
+AI に整理させる方法は3つ、合うものを1つ選んでください：チャット AI 用の**貼り付けインポート**（無料・トークン不要）、**内蔵アシスタント**（自分のモデル Key でサイト内チャット、書き込み前に確認）、AI ツール用の **API トークン / Skill**（権限付きトークン、API ドキュメント一括コピー、Skill インストール、ローカル Skill のソース一式同期）。一括書き込みは自動スナップショット＋冪等です。
+
 ## 📚 ドキュメント
 
 - [Deployment](../deployment.md) · [Architecture](../architecture.md) · [Development](../development.md)

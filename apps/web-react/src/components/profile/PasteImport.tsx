@@ -3,6 +3,7 @@
 // 复制话术给它，它整理成固定 JSON，用户复制回来粘贴，预览确认后走五类批量导入接口写入。
 // 写入带幂等键 + 后端写前快照 + 强制私有，与令牌/Skill 路径同一套保护。
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { translateText } from '@/lib/i18n'
 import { ClipboardPaste, FolderTree, TriangleAlert } from 'lucide-react'
 import { apiFetch, jsonBody } from '@/api/client'
 import { fetchGroupsRaw } from '@/api/nav'
@@ -176,7 +177,7 @@ export default function PasteImport() {
           豆包等聊天 AI 装不了 Skill、调不了 API，用这条免费路：复制话术给它，
           把它整理好的内容复制回来粘贴，预览确认后再写入。
         </p>
-        <CopyButton text={PASTE_PROMPT_TEMPLATE} label="复制话术给聊天 AI"
+        <CopyButton getText={() => translateText(PASTE_PROMPT_TEMPLATE)} label="复制话术给聊天 AI"
           okMsg="话术已复制，粘贴给聊天 AI 并附上你的内容"
           fallbackTitle="复制话术给聊天 AI" />
       </div>

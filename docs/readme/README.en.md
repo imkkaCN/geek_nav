@@ -81,6 +81,10 @@ docker run -d --name geeknav --restart unless-stopped \
 
 See the [deployment guide](../deployment.en.md) for all sign-in and configuration parameters.
 
+## 🤖 AI Integration
+
+Three ways to let AI organize your content — pick one: **Paste import** for chat AIs (copy a prompt, paste the result back, preview and confirm; free, no token), **built-in assistant** (bring your own model key, chat in-site, writes need your confirmation), or **API token / Skill** for AI tools (scoped tokens for bookmarks/prompts/Skills/todos/knowledge base, one-click copy of the full API docs, or install the GeekNav Skill; sync local Skills as full packages with source files). Bulk writes auto-snapshot first and are idempotent.
+
 ## 📚 Docs
 
 - [Deployment](../deployment.en.md) · [Personal Content API](../knowledge-base-api.en.md) · [Architecture](../architecture.md) · [Development](../development.md) (Chinese)
