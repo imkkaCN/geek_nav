@@ -85,8 +85,8 @@ describe('phase6 personal prefs/pins/recent/clicks', () => {
 
   it('site_meta 读/写/删与 key 校验', async () => {
     const svc = personal();
-    await svc.setMeta('title', '极客导航');
-    expect((await svc.getMeta()).meta.title).toBe('极客导航');
+    await svc.setMeta('title', '我的导航');
+    expect((await svc.getMeta()).meta.title).toBe('我的导航');
     await svc.setMeta('title', '新标题');
     expect((await svc.getMetaKey('title')).value).toBe('新标题');
     await expect(svc.setMeta('bad key!', 'x')).rejects.toThrow('不合法');

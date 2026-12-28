@@ -67,7 +67,7 @@ export default function AppFooter() {
         <div className="flex items-start gap-3">
           <SiteLogo className="size-[42px] shrink-0 object-contain" />
           <div>
-            <div className="font-bold">{footerName || '极客导航 GeekNav'}</div>
+            <div className="font-bold">{footerName || 'GeekNav'}</div>
             <p className="mt-0.5 max-w-[300px] text-[13.5px] text-muted-foreground">
               {footerIntro || t('footerIntro')}
             </p>

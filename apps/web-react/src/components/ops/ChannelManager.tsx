@@ -57,7 +57,7 @@ const HINTS: Record<NotifyChannelType, {
   },
   email: {
     urlLabel: '收件邮箱', urlPlaceholder: 'you@example.com',
-    hint: '告警邮件发到这个邮箱，主题为「[极客导航] 告警标题」。发信走服务端 Resend 配置。',
+    hint: '告警邮件发到这个邮箱，主题为「[GeekNav] 告警标题」。发信走服务端 Resend 配置。',
     secret: false,
   },
 }

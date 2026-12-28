@@ -938,13 +938,13 @@ export default function HomePage() {
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}>
       {/* Hero 无框呈现（用户 2026-12-25：大卡片不要框框） */}
-      <section aria-label="极客导航" className="mx-auto max-w-[860px]">
+      <section aria-label="GeekNav" className="mx-auto max-w-[860px]">
         <div className="relative z-[45] px-4 pt-5 pb-4 text-center sm:px-8">
           <div className="mx-auto grid size-[76px] place-items-center rounded-lg border border-border bg-surface max-sm:size-[66px]">
             <SiteLogo className="size-[58px] object-contain max-sm:size-[50px]" />
           </div>
           <h1 className="mt-2.5 text-[32px] tracking-[-.03em] max-sm:text-[30px]">
-            {settings.siteTitle || '极客导航'}
+            {settings.siteTitle || 'GeekNav'}
           </h1>
           {greeting && <p className="mt-2 text-[15px] text-muted-foreground">{greeting}</p>}
           {hitokoto && (

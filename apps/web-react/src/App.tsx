@@ -66,8 +66,8 @@ function Shell() {
   useEffect(() => {
     const brand = siteTitle.trim()
     const label = pageLabels[location.pathname] ?? (location.pathname.startsWith('/notes/') ? '知识库' : undefined)
-    document.title = label ? `${label} · ${brand || '极客导航'}`
-      : brand || '极客导航 · GeekNav'
+    document.title = label ? `${label} · ${brand || 'GeekNav'}`
+      : brand || 'GeekNav'
   }, [location.pathname, siteTitle])
   useEffect(() => {
     if (!location.hash) {

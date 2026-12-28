@@ -25,7 +25,7 @@ export function resolveLocale(mode: LocaleMode): Locale {
 const dict = {
   zh: {
     nav: '导航', monitor: '监控', prompts: '提示词', notes: '知识库', todos: '待办',
-    home: '极客导航', settings: '设置', closeSettings: '关闭设置', openMenu: '打开菜单',
+    home: 'GeekNav', settings: '设置', closeSettings: '关闭设置', openMenu: '打开菜单',
     closeMenu: '关闭菜单', account: '账号菜单', profile: '个人中心', myServers: '我的服务器',
     admin: '管理员面板', logout: '退出登录', login: '登录', loginRegister: '登录 / 注册',
     appearance: '外观与布局', theme: '主题', dark: '深色', light: '浅色', system: '跟随系统',

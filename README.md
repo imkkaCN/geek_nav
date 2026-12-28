@@ -6,7 +6,7 @@
 
 </div>
 
-# GeekNav · 极客导航
+# GeekNav
 
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](compose.yml)
 [![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)](apps/web-react)

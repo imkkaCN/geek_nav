@@ -51,7 +51,7 @@ function parseSiteMetaCache(raw: string | null): SiteMetaCache | null {
 /**
  * 首帧站名/图标/页脚预置：服务端把当前 site-meta 注入 index.html，
  * 本地再缓存上次 API 结果。两者按时间取新，避免 CDN 旧 HTML 或旧缓存
- * 让首帧先闪默认「极客导航」再跳管理员配置的站名。
+ * 让首帧先闪默认「GeekNav」再跳管理员配置的站名。
  */
 function loadSiteMetaPreset(): SiteMetaRaw {
   const injected = parseSiteMetaCache(

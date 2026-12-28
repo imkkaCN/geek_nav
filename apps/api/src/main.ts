@@ -19,7 +19,7 @@ import { PersonalService } from './personal/personal.service';
 const CSP = buildCsp();
 
 // 首帧预置：管理员配置的站名/icon/页脚等随 HTML 一起下发，前端 store 同步读取，
-// 不等 /api/site-meta 返回，避免先闪默认「极客导航」再跳配置站名。
+// 不等 /api/site-meta 返回，避免先闪默认「GeekNav」再跳配置站名。
 const SITE_META_KEYS = [
   'title', 'iconUrl', 'faviconUrl', 'footerName', 'footerIntro', 'footerLinks',
   'footerCopyright', 'hitokotoEnabled', 'hitokotoApi', 'icpBeian', 'policeBeian',
@@ -39,7 +39,7 @@ function renderIndex(template: string, path: string, meta: Record<string, string
   for (const key of SITE_META_KEYS) if (typeof meta[key] === 'string') picked[key] = meta[key];
   const brand = (picked.title || '').trim();
   const label = PAGE_LABELS[path];
-  const title = label ? `${label} · ${brand || '极客导航'}` : brand || '极客导航 · GeekNav';
+  const title = label ? `${label} · ${brand || 'GeekNav'}` : brand || 'GeekNav';
   const preset = escapeHtml(JSON.stringify({ savedAt: Date.now(), meta: picked }));
   let html = template
     .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`)

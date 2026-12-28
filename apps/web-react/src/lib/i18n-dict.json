@@ -589,7 +589,7 @@
   "pt": "Docker TLS exige os três: CA, certificado do cliente e chave privada",
   "ru": "Для Docker TLS нужны все три: CA, клиентский сертификат и закрытый ключ"
  },
- "Docker · 极客导航": {
+ "Docker · GeekNav": {
   "de": "Docker · GeekNav",
   "en": "Docker · GeekNav",
   "es": "Docker · GeekNav",
@@ -999,13 +999,13 @@
   "pt": "Lembrar antes do vencimento do certificado SSL",
   "ru": "Напоминать до истечения SSL-сертификата"
  },
- "Skill · 极客导航": {
+ "Skill · GeekNav": {
   "de": "Skill · GeekNav",
   "en": "Skill · GeekNav",
   "es": "Skill · GeekNav",
   "fr": "Skill · GeekNav",
-  "ja": "Skill · 極客導航",
-  "ko": "Skill · 极客导航",
+  "ja": "Skill · GeekNav",
+  "ko": "Skill · GeekNav",
   "pt": "Skill · GeekNav",
   "ru": "Skill · GeekNav"
  },
@@ -2129,7 +2129,7 @@
   "pt": "Perfil · Canais de alerta",
   "ru": "Профиль · Каналы оповещений"
  },
- "个人中心 · 极客导航": {
+ "个人中心 · GeekNav": {
   "de": "Persönlicher Bereich · GeekNav",
   "en": "Profile center · GeekNav",
   "es": "Centro personal · GeekNav",
@@ -4369,7 +4369,7 @@
   "pt": "Falha ao carregar os canais de alerta",
   "ru": "Не удалось загрузить каналы оповещений"
  },
- "告警邮件发到这个邮箱，主题为「[极客导航] 告警标题」。发信走服务端 Resend 配置。": {
+ "告警邮件发到这个邮箱，主题为「[GeekNav] 告警标题」。发信走服务端 Resend 配置。": {
   "de": "Alarm-E-Mails gehen an diese Adresse, Betreff „[GeekNav] Alarmtitel“. Versand über die Resend-Konfiguration des Servers.",
   "en": "Alert emails go to this address, subject “[GeekNav] Alert title”. Sending uses the server Resend config.",
   "es": "Los correos de alerta van a esta dirección, asunto «[GeekNav] Título de la alerta». El envío usa la configuración Resend del servidor.",
@@ -4779,7 +4779,7 @@
   "pt": "Notas",
   "ru": "Заметки"
  },
- "备忘 · 极客导航": {
+ "备忘 · GeekNav": {
   "de": "Notizen · GeekNav",
   "en": "Notes · GeekNav",
   "es": "Notas · GeekNav",
@@ -6369,13 +6369,13 @@
   "pt": "Tarefas",
   "ru": "Задачи"
  },
- "待办 · 极客导航": {
+ "待办 · GeekNav": {
   "de": "Aufgaben · GeekNav",
   "en": "To-dos · GeekNav",
   "es": "Tareas · GeekNav",
   "fr": "Tâches · GeekNav",
-  "ja": "タスク · 極客導航",
-  "ko": "할 일 · 极客导航",
+  "ja": "タスク · GeekNav",
+  "ko": "할 일 · GeekNav",
   "pt": "Tarefas · GeekNav",
   "ru": "Задачи · GeekNav"
  },
@@ -7039,7 +7039,7 @@
   "pt": "Prompt",
   "ru": "Промпт"
  },
- "提示词 · 极客导航": {
+ "提示词 · GeekNav": {
   "de": "Prompts · GeekNav",
   "en": "Prompts · GeekNav",
   "es": "Prompts · GeekNav",
@@ -8709,36 +8709,6 @@
   "pt": "Aurora",
   "ru": "Аврора"
  },
- "极客导航": {
-  "de": "GeekNav",
-  "en": "GeekNav",
-  "es": "GeekNav",
-  "fr": "GeekNav",
-  "ja": "GeekNav",
-  "ko": "GeekNav",
-  "pt": "GeekNav",
-  "ru": "GeekNav"
- },
- "极客导航 GeekNav": {
-  "de": "GeekNav",
-  "en": "GeekNav",
-  "es": "GeekNav",
-  "fr": "GeekNav",
-  "ja": "GeekNav",
-  "ko": "GeekNav",
-  "pt": "GeekNav",
-  "ru": "GeekNav"
- },
- "极客导航 · GeekNav": {
-  "de": "GeekNav · GeekNav",
-  "en": "GeekNav · GeekNav",
-  "es": "GeekNav · GeekNav",
-  "fr": "GeekNav · GeekNav",
-  "ja": "極客導航 · GeekNav",
-  "ko": "极客导航 · GeekNav",
-  "pt": "GeekNav · GeekNav",
-  "ru": "GeekNav · GeekNav"
- },
  "标为已完成": {
   "de": "Als erledigt markieren",
   "en": "Mark as done",
@@ -9729,7 +9699,7 @@
   "pt": "Entrar / Registrar",
   "ru": "Вход / Регистрация"
  },
- "登录 · 极客导航": {
+ "登录 · GeekNav": {
   "de": "Anmelden · GeekNav",
   "en": "Sign in · GeekNav",
   "es": "Iniciar sesión · GeekNav",
@@ -9909,13 +9879,13 @@
   "pt": "Monitoramento",
   "ru": "Мониторинг"
  },
- "监控 · 极客导航": {
+ "监控 · GeekNav": {
   "de": "Monitoring · GeekNav",
   "en": "Monitoring · GeekNav",
   "es": "Monitorización · GeekNav",
   "fr": "Surveillance · GeekNav",
-  "ja": "監視 · 極客導航",
-  "ko": "모니터링 · 极客导航",
+  "ja": "監視 · GeekNav",
+  "ko": "모니터링 · GeekNav",
   "pt": "Monitoramento · GeekNav",
   "ru": "Мониторинг · GeekNav"
  },
@@ -10469,7 +10439,7 @@
   "pt": "Painel de administração",
   "ru": "Панель администратора"
  },
- "管理员面板 · 极客导航": {
+ "管理员面板 · GeekNav": {
   "de": "Admin-Panel · GeekNav",
   "en": "Admin panel · GeekNav",
   "es": "Panel de administración · GeekNav",
