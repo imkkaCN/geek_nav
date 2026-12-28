@@ -154,7 +154,7 @@ export default function AiGuide({ onNavigate }: { onNavigate: (s: AiSection) => 
     <div className="flex min-w-0 flex-col gap-8 text-[13.5px]">
       {/* 三种并列方式，选一种 */}
       <section className="flex flex-col gap-3">
-        <p className="font-medium">三种方式，选一种适合你的<span className="ml-2 text-[12.5px] font-normal text-muted-foreground">不是步骤，不用都做</span></p>
+        <p className="font-medium">三种方式，选一种适合你的</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {WAYS.map((s) => (
           <div key={s.title} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
