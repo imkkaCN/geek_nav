@@ -93,11 +93,9 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
   }
 
   return (
-    <div className="flex w-full min-w-0 max-w-full flex-col gap-3.5">
-      <p className="text-[13.5px] text-muted-foreground">
-        给 AI 工具或脚本读写你的个人内容用，任何能发 HTTP 请求的工具都可以，不绑定某个产品。
-        范围五类：知识库、书签、提示词、Skill、待办，各分读/写；服务器、监控、终端、Docker、管理员等永远不开放。
-        令牌写入的内容一律私有。明文只在创建时显示一次，请存到安全的地方。
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-5">
+      <p className="text-[13px] text-muted-foreground">
+        令牌是给 AI 的钥匙，只碰你的个人内容，碰不到服务器。明文只显示一次。
       </p>
       <div className="flex flex-wrap items-end gap-2.5">
         <Field label="令牌名称" className="min-w-[220px] flex-1">
@@ -132,7 +130,7 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
         <div className="flex flex-col">
           {RESOURCES.map((r) => (
             <div key={r}
-              className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border py-1 last:border-b-0">
+              className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border py-2 last:border-b-0">
               <span className="w-28 shrink-0 text-[13.5px]">{API_RESOURCE_LABELS[r]}</span>
               {(['read', 'write'] as const).map((a) => {
                 const scope = `${r}:${a}`
@@ -150,7 +148,7 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
               })}
             </div>
           ))}
-          <p className="pt-1.5 text-[12.5px] text-muted-foreground">打勾就是允许，不打勾就是不允许。服务器相关不在选项里，令牌永远访问不了。</p>
+          <p className="pt-2 text-[12.5px] text-muted-foreground">打勾就是允许。</p>
         </div>
       </Field>
 
@@ -198,7 +196,7 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
           <div className="flex flex-col gap-3">
             <Alert className="border-border bg-surface-2 px-3.5 py-2.5">
               <AlertDescription className="text-[13.5px]">
-                明文只显示这一次，关闭后无法再查看。丢了只能吊销重建。
+                明文只显示这一次，记得保存。
               </AlertDescription>
             </Alert>
             <code className="block rounded-md border border-border bg-surface-2 px-3.5 py-2.5 font-mono text-[13px] break-all">
@@ -206,11 +204,11 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
             </code>
             <CopyButton variant="outline" label="复制令牌" text={created.token} okMsg="令牌已复制"
               fallbackTitle="复制 API 令牌" />
-            <CopyButton variant="outline" label="一键复制 API 文档（含此令牌，直接可用）"
+            <CopyButton variant="outline" label="复制 API 文档（含令牌）"
               getText={() => buildAiInstruction(window.location.origin, created.token, created.scopes)}
               okMsg="完整文档已复制（含令牌），粘贴给 AI 工具就能直接用"
               fallbackTitle="复制 API 文档" />
-            <CopyButton variant="outline" label="复制一句话给 AI（自己装 Skill，含此令牌）"
+            <CopyButton variant="outline" label="复制一句话装 Skill（含令牌）"
               getText={() => buildSkillInstallInstruction(window.location.origin, created.token)}
               okMsg="已复制（含令牌），粘贴给 AI 它就能自己装好 Skill"
               fallbackTitle="复制一句话给 AI" />

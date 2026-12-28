@@ -39,11 +39,9 @@ export default function AiAccessDialog({ open, onClose }: { open: boolean; onClo
           'flex h-[92dvh] max-h-[92dvh] w-[min(1180px,calc(100vw-1rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-[1180px]',
           'max-md:h-[100dvh] max-md:max-h-[100dvh] max-md:w-[100vw]! max-md:max-w-[100vw]! max-md:rounded-none',
         )}>
-        <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-14 text-left">
-          <DialogTitle>AI 接入</DialogTitle>
-          <DialogDescription>
-            让任何 AI 工具帮你整理书签、知识库、提示词、Skill 和待办。先看使用指南，三步就能用。
-          </DialogDescription>
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-14 text-left max-md:px-4">
+          <DialogTitle className="text-[17px]">AI 接入</DialogTitle>
+          <DialogDescription>让 AI 帮你整理书签、待办和文档。</DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           <aside className="w-[220px] shrink-0 overflow-y-auto border-r border-border p-3 max-md:w-full max-md:overflow-visible max-md:border-r-0 max-md:border-b max-md:p-2">
@@ -61,8 +59,8 @@ export default function AiAccessDialog({ open, onClose }: { open: boolean; onClo
               ))}
             </nav>
           </aside>
-          <main className="min-w-0 flex-1 overflow-y-auto p-5 max-md:p-4">
-            <h2 className="mb-4 text-[16px] font-semibold">{TITLES[section]}</h2>
+          <main className="min-w-0 flex-1 overflow-y-auto px-7 py-6 max-md:px-4 max-md:py-5">
+            <h2 className="mb-5 text-[17px] font-semibold">{TITLES[section]}</h2>
             {/* 各页保持挂载，切换菜单不丢令牌创建等状态 */}
             <div className={section === 'guide' ? '' : 'hidden'}>
               <AiGuide onNavigate={setSection} />

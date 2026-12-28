@@ -96,7 +96,7 @@ export default function AppHeader() {
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button type="button" variant="outline" aria-label="AI 接入"
-            className="min-h-9 gap-1.5 px-3 py-1.5 font-medium max-md:size-10 max-md:px-0"
+            className="ai-accent-btn min-h-9 gap-1.5 px-3 py-1.5 font-medium max-md:size-10 max-md:px-0"
             onClick={() => { if (isLoggedIn) setAiOpen(true); else openLogin() }}>
             <Bot size={17} strokeWidth={2} />
             <span className="max-md:hidden">AI 接入</span>

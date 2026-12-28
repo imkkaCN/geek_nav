@@ -2,7 +2,7 @@
 // 快照恢复：AI 批量整理/导入前服务端自动存快照，整理错了在这里一键恢复。
 // 恢复/删除只允许登录会话，API token 无权。恢复前会自动再存一份当前状态。
 import { useCallback, useEffect, useState } from 'react'
-import { Camera, History, RotateCcw, Trash2 } from 'lucide-react'
+import { Camera, RotateCcw, Trash2 } from 'lucide-react'
 import { snapshotsApi, SnapshotDto } from '@/api/content'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/common/toast'
@@ -53,16 +53,14 @@ export default function SnapshotManager() {
   }
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <History className="h-4 w-4 shrink-0" />
-        <h3 className="text-sm font-medium">{t('快照与恢复')}</h3>
         <Button variant="outline" size="sm" className="ml-auto h-7" onClick={capture}>
           <Camera className="mr-1 h-3.5 w-3.5" />{t('手动快照')}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t('AI 批量整理、导入、删除前会自动保存快照（保留最近 20 份）。整理结果不对，选一份恢复即可；恢复前也会自动保存当前状态。')}
+        {t('AI 大改前自动存一份（留最近 20 份）。整理错了，选一份恢复。')}
       </p>
       {loading ? (
         <p className="text-sm text-muted-foreground">{t('加载中…')}</p>

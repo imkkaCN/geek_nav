@@ -1010,14 +1010,14 @@ export default function HomePage() {
         <span className="flex-1" />
         <ToggleGroup type="single" value={settings.homeView} aria-label="书签视图"
           onValueChange={(v) => { if (v === 'grid' || v === 'folder') settings.update({ homeView: v }) }}
-          className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[3px]">
+          className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[2px]">
           <ToggleGroupItem value="grid" aria-label="宫格视图"
-            className="h-8 min-h-8 flex-none gap-1.5 rounded-md px-3 text-[13px] font-semibold whitespace-nowrap data-[state=off]:hover:bg-transparent">
-            <LayoutGrid className="size-4" />宫格
+            className="h-7 min-h-7 flex-none gap-1 rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-surface-2 data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-[state=on]:hover:bg-surface-2 data-[state=on]:hover:text-foreground">
+            <LayoutGrid className="size-3.5" />宫格
           </ToggleGroupItem>
           <ToggleGroupItem value="folder" aria-label="文件夹视图"
-            className="h-8 min-h-8 flex-none gap-1.5 rounded-md px-3 text-[13px] font-semibold whitespace-nowrap data-[state=off]:hover:bg-transparent">
-            <ListTree className="size-4" />文件夹
+            className="h-7 min-h-7 flex-none gap-1 rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-surface-2 data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-[state=on]:hover:bg-surface-2 data-[state=on]:hover:text-foreground">
+            <ListTree className="size-3.5" />文件夹
           </ToggleGroupItem>
         </ToggleGroup>
       </div>

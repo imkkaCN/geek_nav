@@ -1,62 +1,65 @@
 'use client'
 // AI 接入使用指南：教用户怎么和 AI 工具说话，不假设用户懂 API。
-// 快速开始三步 + 场景话术库（一键复制）+ 说话技巧 + 安全恢复 + 常见问题。
+// 精简版：默认只露三步卡片 + 话术卡片网格，技巧/安全/FAQ 手风琴折叠。
 // 内容与 docs/ai-guide.md 同步维护。
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { ChevronDown, KeyRound, MessageSquareText, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { CopyButton } from '@/components/common/CopyButton'
+import { cn } from '@/lib/utils'
 
 export type AiSection = 'guide' | 'tokens' | 'docs' | 'skill' | 'snapshots'
 
 const EXAMPLES: Array<{ title: string; when: string; text: string }> = [
   {
     title: '整理我的全部书签',
-    when: '收藏夹乱了，想让 AI 整体重新归类时。',
+    when: '收藏夹乱了，整体重新归类。',
     text: '请用 GeekNav 帮我整理全部书签。先把我现有的分组、文件夹和书签都读一遍，列一个整理计划给我看：打算建哪些文件夹、每类书签放哪、哪些是重复的、哪些标题看不懂需要改名。我确认计划后再执行，不要直接动手。整理完汇报：建了几个文件夹、移动了多少条、删了哪些重复。',
   },
   {
     title: '把一堆链接导入并分类',
-    when: '手头有一批链接（聊天记录、文档、浏览器里攒的），想一次存进导航时。',
+    when: '有一批链接，想一次存进来。',
     text: '请把下面这些链接导入我的 GeekNav 书签，并按主题分类放进合适的文件夹（没有合适的文件夹就新建）。导入前先查一下有没有已经收藏过的，重复的跳过。每个书签标题用站点或文章的名字，备注写一句它是干什么的。导入完告诉我：新增多少条、跳过多少重复、分别放进了哪些文件夹。\n\n链接如下：\n[把链接粘贴在这里，一行一个，或者整段聊天记录都可以]',
   },
   {
     title: '清理重复书签',
-    when: '怀疑收藏里有很多重复，想清一清时。',
+    when: '清掉重复收藏。',
     text: '请检查我 GeekNav 里的全部书签，找出重复收藏的（同一个网址存了多次，或者明显是同一个网站的不同页面）。先列清单给我看：每组重复保留哪一条、删哪几条、理由是什么。我确认后再删除，删完汇报删了多少条。不要动不重复的书签。',
   },
   {
     title: '从聊天/会议记录提取待办',
-    when: '有一段聊天或会议记录，里面藏着要做的事时。',
+    when: '从记录里挑出要做的事。',
     text: '请从下面这段记录里提取待办事项，写进我的 GeekNav 待办。每条待办写清：要做什么、谁负责（如果是我就不用写）、截止时间（记录里提到的日期换算成具体日期，没提就留空不要编）。如果记录里还有值得长期保存的结论或资料，顺便整理成知识库条目。写完把提取到的待办列给我确认。\n\n记录如下：\n[把聊天记录或会议记录粘贴在这里]',
   },
   {
     title: '把文档整理进知识库',
-    when: '有一篇文章、笔记或资料，想长期保存、以后能搜到时。',
+    when: '文章笔记长期保存、以后好搜。',
     text: '请把下面这篇文档整理进我的 GeekNav 知识库。要求：1）整理成结构清晰的 Markdown，保留关键信息和步骤，删掉废话和广告；2）按主题放进合适的分类，没有就新建；3）打上几个关键词标签；4）标题起得以后好搜。存之前先搜一下知识库有没有同一主题的旧条目，有就更新旧的，不要新建重复的。存完告诉我放在哪个分类、标题是什么。\n\n文档如下：\n[把文档内容粘贴在这里，或者发文件/链接给 AI]',
   },
   {
     title: '存一个好用的提示词',
-    when: '刚调出一个好用的提示词，想存下来下次直接用时。',
+    when: '好提示词存下来下次用。',
     text: '请把下面这个提示词存进我的 GeekNav 提示词库。标题起得一看就知道用途，按用途分类，打上标签。如果提示词里有需要每次替换的部分（如要翻译的文本、要改写的段落），用 [占位符] 标出来并在备注里说明。存之前先搜一下有没有同名的，有就更新它。\n\n提示词如下：\n[把提示词粘贴在这里]',
   },
   {
     title: '存一个 Skill / 操作手册',
-    when: '有一套固定流程或操作步骤，想让 AI 以后照着做时。',
+    when: '固定流程存成手册。',
     text: '请把下面这套流程整理成 Skill 存进我的 GeekNav。要求：英文标识名简短好记，标题中文说明用途，正文用 Markdown 写清：什么时候用、具体步骤、注意事项、常见坑。打上标签。存之前先搜一下有没有同名的 Skill，有就更新它并说明改了什么。\n\n流程如下：\n[把流程或操作步骤粘贴在这里]',
   },
   {
     title: '找我收藏过的网站',
-    when: '记得收藏过某个网站，但想不起名字或放在哪时。',
+    when: '想不起收藏放哪了。',
     text: '请在我的 GeekNav 书签里帮我找一个网站：[描述你记得的特征，如：之前收藏过一个免费查 IP 的网站 / 一个能在线压缩图片的工具 / 名字里带 XX 的文档站]。把找到的候选都列出来：标题、网址、放在哪个文件夹、备注。如果没找到，告诉我你搜了哪些关键词，我再补充线索。',
   },
   {
     title: '把某类书签导出成清单',
-    when: '想把某一类收藏整理成清单发给别人或自己看时。',
+    when: '某类收藏整理成清单。',
     text: '请把我 GeekNav 里「[分类或文件夹名，如：开发工具]」相关的书签全部找出来，整理成一份清单：按小类分组，每条写标题 + 网址 + 一句用途说明。用 Markdown 表格或列表输出，我可以直接复制。不要修改我的书签，只读整理即可。',
   },
   {
     title: '定期复盘待办',
-    when: '想看看待办完成情况、清理过期事项时。',
+    when: '看看待办、清过期事项。',
     text: '请帮我复盘 GeekNav 里的待办：1）列出已过期还没做的，逐条问我还要不要做；2）列出未来 7 天到期的，按紧急程度排序；3）已完成但还没标记的，提醒我确认后帮我标记完成；4）明显重复或已经没意义的，列出来让我确认删除。先汇报情况，我确认后再修改，不要直接删。',
   },
 ]
@@ -101,110 +104,117 @@ const FAQ: Array<{ q: string; a: ReactNode }> = [
   },
 ]
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+
+const STEPS = [
+  { icon: KeyRound, title: '建一枚令牌', desc: '给 AI 的钥匙，只能碰你的个人内容。', action: '去创建', to: 'tokens' as AiSection },
+  { icon: MessageSquareText, title: '复制给 AI', desc: '复制文档或一句话，粘贴到 AI 对话框。', action: '去复制', to: 'docs' as AiSection },
+  { icon: Sparkles, title: '丢内容让它整理', desc: '链接、记录、文档发过去，说一句要求。', action: '看话术', to: null },
+]
+
+function ExampleCard({ title, when, text }: { title: string; when: string; text: string }) {
+  const [open, setOpen] = useState(false)
   return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-[15px] font-semibold">{title}</h3>
-      {children}
-    </section>
+    <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-medium">{title}</p>
+        <CopyButton variant="outline" size="sm" label="复制" text={text}
+          okMsg="话术已复制，粘贴给 AI 即可" fallbackTitle={`复制话术：${title}`} />
+      </div>
+      <p className="text-[12.5px] text-muted-foreground">{when}</p>
+      <Button type="button" variant="ghost" size="sm" aria-expanded={open}
+        className="h-6 self-start px-1 text-[12.5px] text-muted-foreground"
+        onClick={() => setOpen((v) => !v)}>
+        {open ? '收起全文' : '看全文'}
+        <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
+      </Button>
+      {open && (
+        <p className="text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground">{text}</p>
+      )}
+    </div>
   )
 }
 
 export default function AiGuide({ onNavigate }: { onNavigate: (s: AiSection) => void }) {
   return (
-    <div className="flex min-w-0 flex-col gap-7 text-[13.5px] leading-relaxed">
-      <Section title="快速开始（三步）">
-        <ol className="flex flex-col gap-3">
-          <li className="flex gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-[13px] font-semibold text-primary-foreground">1</span>
-            <div className="min-w-0">
-              <p className="font-medium">创建一枚令牌</p>
-              <p className="text-muted-foreground">
-                令牌就是给 AI 的一把钥匙，只能读写你的书签、知识库、提示词、Skill、待办，碰不到服务器。
-                起个名字（如「AI 工具」）、选个有效期（推荐 90 天），权限默认全选即可。
-                明文只显示一次，创建后立刻复制保存。
-              </p>
-              <Button variant="outline" size="sm" className="mt-1.5" onClick={() => onNavigate('tokens')}>去创建令牌</Button>
+    <div className="flex min-w-0 flex-col gap-8 text-[13.5px]">
+      {/* 三步卡片 */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {STEPS.map((s, i) => (
+          <div key={s.title} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
+            <div className="flex items-center gap-2.5">
+              <span className="ai-step-num grid size-6 shrink-0 place-items-center rounded-md text-[13px] font-semibold">{i + 1}</span>
+              <s.icon className="size-4 text-muted-foreground" />
+              <p className="font-semibold">{s.title}</p>
             </div>
-          </li>
-          <li className="flex gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-[13px] font-semibold text-primary-foreground">2</span>
-            <div className="min-w-0">
-              <p className="font-medium">选一种方式把钥匙给 AI</p>
-              <ul className="list-disc pl-5 text-muted-foreground">
-                <li><span className="text-foreground">一键复制 API 文档</span>：适合临时用、网页版 AI。复制出来就是完整说明书加令牌，粘贴到 AI 对话框发过去，它就能直接干活，用完关掉对话即可。</li>
-                <li><span className="text-foreground">装 Skill</span>：适合长期用、装在电脑上的 AI 工具。复制一句话发给它，它自己下载安装、配好钥匙，以后每次打开都能直接整理，不用再粘贴文档。</li>
-              </ul>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => onNavigate('docs')}>一键复制文档</Button>
-                <Button variant="outline" size="sm" onClick={() => onNavigate('skill')}>装 Skill</Button>
-              </div>
-            </div>
-          </li>
-          <li className="flex gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-[13px] font-semibold text-primary-foreground">3</span>
-            <div className="min-w-0">
-              <p className="font-medium">把内容丢给 AI，说清要它干什么</p>
-              <p className="text-muted-foreground">
-                链接、聊天记录、文档、提示词，直接发给 AI，再补一句要求，如「整理放进 nav」。
-                不知道怎么说就用下面现成的话术，复制改一改就能发。
-              </p>
-            </div>
-          </li>
-        </ol>
-      </Section>
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">{s.desc}</p>
+            {s.to && (
+              <Button variant="outline" size="sm" className="mt-auto self-start" onClick={() => onNavigate(s.to!)}>
+                {s.action}
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
 
-      <Section title="场景话术库（复制改一改就能发）">
-        <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
-          {EXAMPLES.map((e) => (
-            <div key={e.title} className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border bg-surface px-3.5 py-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-medium">{e.title}</p>
-                <CopyButton variant="outline" size="sm" label="复制话术" text={e.text}
-                  okMsg="话术已复制，粘贴给 AI 工具即可" fallbackTitle={`复制话术：${e.title}`} />
-              </div>
-              <p className="text-[12.5px] text-muted-foreground">{e.when}</p>
-              <p className="line-clamp-3 text-[12.5px] whitespace-pre-wrap text-muted-foreground">{e.text}</p>
-            </div>
-          ))}
+      {/* 话术卡片：默认只露标题+一句场景，全文点开看 */}
+      <section className="flex flex-col gap-3">
+        <div>
+          <h3 className="text-[15px] font-semibold">不知道怎么说？复制现成的</h3>
+          <p className="mt-0.5 text-[12.5px] text-muted-foreground">改一改就能发给 AI。</p>
         </div>
-      </Section>
-
-      <Section title="怎么说效果好">
-        <ul className="flex flex-col gap-2">
-          {TIPS.map((t) => (
-            <li key={t.title} className="rounded-md border border-border bg-surface px-3.5 py-2.5">
-              <span className="font-medium">{t.title}：</span>
-              <span className="text-muted-foreground">{t.body}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      <Section title="安全与恢复">
-        <ul className="list-disc flex flex-col gap-1.5 pl-5 text-muted-foreground">
-          <li><span className="text-foreground">令牌相当于钥匙</span>，不要发给别人、不要贴到公开地方。每个 AI 工具单独建一枚，名字写清是给谁的，方便管理。</li>
-          <li><span className="text-foreground">有效期建议 90 天</span>，到期换一枚；临时试用选 7 天。永不过期只给完全信任的本地工具。</li>
-          <li><span className="text-foreground">怀疑泄露立即吊销</span>：在「API 令牌」页点吊销，立刻失效，再建一枚新的给工具换上。</li>
-          <li>
-            <span className="text-foreground">整理错了能恢复</span>：AI 批量整理、导入、删除前，系统自动保存快照（保留最近 20 份）。
-            恢复步骤：打开本框「快照与恢复」→ 找到整理前那份（看时间和令牌名）→ 点恢复 → 确认。恢复前的状态也会自动保存，恢复错了还能再回来。
-            <Button variant="outline" size="sm" className="ml-2" onClick={() => onNavigate('snapshots')}>去快照与恢复</Button>
-          </li>
-          <li><span className="text-foreground">AI 碰不到服务器</span>：监控、Docker、终端、管理员、备份恢复，令牌一律无权限；AI 写的内容默认私有，只有你能看。</li>
-        </ul>
-      </Section>
-
-      <Section title="常见问题">
-        <div className="flex flex-col gap-2">
-          {FAQ.map((f) => (
-            <details key={f.q} className="rounded-md border border-border bg-surface px-3.5 py-2.5">
-              <summary className="cursor-pointer font-medium">{f.q}</summary>
-              <p className="mt-1.5 text-muted-foreground">{f.a}</p>
-            </details>
-          ))}
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          {EXAMPLES.map((e) => <ExampleCard key={e.title} {...e} />)}
         </div>
-      </Section>
+      </section>
+
+      {/* 技巧/安全/FAQ 默认折叠 */}
+      <Accordion type="single" collapsible className="rounded-lg border border-border bg-surface px-4">
+        <AccordionItem value="tips">
+          <AccordionTrigger>怎么说效果好</AccordionTrigger>
+          <AccordionContent>
+            <ul className="flex flex-col gap-2.5 text-[13px] leading-relaxed">
+              {TIPS.map((t) => (
+                <li key={t.title}>
+                  <span className="font-medium">{t.title}：</span>
+                  <span className="text-muted-foreground">{t.body}</span>
+                </li>
+              ))}
+            </ul>
+          </AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="safety">
+          <AccordionTrigger>安全与恢复</AccordionTrigger>
+          <AccordionContent>
+            <ul className="flex list-disc flex-col gap-2 pl-5 text-[13px] leading-relaxed text-muted-foreground">
+              <li><span className="text-foreground">令牌是钥匙</span>，别发给别人。每个工具单独建一枚。</li>
+              <li><span className="text-foreground">有效期选 90 天</span>就好，临时试用选 7 天。</li>
+              <li><span className="text-foreground">怀疑泄露</span>：去「API 令牌」页吊销，立刻失效。</li>
+              <li>
+                <span className="text-foreground">整理错了能恢复</span>：AI 大改前自动存快照。
+                <Button variant="outline" size="sm" className="ml-2" onClick={() => onNavigate('snapshots')}>去恢复</Button>
+              </li>
+              <li><span className="text-foreground">AI 碰不到服务器</span>，写的内容只有你能看。</li>
+            </ul>
+          </AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="faq">
+          <AccordionTrigger>常见问题</AccordionTrigger>
+          <AccordionContent>
+            <div className="flex flex-col gap-3 text-[13px] leading-relaxed">
+              {FAQ.map((f) => (
+                <div key={f.q}>
+                  <p className="font-medium">{f.q}</p>
+                  <p className="mt-0.5 text-muted-foreground">{f.a}</p>
+                </div>
+              ))}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+
+      <p className="text-[12.5px] text-muted-foreground">
+        想看完整版指南？仓库 docs/ai-guide.md 里有全文。
+      </p>
     </div>
   )
 }

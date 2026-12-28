@@ -256,8 +256,8 @@ export default function ProfilePage() {
           {active === 'backup' && <Panel title="导入 / 导出"><BackupPanel embedded /></Panel>}
           {active === 'api-tokens' && (
             <Panel title="AI 接入"><div className="flex flex-col items-start gap-2.5">
-              <p className="text-muted-foreground">令牌、API 文档、Skill 下载都在一个框里完成，顶栏右上角「AI 接入」也是同一个入口。</p>
-              <Button onClick={() => setAiOpen(true)}><Bot />打开 AI 接入</Button>
+              <p className="text-muted-foreground">让 AI 帮你整理书签、待办和文档。</p>
+              <Button variant="outline" className="ai-accent-btn" onClick={() => setAiOpen(true)}><Bot />打开 AI 接入</Button>
             </div></Panel>
           )}
           {active === 'admin-site' && isAdmin && <SiteSettings />}
