@@ -58,6 +58,8 @@ export interface NavItemDto {
 export interface NavFolderDto {
   id: number
   groupId: number
+  /** 父文件夹ID，null=分组根层；folders 为子文件夹（多层嵌套，空文件夹也在） */
+  parentId: number | null
   name: string
   description: string | null
   icon: string | null
@@ -65,6 +67,7 @@ export interface NavFolderDto {
   ownerId: number | null
   sort: number
   items: NavItemDto[]
+  folders: NavFolderDto[]
 }
 export interface NavGroupDto {
   id: number
@@ -82,6 +85,8 @@ export type ItemStatus = 'online' | 'offline' | 'unknown'
 export interface NavItem {
   id: string
   groupId?: string
+  /** 文件夹专用：父文件夹 id（'folder-<id>'），根层为 null */
+  parentId?: string | null
   title: string
   url: string
   lanUrl?: string
@@ -89,7 +94,10 @@ export interface NavItem {
   icon?: string
   type: 'link' | 'folder'
   status: ItemStatus
+  /** 文件夹内的链接（链接本身为空数组） */
   children: NavItem[]
+  /** 子文件夹（多层嵌套；链接为空数组） */
+  folders: NavItem[]
   visibility?: Visibility
   ownerId?: number | null
   sort?: number

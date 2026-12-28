@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import * as navApi from '@/api/nav'
 import { fetchGroups } from '@/api/nav'
 import { ApiError } from '@/api/client'
-import type { ItemStatus, NavGroup } from '@/api/types'
+import type { ItemStatus, NavGroup, NavItem } from '@/api/types'
+import { collectFolderLinks } from '@/utils/folder-tree'
 
 interface NavState {
   groups: NavGroup[]
@@ -76,7 +77,7 @@ export const useNavStore = create<NavState>((set, get) => {
       const ids: number[] = []
       for (const g of get().groups) for (const item of g.items) {
         if (item.type === 'folder') {
-          for (const c of item.children) if (c.lanUrl) ids.push(Number(c.id))
+          for (const c of collectFolderLinks(item)) if (c.lanUrl) ids.push(Number(c.id))
         } else if (item.lanUrl) ids.push(Number(item.id))
       }
       if (!ids.length) return
@@ -90,13 +91,19 @@ export const useNavStore = create<NavState>((set, get) => {
             items: g.items.map((item) => {
               if (item.type !== 'folder')
                 return item.lanUrl ? { ...item, status: byId.get(item.id) ?? 'unknown' } : item
-              const children = item.children.map((c) =>
-                c.lanUrl ? { ...c, status: byId.get(c.id) ?? 'unknown' } : c)
-              const sts = children.map((c) => byId.get(c.id)).filter(Boolean)
-              const status: ItemStatus = !sts.length ? item.status
-                : sts.includes('online') ? 'online'
-                : sts.every((s) => s === 'offline') ? 'offline' : 'unknown'
-              return { ...item, children, status }
+              // 递归刷新任意层级：链接状态回填，文件夹按后代聚合
+              const refresh = (folder: NavItem): NavItem => {
+                const children = folder.children.map((c) =>
+                  c.lanUrl ? { ...c, status: byId.get(c.id) ?? 'unknown' } : c)
+                const folders = folder.folders.map(refresh)
+                const sts = collectFolderLinks({ ...folder, children, folders })
+                  .map((c) => byId.get(c.id)).filter(Boolean)
+                const status: ItemStatus = !sts.length ? folder.status
+                  : sts.includes('online') ? 'online'
+                  : sts.every((s) => s === 'offline') ? 'offline' : 'unknown'
+                return { ...folder, children, folders, status }
+              }
+              return refresh(item)
             }),
           })),
         })

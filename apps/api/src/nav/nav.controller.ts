@@ -20,6 +20,8 @@ export class NavController {
   @Delete('groups/:id/hide') @RequireAuth() unhideGroup(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.nav.setHidden(me, 'group', id, false); }
 
   @Post('items') @RequireAuth() createItem(@CurrentUser() me: User, @Body() dto: D.CreateItemDto) { return this.nav.createItem(me, dto); }
+  /** 批量导入一片（书签/备份）：前端分片调用驱动进度条；只验 URL 格式，不探活 */
+  @Post('nav/import') @RequireAuth() @HttpCode(200) importNav(@CurrentUser() me: User, @Body() dto: D.ImportNavDto) { return this.nav.importNav(me, dto); }
   @Post('items/reorder') @RequireAuth() @HttpCode(200) reorderItems(@CurrentUser() me: User, @Body() dto: D.ReorderDto) { return this.nav.reorderItems(me, dto.entries); }
   @Patch('items/:id') @RequireAuth() updateItem(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number, @Body() dto: D.UpdateItemDto) { return this.nav.updateItem(me, id, dto); }
   @Delete('items/:id') @RequireAuth() deleteItem(@CurrentUser() me: User, @Param('id', ParseIntPipe) id: number) { return this.nav.deleteItem(me, id); }

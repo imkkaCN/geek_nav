@@ -54,6 +54,15 @@ export async function resetPasswordByEmailCode(
     method: 'POST', ...jsonBody({ email, code, password, confirmPassword }),
   })
 }
+/** 邮箱+密码注册（无 SMTP/OAuth 时的建号入口）；成功即建会话自动登录 */
+export async function registerByPassword(
+  email: string, password: string, confirmPassword: string,
+): Promise<AuthUser> {
+  const { user } = await apiFetch<{ user: AuthUser }>('/auth/register', {
+    method: 'POST', ...jsonBody({ email, password, confirmPassword }),
+  })
+  return user
+}
 export async function loginByPassword(email: string, password: string): Promise<AuthUser> {
   const { user } = await apiFetch<{ user: AuthUser }>('/auth/password/login', {
     method: 'POST', ...jsonBody({ email, password }),

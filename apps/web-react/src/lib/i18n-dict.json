@@ -13378,5 +13378,235 @@
   "ko": "이메일 인증코드가 설정되지 않았습니다. 이메일·비밀번호 / Google / GitHub / Passkey로 로그인하세요.",
   "pt": "Código por e-mail não configurado. Entre com e-mail e senha / Google / GitHub / Passkey.",
   "ru": "Код из письма не настроен. Войдите по email и паролю / Google / GitHub / Passkey."
+ },
+ "新建子文件夹": {
+  "de": "Neuer Unterordner",
+  "en": "New subfolder",
+  "es": "Nueva subcarpeta",
+  "fr": "Nouveau sous-dossier",
+  "ja": "新しいサブフォルダ",
+  "ko": "새 하위 폴더",
+  "pt": "Nova subpasta",
+  "ru": "Новая вложенная папка"
+ },
+ "子文件夹": {
+  "de": "Unterordner",
+  "en": "subfolder",
+  "es": "subcarpeta",
+  "fr": "sous-dossier",
+  "ja": "サブフォルダ",
+  "ko": "하위 폴더",
+  "pt": "subpasta",
+  "ru": "вложенная папка"
+ },
+ "个子文件夹": {
+  "de": " Unterordner",
+  "en": " subfolders",
+  "es": " subcarpetas",
+  "fr": " sous-dossiers",
+  "ja": " 件のサブフォルダ",
+  "ko": "개 하위 폴더",
+  "pt": " subpastas",
+  "ru": " вложенных папок"
+ },
+ "个文件夹": {
+  "de": " Ordner",
+  "en": " folders",
+  "es": " carpetas",
+  "fr": " dossiers",
+  "ja": " 件のフォルダ",
+  "ko": "개 폴더",
+  "pt": " pastas",
+  "ru": " папок"
+ },
+ "编辑此文件夹": {
+  "de": "Diesen Ordner bearbeiten",
+  "en": "Edit this folder",
+  "es": "Editar esta carpeta",
+  "fr": "Modifier ce dossier",
+  "ja": "このフォルダを編集",
+  "ko": "이 폴더 편집",
+  "pt": "Editar esta pasta",
+  "ru": "Изменить эту папку"
+ },
+ "这是空文件夹。": {
+  "de": "Dieser Ordner ist leer.",
+  "en": "This folder is empty.",
+  "es": "Esta carpeta está vacía.",
+  "fr": "Ce dossier est vide.",
+  "ja": "このフォルダは空です。",
+  "ko": "이 폴더는 비어 있습니다.",
+  "pt": "Esta pasta está vazia.",
+  "ru": "Эта папка пуста."
+ },
+ "进入编辑模式后可往里添加子文件夹或链接。": {
+  "de": "Im Bearbeitungsmodus können Unterordner oder Links hinzugefügt werden.",
+  "en": "Enter edit mode to add subfolders or links.",
+  "es": "Entra en modo de edición para añadir subcarpetas o enlaces.",
+  "fr": "Passez en mode édition pour ajouter des sous-dossiers ou des liens.",
+  "ja": "編集モードでサブフォルダやリンクを追加できます。",
+  "ko": "편집 모드에서 하위 폴더나 링크를 추가할 수 있습니다.",
+  "pt": "Entre no modo de edição para adicionar subpastas ou links.",
+  "ru": "В режиме редактирования можно добавить вложенные папки или ссылки."
+ },
+ "点上方「新建子文件夹」或「添加链接」往里放内容。": {
+  "de": "Oben „Neuer Unterordner“ oder „Link hinzufügen“ wählen.",
+  "en": "Use “New subfolder” or “Add link” above.",
+  "es": "Usa «Nueva subcarpeta» o «Añadir enlace» arriba.",
+  "fr": "Utilisez « Nouveau sous-dossier » ou « Ajouter un lien » ci-dessus.",
+  "ja": "上の「新しいサブフォルダ」または「リンクを追加」を使ってください。",
+  "ko": "위에서 「새 하위 폴더」 또는 「링크 추가」를 사용하세요.",
+  "pt": "Use “Nova subpasta” ou “Adicionar link” acima.",
+  "ru": "Используйте «Новая вложенная папка» или «Добавить ссылку» выше."
+ },
+ "所在位置": {
+  "de": "Position",
+  "en": "Location",
+  "es": "Ubicación",
+  "fr": "Emplacement",
+  "ja": "場所",
+  "ko": "위치",
+  "pt": "Local",
+  "ru": "Расположение"
+ },
+ "分组根层": {
+  "de": "Gruppenebene",
+  "en": "Group root",
+  "es": "Raíz del grupo",
+  "fr": "Racine du groupe",
+  "ja": "グループ直下",
+  "ko": "그룹 루트",
+  "pt": "Raiz do grupo",
+  "ru": "Корень группы"
+ },
+ "可多层嵌套，空文件夹也会保留显示。": {
+  "de": "Mehrere Ebenen möglich; leere Ordner bleiben sichtbar.",
+  "en": "Folders can nest; empty folders stay visible.",
+  "es": "Se pueden anidar; las carpetas vacías se conservan.",
+  "fr": "Imbrication possible ; les dossiers vides restent visibles.",
+  "ja": "多層にできます。空のフォルダも表示されます。",
+  "ko": "여러 단계로 중첩할 수 있고 빈 폴더도 표시됩니다.",
+  "pt": "É possível aninhar; pastas vazias continuam visíveis.",
+  "ru": "Можно вкладывать; пустые папки сохраняются."
+ },
+ "移动文件夹到": {
+  "de": "Ordner verschieben nach",
+  "en": "Move folder to",
+  "es": "Mover carpeta a",
+  "fr": "Déplacer le dossier vers",
+  "ja": "フォルダを移動",
+  "ko": "폴더 이동",
+  "pt": "Mover pasta para",
+  "ru": "Переместить папку в"
+ },
+ "编辑子文件夹": {
+  "de": "Unterordner bearbeiten",
+  "en": "Edit subfolder",
+  "es": "Editar subcarpeta",
+  "fr": "Modifier le sous-dossier",
+  "ja": "サブフォルダを編集",
+  "ko": "하위 폴더 편집",
+  "pt": "Editar subpasta",
+  "ru": "Изменить вложенную папку"
+ },
+ "解散子文件夹": {
+  "de": "Unterordner auflösen",
+  "en": "Dissolve subfolder",
+  "es": "Disolver subcarpeta",
+  "fr": "Dissoudre le sous-dossier",
+  "ja": "サブフォルダを解散",
+  "ko": "하위 폴더 해산",
+  "pt": "Dissolver subpasta",
+  "ru": "Расформировать вложенную папку"
+ },
+ "文件夹路径": {
+  "de": "Ordnerpfad",
+  "en": "Folder path",
+  "es": "Ruta de carpeta",
+  "fr": "Chemin du dossier",
+  "ja": "フォルダパス",
+  "ko": "폴더 경로",
+  "pt": "Caminho da pasta",
+  "ru": "Путь папки"
+ },
+ "宫格": {
+  "de": "Raster",
+  "en": "Grid",
+  "es": "Cuadrícula",
+  "fr": "Grille",
+  "ja": "グリッド",
+  "ko": "그리드",
+  "pt": "Grade",
+  "ru": "Сетка"
+ },
+ "全部展开": {
+  "de": "Alle ausklappen",
+  "en": "Expand all",
+  "es": "Expandir todo",
+  "fr": "Tout déplier",
+  "ja": "すべて展開",
+  "ko": "모두 펼치기",
+  "pt": "Expandir tudo",
+  "ru": "Развернуть всё"
+ },
+ "全部收起": {
+  "de": "Alle einklappen",
+  "en": "Collapse all",
+  "es": "Contraer todo",
+  "fr": "Tout replier",
+  "ja": "すべて折りたたむ",
+  "ko": "모두 접기",
+  "pt": "Recolher tudo",
+  "ru": "Свернуть всё"
+ },
+ "空文件夹": {
+  "de": "Leerer Ordner",
+  "en": "Empty folder",
+  "es": "Carpeta vacía",
+  "fr": "Dossier vide",
+  "ja": "空のフォルダ",
+  "ko": "빈 폴더",
+  "pt": "Pasta vazia",
+  "ru": "Пустая папка"
+ },
+ "书签视图": {
+  "de": "Lesezeichenansicht",
+  "en": "Bookmark view",
+  "es": "Vista de marcadores",
+  "fr": "Vue des favoris",
+  "ja": "ブックマーク表示",
+  "ko": "북마크 보기",
+  "pt": "Vista de favoritos",
+  "ru": "Вид закладок"
+ },
+ "宫格视图": {
+  "de": "Rasteransicht",
+  "en": "Grid view",
+  "es": "Vista en cuadrícula",
+  "fr": "Vue en grille",
+  "ja": "グリッド表示",
+  "ko": "그리드 보기",
+  "pt": "Vista em grade",
+  "ru": "Вид сеткой"
+ },
+ "文件夹视图": {
+  "de": "Ordneransicht",
+  "en": "Folder view",
+  "es": "Vista de carpetas",
+  "fr": "Vue en dossiers",
+  "ja": "フォルダ表示",
+  "ko": "폴더 보기",
+  "pt": "Vista de pastas",
+  "ru": "Вид папками"
+ },
+ "暂无内容": {
+  "de": "Noch leer",
+  "en": "Nothing here yet",
+  "es": "Aún no hay contenido",
+  "fr": "Rien pour le moment",
+  "ja": "まだ何もありません",
+  "ko": "아직 내용이 없습니다",
+  "pt": "Ainda nada aqui",
+  "ru": "Пока пусто"
  }
 }

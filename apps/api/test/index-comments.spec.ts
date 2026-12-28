@@ -110,7 +110,7 @@ describe('IndexAndComments migration', () => {
       expect(src).toContain('1736000000000-IndexAndComments');
       expect(src.indexOf('MonitorRetention1735900000000]')).toBe(-1);
       // 后续迁移接在本迁移之后，顺序不变（…AlertBindings → AgentDockerByCapability）
-      expect(src.indexOf('MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000]'))
+      expect(src.indexOf('MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000, FolderParent1737600000000]'))
         .toBeGreaterThan(-1);
     }
   });
@@ -134,7 +134,7 @@ describe('迁移定义与实体元数据逐列对账', () => {
       'servers.agent_docker_write', 'servers.agent_terminal',
       'alert_configs.server_global_enabled', 'alert_configs.service_global_enabled',
       'service_monitors.recent_checks', 'service_monitors.icon_url', 'service_monitors.is_public', 'service_monitors.hourly_checks', 'service_monitors.group_name', 'service_monitors.sort_order',
-      'folders.description', 'user_prefs.collapsed_group_ids', 'users.github_id', 'users.status_slug',
+      'folders.description', 'folders.parent_id', 'user_prefs.collapsed_group_ids', 'users.github_id', 'users.status_slug',
     ]);
     const COMMENT_OVERRIDES: Record<string, string> = {
       'servers.conn_type': '连接类型(agent反连/ssh/docker_tcp_tls/docker_socket)',

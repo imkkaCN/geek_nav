@@ -51,23 +51,39 @@ export default function SearchBox() {
       [i.title, i.description, i.url, i.lanUrl].some((v) => v?.toLowerCase().includes(q))
     const seen = new Set<string>()
     const out: Array<{ item: NavItem; group: string }> = []
+    // 递归任意层级：文件夹名命中带出其全部后代链接，结果标注完整路径好定位
+    const walkFolder = (folder: NavItem, groupName: string, path: string[], ancestorHit: boolean) => {
+      const here = [...path, folder.title]
+      const folderHit = ancestorHit || hit(folder)
+      for (const c of folder.children) {
+        if ((folderHit || hit(c)) && !seen.has(c.id)) {
+          seen.add(c.id)
+          out.push({ item: c, group: [groupName, ...here].join(' / ') })
+        }
+      }
+      for (const sub of folder.folders) walkFolder(sub, groupName, here, folderHit)
+    }
     for (const g of groups) {
       const groupHit = g.name.toLowerCase().includes(q)
       for (const i of g.items) {
-        const cands = i.type === 'folder'
-          ? (groupHit || hit(i) ? i.children : i.children.filter(hit))
-          : (groupHit || hit(i) ? [i] : [])
-        for (const c of cands) {
-          if (seen.has(c.id)) continue
-          seen.add(c.id)
-          out.push({ item: c, group: g.name })
+        if (i.type === 'folder') walkFolder(i, g.name, [], groupHit)
+        else if ((groupHit || hit(i)) && !seen.has(i.id)) {
+          seen.add(i.id)
+          out.push({ item: i, group: g.name })
         }
       }
     }
-    return out.slice(0, 8)
+    return out // 全部命中进滚动区，不再截断 8 条
   }, [groups, q])
 
   useEffect(() => { setSel(-1) }, [q])
+  // 键盘上下选择时把选中行滚进可视区（网页行固定底部，无需滚）
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (sel < 0 || sel >= results.length) return
+    listRef.current?.querySelector(`[data-search-idx="${sel}"]`)
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [sel, results.length])
 
   const hrefOf = (i: NavItem) =>
     linkMode === 'lan' ? i.lanUrl || i.url : i.url || i.lanUrl || ''
@@ -174,12 +190,16 @@ export default function SearchBox() {
         )}
         {open && (
           <div role="listbox" aria-label="搜索结果"
-            className="border-t border-border/70 p-2">
+            className="flex flex-col border-t border-border/70">
+            {/* 收藏结果滚动区：最大高度与原来 8 条时一致，超出滚动 */}
+            <div ref={listRef}
+              className="max-h-[min(460px,calc(100dvh-12vh-150px))] overflow-y-auto overscroll-contain p-2 pb-1 [scrollbar-width:thin]">
             {results.length > 0 ? (
               <>
                 <p className="px-3 pt-1 pb-1.5 text-[12px] font-semibold tracking-wide text-faint">收藏</p>
                 {results.map(({ item, group }, i) => (
                   <button key={item.id} type="button" role="option" aria-selected={sel === i}
+                    data-search-idx={i}
                     className={rowCls(sel === i)}
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setSel(i)}
@@ -199,7 +219,9 @@ export default function SearchBox() {
             ) : (
               <p className="px-3 py-2.5 text-[13.5px] text-muted-foreground">收藏里没有匹配的</p>
             )}
-            <div className="mt-1 border-t border-border/70 pt-1">
+            </div>
+            {/* 网页搜索固定底部，不随结果滚动 */}
+            <div className="shrink-0 border-t border-border/70 p-2 pt-1">
               <button type="button" role="option" aria-selected={sel === results.length}
                 className={rowCls(sel === results.length)}
                 onMouseDown={(e) => e.preventDefault()}

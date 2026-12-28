@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { EyeOff, Pencil, X } from 'lucide-react'
+import { ChevronRight, EyeOff, Folder as FolderIcon, FolderPlus, Link2, Pencil, X } from 'lucide-react'
 import type { NavGroup, NavItem } from '@/api/types'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
@@ -11,6 +11,8 @@ import { Hint } from '@/components/common/hint'
 import LinkCard from './LinkCard'
 import SortableWrap from './SortableWrap'
 import NavContextMenu from './NavContextMenu'
+import { canManage } from '@/utils/permissions'
+import { collectFolderLinks, countFolderLinks, countSubFolders } from '@/utils/folder-tree'
 
 export interface FolderCardProps {
   item: NavItem
@@ -26,6 +28,9 @@ export interface FolderCardProps {
   onRemoveChild?: (item: NavItem) => void
   onHideChild?: (item: NavItem) => void
   onEjectChild?: (folder: NavItem, item: NavItem) => void
+  /** 文件夹视图内新建子文件夹 / 在当前文件夹添加链接（编辑模式） */
+  onAddSubfolder?: (folder: NavItem, group?: NavGroup) => void
+  onAddLink?: (folder: NavItem, group?: NavGroup) => void
 }
 
 const badgeBtn = 'size-[22px] bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3'
@@ -34,6 +39,7 @@ export default function FolderCard({
   item, group, editMode = false, manageable = false, dragState = '',
   manageableChildIds = new Set(),
   onEdit, onRemove, onHide, onEditChild, onRemoveChild, onHideChild, onEjectChild,
+  onAddSubfolder, onAddLink,
 }: FolderCardProps) {
   const layout = useSettingsStore((s) => s.layout)
   const [open, setOpen] = useState(false)
@@ -52,20 +58,40 @@ export default function FolderCard({
       ? 'size-14 rounded-[15px] p-[5px] max-sm:size-11'
       : 'size-14 rounded-[15px] p-[5px] max-sm:size-[60px] max-sm:rounded-2xl'
 
+  // 文件夹视图导航栈（存 id 路径，数据刷新后按 id 重新解析节点，不拿旧对象）
+  const [pathIds, setPathIds] = useState<string[]>([])
+  const resolvePath = (): NavItem[] => {
+    const nodes: NavItem[] = [item]
+    let cur = item
+    for (const id of pathIds) {
+      const next = cur.folders.find((f) => f.id === id)
+      if (!next) break
+      nodes.push(next); cur = next
+    }
+    return nodes
+  }
+  const path = resolvePath()
+  const current = path[path.length - 1]
+  const currentManageable = canManage(current, user)
+  const totalLinks = countFolderLinks(item)
+  const totalSubs = countSubFolders(item)
+  const previewLinks = collectFolderLinks(item).slice(0, 9)
+
   return (
     <div className="h-full min-w-0" data-manageable={manageable ? 1 : 0}>
       <Button type="button" variant="ghost" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
-        onClick={() => setOpen(true)} onDragStart={(e) => e.preventDefault()}
-        aria-label={`文件夹 ${item.title}，${item.children.length} 个链接`}
+        onClick={() => { setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
+        aria-label={`文件夹 ${item.title}，${totalLinks} 个链接，${totalSubs} 个子文件夹`}
         className={`nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[11px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
         {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐 */}
         <span className={`grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
-          {item.children.length ? (
+          {previewLinks.length || item.folders.length ? (
             Array.from({ length: 9 }, (_, i) => {
-              const c = item.children[i]
+              const c = previewLinks[i]
               return (
-                <span key={c?.id ?? `empty-${i}`} className="relative min-h-0 min-w-0 overflow-hidden rounded-[5px]">
-                  {c && <ItemIcon title={c.title} icon={c.icon} url={c.url} fill />}
+                <span key={c?.id ?? `empty-${i}`} className="relative grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-[5px] text-faint">
+                  {c ? <ItemIcon title={c.title} icon={c.icon} url={c.url} fill />
+                    : i === previewLinks.length && item.folders.length ? <FolderIcon className="size-3.5" /> : null}
                 </span>
               )
             })
@@ -81,11 +107,9 @@ export default function FolderCard({
               {item.title}
             </span>
           </span>
-          {item.description && (
-            <span data-no-i18n className={`max-w-full truncate text-[13.5px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
-              {item.description}
-            </span>
-          )}
+          <span data-no-i18n className={`max-w-full truncate text-[13.5px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
+            {item.description || `${totalLinks} 个链接${totalSubs ? ` · ${totalSubs} 个文件夹` : ''}`}
+          </span>
         </span>
         {editMode && (manageable || showHide) && (
           <span className="edit-badge absolute top-1.5 right-1.5 z-[2] flex gap-[5px]">
@@ -117,33 +141,102 @@ export default function FolderCard({
         )}
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPathIds([]) }}>
         <DialogContent closeOnOutside className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
-          aria-label={item.title}>
-          <DialogTitle data-no-i18n className="text-[17px]">{item.title}</DialogTitle>
-          <DialogDescription className={editMode || item.description ? 'text-[13.5px]' : 'sr-only'}>
-            {editMode
-              ? '编辑模式：拖动排序，可编辑、移出或删除文件夹内链接'
-              : item.description || `${item.title} 文件夹`}
+          aria-label={current.title}>
+          {/* 面包屑：分组 / 根文件夹 / … / 当前文件夹，点任意一层返回 */}
+          <nav aria-label="文件夹路径" className="flex min-w-0 flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+            {group && <span data-no-i18n className="truncate">{group.name}</span>}
+            {path.map((node, i) => (
+              <span key={node.id} className="flex min-w-0 items-center gap-1">
+                <ChevronRight className="size-3.5 shrink-0 text-faint" />
+                <Button type="button" variant="ghost" size="sm" data-folder-crumb={node.id}
+                  aria-current={i === path.length - 1 ? 'page' : undefined}
+                  className={`h-7 max-w-[180px] truncate px-1.5 text-[13px] ${i === path.length - 1 ? 'font-semibold text-foreground' : ''}`}
+                  onClick={() => setPathIds(path.slice(1, i + 1).map((n) => n.id))}>
+                  <span data-no-i18n className="truncate">{node.title}</span>
+                </Button>
+              </span>
+            ))}
+          </nav>
+          <DialogTitle data-no-i18n className="text-[17px]">{current.title}</DialogTitle>
+          <DialogDescription className="text-[13.5px]">
+            {current.description
+              || `${countFolderLinks(current)} 个链接${countSubFolders(current) ? ` · ${countSubFolders(current)} 个子文件夹` : ''}`}
+            {editMode ? '；编辑模式可新建子文件夹、添加链接、拖动排序' : ''}
           </DialogDescription>
-          {item.children.length ? (
+          {editMode && currentManageable && (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline" data-add-subfolder
+                onClick={() => onAddSubfolder?.(current, group)}>
+                <FolderPlus />新建子文件夹
+              </Button>
+              <Button type="button" size="sm" variant="outline" data-add-folder-link
+                onClick={() => onAddLink?.(current, group)}>
+                <Link2 />添加链接
+              </Button>
+              <Button type="button" size="sm" variant="ghost"
+                onClick={() => onEdit?.(current)}>
+                <Pencil />编辑此文件夹
+              </Button>
+            </div>
+          )}
+          {current.folders.length || current.children.length ? (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2.5 max-sm:grid-cols-4 max-sm:gap-2">
-              {item.children.map((c, idx) => (
+              {current.folders.map((sub) => {
+                const subManageable = canManage(sub, user)
+                const subLinks = countFolderLinks(sub)
+                return (
+                  <div key={sub.id} className="relative">
+                    <Button type="button" variant="ghost" data-subfolder-id={sub.id}
+                      aria-label={`子文件夹 ${sub.title}，${subLinks} 个链接`}
+                      onClick={() => setPathIds([...path.slice(1).map((n) => n.id), sub.id])}
+                      className="nav-card-surface flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-3 text-center font-normal whitespace-normal text-foreground hover:bg-transparent">
+                      {sub.icon
+                        ? <img src={sub.icon} alt="" className="size-10 rounded-xl object-cover" />
+                        : <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-muted-foreground"><FolderIcon className="size-5" /></span>}
+                      <span data-no-i18n className="w-full truncate text-[13.5px] font-medium">{sub.title}</span>
+                      <span className="text-[12px] text-faint">
+                        {subLinks} 个链接{countSubFolders(sub) ? ` · ${countSubFolders(sub)} 个文件夹` : ''}
+                      </span>
+                    </Button>
+                    {editMode && subManageable && (
+                      <span className="edit-badge absolute top-1 right-1 z-[2] flex gap-[2px]">
+                        <Hint label="编辑子文件夹">
+                          <Button type="button" variant="ghost" size="icon-xs" className={badgeBtn} aria-label="编辑子文件夹"
+                            onClick={(e) => { e.stopPropagation(); onEdit?.(sub) }}>
+                            <Pencil strokeWidth={2.2} />
+                          </Button>
+                        </Hint>
+                        <Hint label="解散子文件夹（链接与下级文件夹保留）">
+                          <Button type="button" variant="ghost" size="icon-xs" className={`${badgeBtn} hover:text-bad`} aria-label="解散子文件夹"
+                            onClick={(e) => { e.stopPropagation(); onRemove?.(sub) }}>
+                            <X strokeWidth={2.4} />
+                          </Button>
+                        </Hint>
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+              {current.children.map((c, idx) => (
                 <SortableWrap key={c.id} id={`child-${c.id}`} index={idx}
-                  group={`folder-${item.id}`} type="folder-child"
-                  disabledDrag={!editMode || !manageableChildIds.has(c.id)}>
-                  <NavContextMenu target={group ? { kind: 'child', item: c, folder: item, group } : { kind: 'blank-page' }}>
+                  group={`folder-${current.id}`} type="folder-child"
+                  disabledDrag={!editMode || !canManage(c, user)}>
+                  <NavContextMenu target={group ? { kind: 'child', item: c, folder: current, group } : { kind: 'blank-page' }}>
                   <LinkCard item={c} inFolder editMode={editMode}
-                    manageable={manageableChildIds.has(c.id)}
+                    manageable={canManage(c, user)}
                     onEdit={onEditChild} onRemove={onRemoveChild} onHide={onHideChild}
-                    onEject={(child) => onEjectChild?.(item, child)} />
+                    onEject={(child) => onEjectChild?.(current, child)} />
                   </NavContextMenu>
                 </SortableWrap>
               ))}
             </div>
           ) : (
             <p className="py-3 text-[13.5px] text-muted-foreground">
-              文件夹是空的，编辑模式下把链接拖到文件夹卡片上停留即可放入。
+              这是空文件夹。{editMode && currentManageable
+                ? '点上方「新建子文件夹」或「添加链接」往里放内容。'
+                : '进入编辑模式后可往里添加子文件夹或链接。'}
             </p>
           )}
         </DialogContent>

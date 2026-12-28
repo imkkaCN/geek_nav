@@ -6,6 +6,8 @@ import type { UserPrefs } from '@/api/personal'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type LayoutMode = 'comfortable' | 'compact' | 'list'
+/** 主页书签视图：宫格（原卡片）/ 文件夹（竖排列表，文件夹行内展开） */
+export type HomeView = 'grid' | 'folder'
 export type LinkMode = 'lan' | 'wan'
 export type PageView = 'card' | 'list'
 export type Locale = 'zh' | 'en' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'pt' | 'ru'
@@ -67,7 +69,7 @@ function cacheSiteMeta(meta: Record<string, string>) {
   } catch { /* 缓存失败不影响渲染 */ }
 }
 interface Persisted {
-  theme: ThemeMode; layout: LayoutMode; linkMode: LinkMode
+  theme: ThemeMode; layout: LayoutMode; homeView: HomeView; linkMode: LinkMode
   features: Record<FeatureKey, boolean>; engine: string
   wallpaper: WallpaperKind; wallpaperUrl: string | null
   dockerView: PageView; monitorView: PageView; locale: LocaleMode
@@ -76,7 +78,7 @@ interface Persisted {
   homeHero: Record<HomeHeroKey, boolean>
 }
 const defaults: Persisted = {
-  theme: 'dark', layout: 'comfortable', linkMode: 'lan', engine: 'google',
+  theme: 'dark', layout: 'comfortable', homeView: 'grid', linkMode: 'lan', engine: 'google',
   wallpaper: 'aurora', wallpaperUrl: null, dockerView: 'card', monitorView: 'card', locale: 'system', collapsedGroupIds: [],
   features: { docker: true, monitor: true, prompts: true, skills: true, notes: true, todos: true, terminal: false },
   homeSections: { pins: true, recent: true, frequent: true },
@@ -85,7 +87,7 @@ const defaults: Persisted = {
 function load(): Persisted {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || '{}') as Partial<Persisted>
-    return { ...defaults, ...raw, features: { ...defaults.features, ...(raw.features || {}) },
+    return { ...defaults, ...raw, homeView: raw.homeView === 'folder' ? 'folder' : 'grid', features: { ...defaults.features, ...(raw.features || {}) },
       homeSections: { ...defaults.homeSections, ...(raw.homeSections || {}) },
       homeHero: { ...defaults.homeHero, ...(raw.homeHero || {}) },
       collapsedGroupIds: Array.isArray(raw.collapsedGroupIds)
@@ -197,7 +199,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       applyTheme(s.theme)
       applyWallpaper(s.wallpaper, s.wallpaperUrl)
       localStorage.setItem(KEY, JSON.stringify({
-        theme: s.theme, layout: s.layout, linkMode: s.linkMode,
+        theme: s.theme, layout: s.layout, homeView: s.homeView, linkMode: s.linkMode,
         features: s.features, engine: s.engine,
         wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView, locale: s.locale,
