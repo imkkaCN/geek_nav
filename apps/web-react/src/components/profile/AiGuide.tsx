@@ -1,6 +1,6 @@
 'use client'
 // AI 接入使用指南：教用户怎么和 AI 工具说话，不假设用户懂 API。
-// 精简版：默认只露三步卡片 + 话术卡片网格，技巧/安全/FAQ 手风琴折叠。
+// 精简版：默认只露三种方式卡片 + 话术卡片网格，技巧/安全/FAQ 手风琴折叠。
 // 内容与 docs/ai-guide.md 同步维护。
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ClipboardPaste, KeyRound, Sparkles } from 'lucide-react'
@@ -120,10 +120,10 @@ const FAQ: Array<{ q: string; a: ReactNode }> = [
 
 
 // 三类人三种路，先对号入座再动手
-const STEPS = [
-  { icon: ClipboardPaste, title: '聊天 AI · 粘贴导入', desc: '豆包等装不了 Skill、调不了 API。复制话术给它整理，复制回来粘贴确认。免费，不用令牌。', action: '去粘贴导入', to: 'paste' as AiSection },
-  { icon: Sparkles, title: '内置助手 · 填模型 Key', desc: '不想来回复制：在站内填自己的模型 Key，助手直接帮你整理。', action: '去用助手', to: 'assistant' as AiSection },
-  { icon: KeyRound, title: 'AI 工具 · 令牌 / Skill', desc: '能操作电脑、调 API 的工具：建令牌，复制文档或装 Skill，它直接读写。', action: '去建令牌', to: 'tokens' as AiSection },
+const WAYS = [
+  { icon: ClipboardPaste, title: '聊天 AI · 粘贴导入', fit: '适合：只用豆包等聊天 App', desc: '装不了 Skill、调不了 API。复制话术给它整理，复制回来粘贴确认。免费，不用令牌。', action: '去粘贴导入', to: 'paste' as AiSection },
+  { icon: Sparkles, title: '内置助手 · 填模型 Key', fit: '适合：想站内直接对话', desc: '不想来回复制：在站内填自己的模型 Key，助手直接帮你整理。', action: '去用助手', to: 'assistant' as AiSection },
+  { icon: KeyRound, title: 'AI 工具 · 令牌 / Skill', fit: '适合：用 Muse / Trae 等工具', desc: '能操作电脑、调 API 的工具：建令牌，复制文档或装 Skill，它直接读写。', action: '去建令牌', to: 'tokens' as AiSection },
 ]
 
 function ExampleCard({ title, when, text }: { title: string; when: string; text: string }) {
@@ -152,15 +152,17 @@ function ExampleCard({ title, when, text }: { title: string; when: string; text:
 export default function AiGuide({ onNavigate }: { onNavigate: (s: AiSection) => void }) {
   return (
     <div className="flex min-w-0 flex-col gap-8 text-[13.5px]">
-      {/* 三类人三种路 */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {STEPS.map((s, i) => (
+      {/* 三种并列方式，选一种 */}
+      <section className="flex flex-col gap-3">
+        <p className="font-medium">三种方式，选一种适合你的<span className="ml-2 text-[12.5px] font-normal text-muted-foreground">不是步骤，不用都做</span></p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {WAYS.map((s) => (
           <div key={s.title} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
             <div className="flex items-center gap-2.5">
-              <span className="ai-step-num grid size-6 shrink-0 place-items-center rounded-md text-[13px] font-semibold">{i + 1}</span>
               <s.icon className="size-4 text-muted-foreground" />
               <p className="font-semibold">{s.title}</p>
             </div>
+            <p className="text-[12.5px] font-medium">{s.fit}</p>
             <p className="text-[12.5px] leading-relaxed text-muted-foreground">{s.desc}</p>
             {s.to && (
               <Button variant="outline" size="sm" className="mt-auto self-start" onClick={() => onNavigate(s.to!)}>
@@ -169,7 +171,8 @@ export default function AiGuide({ onNavigate }: { onNavigate: (s: AiSection) => 
             )}
           </div>
         ))}
-      </div>
+        </div>
+      </section>
 
       {/* 话术卡片：默认只露标题+一句场景，全文点开看 */}
       <section className="flex flex-col gap-3">

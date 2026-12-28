@@ -89,7 +89,7 @@ export default function AiAccessDialog({ open, onClose }: { open: boolean; onClo
               <ApiDocs part="docs" />
             </div>
             <div className={section === 'skill' ? '' : 'hidden'}>
-              <ApiDocs part="skill" />
+              <ApiDocs part="skill" onGoTokens={() => setSection('tokens')} />
             </div>
             <div className={section === 'snapshots' ? '' : 'hidden'}>
               <SnapshotManager />

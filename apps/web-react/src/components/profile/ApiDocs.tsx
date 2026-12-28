@@ -2,7 +2,9 @@
 // 个人内容 API 文档 + 可复制的 AI 工具指令（完整文档+指令合一，粘贴给任何 AI 工具、
 // 带上令牌就能直接调，不用再查链接）。内容与后端实现保持一致；基地址用当前站点
 // origin 动态填，刚创建令牌时复制版带真实令牌。
-import { BookOpen } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { BookOpen, KeyRound } from 'lucide-react'
+import { apiTokensApi } from '@/api/content'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/common/CopyButton'
@@ -358,8 +360,15 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
  * API 文档 / Skill 安装区。part=docs：一键复制完整文档 + 文档展开区；
  * part=skill：下载 Skill + 一句话让 AI 自己装；part=all：全部（兼容旧用法）。
  */
-export default function ApiDocs({ part = 'all' }: { part?: 'docs' | 'skill' | 'all' }) {
+export default function ApiDocs({ part = 'all', onGoTokens }: { part?: 'docs' | 'skill' | 'all'; onGoTokens?: () => void }) {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  const [tokenCount, setTokenCount] = useState<number | null>(null)
+  useEffect(() => {
+    if (part === 'docs') return
+    apiTokensApi.list().then((t) => setTokenCount(t.length)).catch(() => setTokenCount(null))
+  }, [part])
+  const instruction = buildSkillInstallInstruction(origin)
+  const [beforePh, afterPh] = instruction.split(TOKEN_PLACEHOLDER)
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-5">
       {part !== 'skill' && (
@@ -373,29 +382,56 @@ export default function ApiDocs({ part = 'all' }: { part?: 'docs' | 'skill' | 'a
         </div>
       )}
       {part !== 'docs' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
-            <p className="text-[14px] font-medium">一句话让 AI 自己装</p>
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-              粘贴到 AI 对话框，它自己下载安装。适合电脑上的 AI 工具。
-            </p>
-            <CopyButton variant="outline" size="lg" className="ai-accent-btn mt-auto" label="复制一句话"
-              getText={() => buildSkillInstallInstruction(origin)}
-              okMsg="已复制，把令牌占位符换成你的令牌后发给 AI"
-              fallbackTitle="复制一句话给 AI" />
+        <div className="flex flex-col gap-3">
+          <div className="rounded-lg border border-border bg-surface p-5">
+            <p className="text-[14px] font-medium">装 Skill 需要一枚令牌（给 AI 的钥匙），两步搞定</p>
+            <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-[13px] leading-relaxed text-muted-foreground">
+              <li>
+                先创建令牌：
+                {tokenCount === 0 && '你还没有令牌，点右边按钮去建一枚；'}
+                {tokenCount !== null && tokenCount > 0 && `你已有 ${tokenCount} 枚令牌，但明文只在创建时显示一次，忘了就新建一枚；`}
+                {tokenCount === null && ''}
+                创建后弹窗里可直接复制「含令牌的一句话」，粘贴给 AI 就能装。
+              </li>
+              <li>或下载 Skill 后自己设环境变量（见下方各系统方法），令牌填到 <code className="font-mono">GEEKNAV_TOKEN</code>。</li>
+            </ol>
+            {onGoTokens && (
+              <Button variant="outline" size="lg" className="ai-accent-btn mt-3" onClick={onGoTokens}>
+                <KeyRound className="size-4" />去创建令牌
+              </Button>
+            )}
           </div>
-          <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
-            <p className="text-[14px] font-medium">下载 zip 自己装</p>
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-              解压到 AI 工具的 skills 目录，再配两个环境变量：
-              <code className="font-mono"> GEEKNAV_BASE_URL</code> 和 <code className="font-mono">GEEKNAV_TOKEN</code>。
-            </p>
-            <Button variant="outline" size="lg" className="mt-auto" asChild>
-              <a href="/api/downloads/geeknav-skill.zip" download="geeknav-skill.zip">下载 Skill</a>
-            </Button>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
+              <p className="text-[14px] font-medium">一句话让 AI 自己装</p>
+              <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+                粘贴到 AI 对话框，它自己下载安装。适合电脑上的 AI 工具。下面这句不含令牌，
+                高亮处要换成你的令牌；想省事就按上面第 1 步复制含令牌版。
+              </p>
+              <p className="max-h-28 w-full overflow-y-auto rounded-md border border-border bg-surface-2 p-3 text-[12px] leading-relaxed break-all text-muted-foreground">
+                {beforePh}<mark className="rounded-sm bg-amber-400/30 px-0.5 font-mono text-foreground">{TOKEN_PLACEHOLDER}</mark>{afterPh}
+              </p>
+              <CopyButton variant="outline" size="lg" className="ai-accent-btn mt-auto" label="复制一句话（需自己填令牌）"
+                getText={() => buildSkillInstallInstruction(origin)}
+                okMsg="已复制，记得把高亮占位符换成你的令牌再发给 AI"
+                fallbackTitle="复制一句话给 AI（需自己填令牌）" />
+            </div>
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
+              <p className="text-[14px] font-medium">下载 zip 自己装</p>
+              <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+                解压到 AI 工具的 skills 目录，再设两个环境变量：
+              </p>
+              <ul className="flex flex-col gap-1.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                <li>macOS / Linux（终端）：<code className="font-mono break-all">export GEEKNAV_BASE_URL={origin}</code>、<code className="font-mono break-all">export GEEKNAV_TOKEN=你的令牌</code>（写进 ~/.zshrc 或 ~/.bashrc 长期生效）</li>
+                <li>Windows PowerShell：<code className="font-mono break-all">$env:GEEKNAV_BASE_URL="{origin}"</code>、<code className="font-mono break-all">$env:GEEKNAV_TOKEN="你的令牌"</code>（长期生效用系统「环境变量」设置）</li>
+              </ul>
+              <Button variant="outline" size="lg" className="mt-auto" asChild>
+                <a href="/api/downloads/geeknav-skill.zip" download="geeknav-skill.zip">下载 Skill</a>
+              </Button>
+            </div>
           </div>
-          <p className="text-[12.5px] text-muted-foreground sm:col-span-2">
-            装好后丢一堆链接给它，说「整理放进 nav」就行。令牌只放环境变量。
+          <p className="text-[12.5px] text-muted-foreground">
+            装好后丢一堆链接给它，说「整理放进 nav」就行。令牌只放环境变量，不要写进文件。
           </p>
         </div>
       )}
