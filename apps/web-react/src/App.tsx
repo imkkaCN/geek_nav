@@ -56,6 +56,26 @@ function Shell() {
     ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
     : theme
 
+  // 壁纸动画降耗：滚动中/页面不可见时暂停（index.css body.wallpaper-paused）
+  useEffect(() => {
+    let timer: number | undefined
+    const pause = () => document.body.classList.add('wallpaper-paused')
+    const resume = () => { if (!document.hidden) document.body.classList.remove('wallpaper-paused') }
+    const onScroll = () => {
+      pause()
+      window.clearTimeout(timer)
+      timer = window.setTimeout(resume, 180)
+    }
+    const onVisibility = () => { if (document.hidden) pause(); else resume() }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.clearTimeout(timer)
+      document.body.classList.remove('wallpaper-paused')
+    }
+  }, [])
   useEffect(() => {
     void useAuthStore.getState().refresh() // 首帧用缓存渲染，后台校准登录态
     void authApi.fetchProviders() // 预热登录方式缓存，点登录不闪中间态

@@ -88,7 +88,7 @@ export default function AppHeader() {
 
   // 开启/弹框关闭/引导结束 -> 延迟收起；关闭功能 -> 常显
   useEffect(() => {
-    if (!autoHide) { setBarVisible(true); document.body.classList.remove('nav-hidden'); return }
+    if (!autoHide) { setBarVisible(true); return }
     if (overlayOpen || tourPhase !== 'idle') { setBarVisible(true); clearHide(); return }
     scheduleHide(900)
     return clearHide
@@ -100,11 +100,15 @@ export default function AppHeader() {
     if (autoHide && tourPhase === 'idle') showBar(1500)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname])
-  // 收起时页面上提不占位（index.css body.nav-hidden）；隐藏后顶栏不可聚焦
+  // 自动隐藏开启时主体顶部空间固定收小（index.css body.nav-autohide），
+  // 顶栏悬浮覆盖、显隐只动 transform，主体布局不动、无两段跳动；
+  // 隐藏后顶栏不可聚焦
   useEffect(() => {
-    document.body.classList.toggle('nav-hidden', autoHide && !barShown)
+    document.body.classList.toggle('nav-autohide', autoHide)
+    return () => document.body.classList.remove('nav-autohide')
+  }, [autoHide])
+  useEffect(() => {
     if (headerRef.current) (headerRef.current as HTMLElement & { inert: boolean }).inert = autoHide && !barShown
-    return () => document.body.classList.remove('nav-hidden')
   }, [autoHide, barShown])
 
   useEffect(() => {
@@ -114,8 +118,7 @@ export default function AppHeader() {
     let touchX = 0
     const coarse = () => matchMedia('(pointer: coarse)').matches || window.innerWidth < 768
     const onMouseMove = (e: MouseEvent) => {
-      if (e.clientY <= 10) showBar() // PC 鼠标到顶边滑出
-      else if (e.clientY > 84 && barVisible && !overlayOpen) scheduleHide(500)
+      if (e.clientY <= 10) showBar() // PC 鼠标到顶边滑出；收起走 mouseleave 计时
     }
     const onScroll = () => {
       const y = window.scrollY
@@ -188,7 +191,7 @@ export default function AppHeader() {
       onMouseEnter={() => { if (autoHide) showBar() }}
       onMouseLeave={() => { if (autoHide && !overlayOpen) scheduleHide(600) }}
       onFocus={() => { if (autoHide) showBar() }}
-      className={`fixed inset-x-0 top-0 z-50 border-b border-border bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[transform,opacity] duration-300 [transition-timing-function:cubic-bezier(.32,.72,.24,1)] motion-reduce:transition-none ${barShown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
+      className={`fixed inset-x-0 top-0 z-50 border-b border-border bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[translate,transform,opacity] duration-[240ms] ease-out motion-reduce:transition-none ${barShown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
       <nav aria-label="主导航"
         className="mx-auto flex h-14 w-full max-w-[1220px] items-center gap-2 px-4 max-md:gap-0.5 max-md:px-2">
         <Button type="button" variant="ghost" size="icon" aria-label={t('openMenu')} aria-expanded={drawerOpen}

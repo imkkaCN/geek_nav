@@ -56,7 +56,7 @@ export default function LinkCard({
       data-manageable={manageable ? 1 : 0}
       onClick={(e) => { if (editMode) e.preventDefault() }}
       onDragStart={(e) => e.preventDefault()}
-      className={`nav-card-surface relative flex min-w-0 items-center gap-[11px] overflow-hidden transition-[transform,border-color,background] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-brand/55 hover:bg-card-hover max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+      className={`nav-card-surface relative flex min-w-0 items-center gap-[11px] overflow-hidden transition-[translate,transform,border-color,background] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-brand/55 hover:bg-card-hover max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
       <ItemIcon title={item.title} icon={item.icon} url={item.url} size={layout === 'compact' ? 38 : 46} />
       <span className={`flex min-w-0 flex-col gap-0.5 max-sm:w-full max-sm:items-center ${layout === 'list' ? 'max-sm:w-auto max-sm:items-start' : ''}`}>
         <span className={`flex min-w-0 items-center gap-2 max-sm:max-w-full max-sm:justify-center ${layout === 'list' ? 'max-sm:justify-start' : ''}`}>

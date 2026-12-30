@@ -3,6 +3,7 @@ import * as authApi from '@/api/auth'
 import * as personalApi from '@/api/personal'
 import type { FeatureKey as ApiFeatureKey } from '@/api/auth'
 import type { UserPrefs } from '@/api/personal'
+import { loadLocalWallpaper } from '@/lib/local-wallpaper'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type LayoutMode = 'comfortable' | 'compact' | 'list'
@@ -24,7 +25,8 @@ export function htmlLang(mode: LocaleMode): string {
   const hit = (Object.keys(HTML_LANG) as Locale[]).find((l) => lang.startsWith(l))
   return HTML_LANG[hit ?? 'en']
 }
-export type WallpaperKind = UserPrefs['wallpaper']
+/** custom-local：访客上传，只存本浏览器 IndexedDB，不入库不同步 */
+export type WallpaperKind = UserPrefs['wallpaper'] | 'custom-local'
 export type FeatureKey = ApiFeatureKey
 export type HomeSectionKey = 'pins' | 'recent' | 'frequent'
 export type HomeHeroKey = 'greeting' | 'subtitle' | 'hitokoto'
@@ -176,10 +178,11 @@ function applyWallpaper(wallpaper: WallpaperKind, wallpaperUrl: string | null) {
     document.documentElement.dataset.wallpaper = 'retro'
     document.documentElement.dataset.retroColor = wallpaper.slice(6)
   } else {
-    document.documentElement.dataset.wallpaper = wallpaper
+    // custom-local 复用 custom 的 CSS（--wallpaper-image 承载 dataURL）
+    document.documentElement.dataset.wallpaper = wallpaper === 'custom-local' ? 'custom' : wallpaper
     delete document.documentElement.dataset.retroColor
   }
-  if (wallpaper === 'custom' && wallpaperUrl)
+  if ((wallpaper === 'custom' || wallpaper === 'custom-local') && wallpaperUrl)
     document.documentElement.style.setProperty('--wallpaper-image', `url("${wallpaperUrl}")`)
   else document.documentElement.style.removeProperty('--wallpaper-image')
 }
@@ -242,6 +245,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   document.documentElement.lang = htmlLang(init.locale)
   applyTheme(init.theme)
   applyWallpaper(init.wallpaper, init.wallpaperUrl)
+  if (init.wallpaper === 'custom-local') {
+    // 访客本地壁纸在 IndexedDB，异步取回后套用；取不到（已清缓存）退回极光
+    void loadLocalWallpaper().then((url) => {
+      if (get().wallpaper !== 'custom-local') return
+      if (url) get().update({ wallpaperUrl: url })
+      else get().update({ wallpaper: 'aurora', wallpaperUrl: null })
+    }).catch(() => undefined)
+  }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (get().theme === 'system') applyTheme('system')
   })
@@ -255,7 +266,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         theme: s.theme,
         layout: s.layout === 'comfortable' ? 'cozy' : s.layout,
         linkMode: s.linkMode, searchEngine: s.engine,
-        wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
+        // custom-local 是访客本地壁纸，永不入库同步
+        ...(s.wallpaper === 'custom-local' ? {} : { wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl }),
         dockerView: s.dockerView, monitorView: s.monitorView,
         collapsedGroupIds: s.collapsedGroupIds,
         showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess,
@@ -297,7 +309,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       localStorage.setItem(KEY, JSON.stringify({
         theme: s.theme, layout: s.layout, homeView: s.homeView, linkMode: s.linkMode,
         features: s.features, engine: s.engine,
-        wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
+        // custom-local 的 dataURL 在 IndexedDB，设置 JSON 只记种类
+        wallpaper: s.wallpaper, wallpaperUrl: s.wallpaper === 'custom-local' ? null : s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView, locale: s.locale,
         collapsedGroupIds: s.collapsedGroupIds, homeSections: s.homeSections, homeHero: s.homeHero,
         showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess,

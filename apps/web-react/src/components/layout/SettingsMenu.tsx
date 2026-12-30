@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { ChevronRight, X } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronRight, Trash2, Upload, X } from 'lucide-react'
+import { compressWallpaper, deleteLocalWallpaper, saveLocalWallpaper } from '@/lib/local-wallpaper'
 import {
   matchPreset, useSettingsStore, type FeatureKey, type PresetName, type ThemeMode, type WallpaperKind,
 } from '@/stores/settings'
@@ -51,6 +52,38 @@ function Row({ label, children }: { label: React.ReactNode; children: React.Reac
     <div className="flex min-h-[40px] items-center justify-between gap-3">
       <span className="shrink-0 text-[13.5px]">{label}</span>
       {children}
+    </div>
+  )
+}
+
+type SectionKey = 'preset' | 'wallpaper' | 'home' | 'features'
+
+/** 手风琴行：默认收起成一行（左标签、右当前值 + >），点开平滑展开；一次只开一个 */
+function AccordionRow({ label, value, open, onToggle, children }: {
+  label: React.ReactNode
+  value: React.ReactNode
+  open: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={onToggle}
+        className="flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[9px] px-1 text-left transition-colors hover:bg-surface-2/60">
+        <span className="shrink-0 text-[13.5px]">{label}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+          {value}
+          <ChevronRight size={14} aria-hidden
+            className={`shrink-0 text-faint transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
+        </span>
+      </button>
+      <div aria-hidden={!open}
+        className={`grid transition-[grid-template-rows,visibility] duration-300 ease-out motion-reduce:transition-none ${
+          open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}>
+        <div className="min-h-0 overflow-hidden">
+          <div className="px-1 pt-1 pb-2">{children}</div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -124,24 +157,50 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
   async function uploadWallpaper(file: File | undefined) {
     if (!file) return
     try {
-      const { wallpaperUrl } = await personalApi.uploadWallpaper(file)
-      s.setWallpaper('custom', wallpaperUrl)
+      if (isLoggedIn) {
+        const { wallpaperUrl } = await personalApi.uploadWallpaper(file)
+        s.setWallpaper('custom', wallpaperUrl)
+      } else {
+        // 访客：压缩后静默存本浏览器，不入库
+        const dataUrl = await compressWallpaper(file)
+        await saveLocalWallpaper(dataUrl)
+        s.setWallpaper('custom-local', dataUrl)
+      }
       toast('壁纸已更新')
     } catch (err) { toast(errMsg(err, '壁纸上传失败'), 'error') }
   }
+  async function removeCustomWallpaper() {
+    try {
+      if (s.wallpaper === 'custom-local') await deleteLocalWallpaper()
+      else if (isLoggedIn) await personalApi.deleteWallpaper()
+      s.setWallpaper('aurora', null)
+      toast('已删除自定义壁纸')
+    } catch (err) { toast(errMsg(err, '删除失败'), 'error') }
+  }
 
-  // 「跟随」显示当前解析结果（跟随·深色/浅色），系统切换时实时更新，避免以为没生效
-  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
-  useEffect(() => {
-    const mq = matchMedia('(prefers-color-scheme: dark)')
-    const on = () => setSystemDark(mq.matches)
-    on(); mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
   const curLocale = LOCALES.find((l) => l.v === resolveLocale(s.locale))
   const isRetro = s.wallpaper.startsWith('retro-')
   const retroColor = (isRetro ? s.wallpaper.slice(6) : 'mustard') as RetroColor
   const currentPreset = matchPreset(s)
+  // 手风琴：一次只展开一个，默认全收起，面板保持紧凑
+  const [openSection, setOpenSection] = useState<SectionKey | null>(null)
+  const toggleSection = (key: SectionKey) => setOpenSection((cur) => (cur === key ? null : key))
+  const presetLabel = currentPreset === 'pure' ? t('presetPure')
+    : currentPreset === 'content' ? t('presetContent')
+      : currentPreset === 'full' ? t('presetFull') : t('custom')
+  const curWallpaper = wallpapers.find((w) => (isRetro ? w.v === 'retro-mustard' : w.v === s.wallpaper))
+  const isCustom = s.wallpaper === 'custom' || s.wallpaper === 'custom-local'
+  const wallpaperLabel = isCustom ? '自定义' : (curWallpaper?.l ?? s.wallpaper)
+  const wallpaperPreview = isCustom
+    ? (s.wallpaperUrl ? `url("${s.wallpaperUrl}") center / cover no-repeat`
+      : 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)')
+    : isRetro
+      ? `radial-gradient(rgba(0,0,0,.35) 22%,transparent 24%) 0 0/6px 6px,${retroColors.find((c) => c.v === retroColor)?.dot ?? '#b3940f'}`
+      : curWallpaper?.preview
+  const homeOnCount = [s.showSearch, s.homeHero.greeting, s.homeHero.subtitle, s.homeHero.hitokoto,
+    s.homeSections.pins, s.homeSections.recent, s.homeSections.frequent].filter(Boolean).length
+  const featureOnCount = Object.values(s.features).filter(Boolean).length
+  const featureTotal = Object.keys(featureLabels).length
   async function applyPreset(name: PresetName) {
     const labels: Record<PresetName, string> = {
       pure: t('presetPure'), content: t('presetContent'), full: t('presetFull'), default: t('presetDefault'),
@@ -151,8 +210,7 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
       toast(name === 'default' ? labels.default : `${t('presetApplied')}${labels[name]}`)
     } catch (e) { toast(errMsg(e, '预设保存失败'), 'error') }
   }
-  const sectionCls = 'border-t border-border/70 pt-2.5 mt-1.5 first:border-t-0 first:pt-0 first:mt-0'
-  const titleCls = 'py-1 text-[13.5px] font-medium'
+  const dividerCls = 'border-t border-border/70'
 
   return (
     <div aria-label={t('settings')} className="text-left">
@@ -164,13 +222,13 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
 
-      <section className={sectionCls}>
-        <div className="flex items-center justify-between">
-          <h3 className={titleCls}>{t('preset')}</h3>
+      <AccordionRow label={t('preset')} value={<span className="truncate">{presetLabel}</span>}
+        open={openSection === 'preset'} onToggle={() => toggleSection('preset')}>
+        <div className="flex justify-end pb-1">
           <button type="button" className="text-[11.5px] text-faint transition-colors hover:text-foreground"
             onClick={() => void applyPreset('default')}>{t('presetDefault')}</button>
         </div>
-        <div className="grid grid-cols-3 gap-1.5 py-1" role="radiogroup" aria-label={t('preset')}>
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={t('preset')}>
           {([
             ['pure', t('presetPure'), t('presetPureDesc')],
             ['content', t('presetContent'), t('presetContentDesc')],
@@ -189,13 +247,12 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
             )
           })}
         </div>
-      </section>
+      </AccordionRow>
 
-      <section className={sectionCls}>
-        <h3 className={titleCls}>{t('appearance')}</h3>
+      <div className={dividerCls}>
         <Row label={t('theme')}>
           <Seg label={t('theme')} value={s.theme}
-            options={[{ v: 'system', l: `跟随·${systemDark ? t('dark') : t('light')}` }, { v: 'dark', l: t('dark') }, { v: 'light', l: t('light') }] as Array<{ v: ThemeMode; l: string }>}
+            options={[{ v: 'system', l: t('system') }, { v: 'dark', l: t('dark') }, { v: 'light', l: t('light') }] as Array<{ v: ThemeMode; l: string }>}
             onChange={(v) => s.update({ theme: v })} />
         </Row>
         <Row label={t('language')}>
@@ -221,10 +278,14 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </Row>
-        <div className="py-1">
-          <div className="flex min-h-[32px] items-center text-[13.5px]">
-            {t('wallpaper')}{!isLoggedIn && <span className="text-[11px] text-faint">{t('loginSync')}</span>}
-          </div>
+        <AccordionRow
+          label={t('wallpaper')}
+          value={<>
+            <span aria-hidden style={{ background: wallpaperPreview }}
+              className="h-[18px] w-[28px] shrink-0 rounded-[5px] border border-border-strong" />
+            <span className="truncate">{wallpaperLabel}</span>
+          </>}
+          open={openSection === 'wallpaper'} onToggle={() => toggleSection('wallpaper')}>
           <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={t('wallpaper')}>
             {wallpapers.map((w) => {
               const active = w.v === 'retro-mustard' ? isRetro : s.wallpaper === w.v
@@ -238,17 +299,25 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
                 </button>
               )
             })}
-            {isLoggedIn && (
-              <Label className="group cursor-pointer text-center font-normal">
-                <span aria-hidden
-                  style={{ background: 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)' }}
-                  className={`block h-10 rounded-[8px] border transition-shadow ${s.wallpaper === 'custom' ? 'border-foreground ring-2 ring-foreground/70' : 'border-border-strong group-hover:border-foreground/50'}`} />
-                <span className={`mt-1 block text-[11px] leading-tight ${s.wallpaper === 'custom' ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>自定义</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
-                  onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
-              </Label>
-            )}
+            <Label className="group w-full min-w-0 cursor-pointer flex-col items-stretch gap-0 text-center font-normal" title="上传壁纸">
+              <span aria-hidden
+                style={{ background: isCustom && s.wallpaperUrl
+                  ? `url("${s.wallpaperUrl}") center / cover no-repeat`
+                  : 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)' }}
+                className={`flex h-10 items-center justify-center rounded-[8px] border text-white transition-shadow ${isCustom ? 'border-foreground ring-2 ring-foreground/70' : 'border-border-strong group-hover:border-foreground/50'}`}>
+                <Upload size={15} className="drop-shadow" />
+              </span>
+              <span className={`mt-1 block text-[11px] leading-tight ${isCustom ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>上传壁纸</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
+                onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
+            </Label>
           </div>
+          {isCustom && (
+            <button type="button" onClick={() => void removeCustomWallpaper()}
+              className="mt-2 flex items-center gap-1 text-[11.5px] text-faint transition-colors hover:text-foreground">
+              <Trash2 size={12} />删除自定义壁纸
+            </button>
+          )}
           {isRetro && (
             <div className="mt-2 flex items-center gap-1.5" role="radiogroup" aria-label="复古像素颜色">
               {retroColors.map((c) => (
@@ -259,7 +328,7 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-        </div>
+        </AccordionRow>
         <Row label={t('autoHideHeader')}>
           <button type="button" role="switch" aria-checked={s.autoHideHeader} aria-label={t('autoHideHeader')}
             onClick={() => s.update({ autoHideHeader: !s.autoHideHeader })}
@@ -268,20 +337,20 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
               s.autoHideHeader ? 'translate-x-4 bg-background' : 'translate-x-0 bg-foreground/70'}`} />
           </button>
         </Row>
-      </section>
+      </div>
 
-      <section className={sectionCls}>
-        <h3 className={titleCls}>{t('linkDetect')}</h3>
+      <div className={dividerCls}>
         <Row label="地址优先">
           <Seg label={t('linkDetect')} value={s.linkMode}
             options={[{ v: 'lan', l: '内网' }, { v: 'wan', l: '外网' }]}
             onChange={(v) => s.update({ linkMode: v })} />
         </Row>
-      </section>
+      </div>
 
-      <section className={sectionCls}>
-        <h3 className={titleCls}>{t('homeSections')}</h3>
-        <div className="grid grid-cols-3 gap-1.5 py-1">
+      <div className={dividerCls}>
+        <AccordionRow label={t('homeSections')} value={<span>{homeOnCount}/7</span>}
+          open={openSection === 'home'} onToggle={() => toggleSection('home')}>
+        <div className="grid grid-cols-3 gap-1.5">
           <SwitchChip label={t('search')} checked={s.showSearch}
             onToggle={() => s.update({ showSearch: !s.showSearch })} />
           {([['greeting', t('heroGreeting')], ['subtitle', t('heroSubtitle')], ['hitokoto', t('heroHitokoto')]] as const).map(([key, label]) => (
@@ -293,17 +362,22 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
               onToggle={() => s.update({ homeSections: { ...s.homeSections, [key]: !s.homeSections[key] } })} />
           ))}
         </div>
-      </section>
+        </AccordionRow>
+      </div>
 
-      <section className={sectionCls}>
-        <h3 className={titleCls}>{t('featureMenu')}{!isLoggedIn && <span className="text-[11px] font-normal text-faint">{t('loginSync')}</span>}</h3>
-        <div className="grid grid-cols-3 gap-1.5 py-1">
+      <div className={dividerCls}>
+        <AccordionRow
+          label={t('featureMenu')}
+          value={<span>{featureOnCount}/{featureTotal}</span>}
+          open={openSection === 'features'} onToggle={() => toggleSection('features')}>
+        <div className="grid grid-cols-3 gap-1.5">
           {(Object.entries(featureLabels) as Array<[FeatureKey, string]>).map(([key, label]) => (
             <SwitchChip key={key} label={label} checked={s.features[key]}
               onToggle={() => void toggle(key)} />
           ))}
         </div>
-      </section>
+        </AccordionRow>
+      </div>
 
       <Button type="button" variant="outline" className="mt-3 min-h-9 w-full text-[13px]"
         onClick={() => { onClose(); useTourStore.getState().start() }}>
