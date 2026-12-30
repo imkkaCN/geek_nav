@@ -4,6 +4,16 @@
 
 Prerequisites: Docker + Docker Compose and a free port (default `2027`). Zero configuration by default: SQLite + built-in Redis, no environment variables required; the admin is auto-generated (`admin@example.com` + random password) and printed to the log. Data lives in the `geeknav-data` volume at `/data`.
 
+## Which package (Docker / fpk / spk / ipk)
+
+| Package | For | Status |
+|---|---|---|
+| Docker image (amd64 + arm64) | Any Docker host/NAS, including arm64 | ✅ Released; this document |
+| fpk (native fnOS, x86_64) | fnOS app center, gateway + direct entry, install wizard | ✅ Packaged, see `deploy/fnos-native/` |
+| spk (Synology) / ipk (OpenWrt) | — | 🚧 Not provided; use Docker on Synology |
+
+See [deploy/README.md](../deploy/README.md).
+
 ## Docker Compose (recommended)
 
 Save this as `compose.yml` — copy, paste, run:

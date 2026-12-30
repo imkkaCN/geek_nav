@@ -4,6 +4,16 @@ English: [deployment.en.md](deployment.en.md)
 
 前置：Docker + Docker Compose，一个空闲端口（默认 `2027`）。默认零配置：SQLite + 内置 Redis，不用写任何环境变量就能启动；管理员自动生成（`admin@example.com` + 随机密码）并打印到日志。数据在 `geeknav-data` 卷 `/data`（数据库、上传图片、自动生成的密钥）。
 
+## 各版本怎么选（Docker / fpk / spk / ipk）
+
+| 版本 | 适用 | 状态 |
+|---|---|---|
+| Docker 镜像（amd64 + arm64） | 任意 Docker 机器/NAS，含 arm64 设备 | ✅ 正式，本文档即此版 |
+| fpk（飞牛 fnOS 原生版，x86_64） | 飞牛应用中心安装，桌面网关 + 直连双入口、安装向导 | ✅ 已打包，见 `deploy/fnos-native/` |
+| spk（群晖）/ ipk（OpenWrt） | — | 🚧 未提供，群晖用 Docker 版 |
+
+详见 [deploy/README.md](../deploy/README.md)。
+
 ## Docker Compose（推荐）
 
 把下面内容存为 `compose.yml`，直接复制就能用：
