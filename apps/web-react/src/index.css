@@ -545,3 +545,81 @@ html:not([data-wallpaper='none']) .liquid-search [data-slot='input'] {
 /* 壁纸上 placeholder 加深保可读 */
 html:not([data-wallpaper='none']) { --placeholder: #6f6f6f; }
 html[data-theme='dark']:not([data-wallpaper='none']) { --placeholder: #9d9d9d; }
+
+/* 浅色壁纸玻璃校正：低 alpha 白底叠高饱和壁纸会显灰黑，搜索/页脚等
+   统一改白色半透明玻璃 + 深色文字；仅 light 生效，深色保持现状 */
+html[data-theme='light']:not([data-wallpaper='none']) {
+  --card-bg: rgba(255,255,255,.72); --card-hover: rgba(255,255,255,.84);
+  --glass: rgba(255,255,255,.68); --bg-2: rgba(255,255,255,.82);
+  --popover: rgba(255,255,255,.82); --placeholder: #666;
+}
+html[data-theme='light']:not([data-wallpaper='none']) header {
+  background: rgba(255,255,255,.62) !important;
+  color: #111;
+  border-bottom-color: rgba(20,20,30,.10);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+}
+html[data-theme='light']:not([data-wallpaper='none']) .liquid-search {
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.68), rgba(255,255,255,.58)) padding-box,
+    linear-gradient(135deg, rgba(255,255,255,.88), rgba(20,20,30,.16) 42%, rgba(255,255,255,.72)) border-box;
+  color: #111;
+  box-shadow: 0 14px 36px rgba(20,20,30,.12), inset 0 1px 0 rgba(255,255,255,.78);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+}
+html[data-theme='light']:not([data-wallpaper='none']) .liquid-search :is(input, kbd) {
+  color: #111;
+}
+html[data-theme='light']:not([data-wallpaper='none']) .liquid-search kbd {
+  background: rgba(255,255,255,.42);
+  border-color: rgba(20,20,30,.14);
+}
+html[data-theme='light']:not([data-wallpaper='none']) .liquid-search button {
+  border-color: rgba(20,20,30,.12);
+}
+html[data-theme='light']:not([data-wallpaper='none']) [aria-label='书签视图'] {
+  background: rgba(255,255,255,.66);
+  color: #111;
+  border: 1px solid rgba(20,20,30,.10);
+  box-shadow: 0 8px 24px rgba(20,20,30,.08);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  backdrop-filter: blur(8px) saturate(130%);
+}
+html[data-theme='light']:not([data-wallpaper='none']) footer {
+  background: rgba(255,255,255,.62);
+  color: #222;
+  border-top-color: rgba(20,20,30,.10);
+  box-shadow: 0 -8px 28px rgba(20,20,30,.06);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+}
+html[data-theme='light']:not([data-wallpaper='none']) :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast
+) {
+  background: rgba(255,255,255,.82);
+  color: #111;
+  border-color: rgba(20,20,30,.12);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+}
+html[data-theme='light']:not([data-wallpaper='none']) :is([data-slot='input'], [data-slot='textarea']) {
+  background: rgba(255,255,255,.68);
+  color: #111;
+}
+html[data-theme='light']:not([data-wallpaper='none']) .liquid-search [data-slot='input'] {
+  background: transparent;
+}
+html[data-theme='light']:not([data-wallpaper='none']) .glass-panel {
+  background: rgba(255,255,255,.68);
+  color: #111;
+  border-color: rgba(20,20,30,.12);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+}
