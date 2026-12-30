@@ -85,7 +85,9 @@ export default function LiquidGlassLayer({ cornerRadius = 16, displacementScale 
           overLight={false} // 库 overLight 自带黑罩会发灰，浅色靠染色层调白
           padding="0"
           style={{
-            position: 'absolute', inset: 0, width: '100%', height: '100%',
+            // 库按居中定位设计（top/left 50% + translate(-50%,-50%)），
+            // 传 inset:0 会让折射容器偏移半个身位、露出内层框（用户截图）
+            position: 'absolute', top: '50%', left: '50%', width: '100%', height: '100%',
             pointerEvents: 'none',
           }}>
           <div aria-hidden style={{ width: '100%', height: '100%' }} />

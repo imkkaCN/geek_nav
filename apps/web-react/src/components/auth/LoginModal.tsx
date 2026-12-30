@@ -48,7 +48,7 @@ export default function LoginModal({ open, onClose, redirect, onDone }: { open: 
       <DialogContent aria-label="登录" showCloseButton={false}
         className="max-h-[min(92dvh,860px)] gap-0 overflow-visible border-0 bg-transparent p-0 shadow-none sm:max-w-[420px] max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[94dvh] max-sm:max-w-none max-sm:translate-y-0 [&>span[aria-hidden]]:hidden">
         {/* 外壳在拖拽层上，整卡跟手移动（DialogContent 的 transform 被 motion 占用） */}
-        <div data-login-card className="relative flex max-h-[inherit] min-h-0 flex-col overflow-hidden rounded-[22px] border bg-popover shadow-[var(--shadow),var(--inner-hl)] max-sm:rounded-b-none"
+        <div data-login-card className="relative flex max-h-[inherit] min-h-0 flex-col overflow-hidden rounded-[22px] max-sm:rounded-b-none"
           style={{
             transform: dragY ? `translateY(${dragY}px)` : undefined,
             transition: dragging ? 'none' : 'transform .28s cubic-bezier(.22,1,.36,1)',

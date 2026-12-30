@@ -258,7 +258,7 @@ export default function AppHeader() {
         if ((e.target as HTMLElement).matches(':focus-visible')) showBar()
         else showBar(3000)
       }}
-      className={`fixed inset-x-0 top-0 z-50 border-b border-border bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[translate,transform,opacity] duration-[240ms] ease-out motion-reduce:transition-none ${liquidLibEnabled ? 'has-liquid-lib' : ''} ${barShown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
+      className={`fixed inset-x-0 top-0 z-50 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[translate,transform,opacity] duration-[240ms] ease-out motion-reduce:transition-none ${liquidLibEnabled ? 'has-liquid-lib' : ''} ${barShown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
       <LiquidGlassLayer cornerRadius={0} displacementScale={40} />
       <nav aria-label="主导航"
         className="mx-auto flex h-14 w-full max-w-[1220px] items-center gap-2 px-4 max-md:gap-0.5 max-md:px-2">

@@ -15,30 +15,155 @@ const ToggleGroupContext = React.createContext<
   spacing: 0,
 })
 
+/**
+ * 分段控件液态玻璃拖动（用户定）：按住滑块可拖，拖动时滑块放大（放大镜感），
+ * 松手吸附到最近选项；点按照常切换，键盘走 Radix 原生。
+ * 滑块自绘（transform/width 过渡），选项底色让位给滑块（.drag-seg 样式）。
+ */
 function ToggleGroup({
   className,
   variant,
   size,
   spacing = 0,
   children,
+  value,
+  onValueChange,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
   VariantProps<typeof toggleVariants> & {
     spacing?: number
   }) {
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const [pill, setPill] = React.useState<{ x: number; y: number; w: number; h: number; r: number } | null>(null)
+  const [drag, setDrag] = React.useState<{ cx: number; nearest: number } | null>(null)
+  const dragRef = React.useRef<{ id: number; startX: number; moved: boolean } | null>(null)
+  const suppressClick = React.useRef(false)
+  const reduce = React.useMemo(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+
+  const items = React.useCallback(() =>
+    [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]') ?? [])], [])
+  const geom = React.useCallback((el: HTMLElement) => {
+    const root = rootRef.current!
+    const rr = root.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    return {
+      x: r.left - rr.left, y: r.top - rr.top, w: r.width, h: r.height,
+      r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 6,
+      cx: r.left - rr.left + r.width / 2,
+    }
+  }, [])
+  const syncPill = React.useCallback(() => {
+    const on = items().find((el) => el.dataset.state === 'on')
+    if (on) setPill(geom(on))
+  }, [items, geom])
+
+  // 选中变化/尺寸变化时滑块跟随（点击、键盘、窗口缩放、字体加载）
+  React.useLayoutEffect(syncPill, [syncPill, value, children])
+  React.useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const ro = new ResizeObserver(syncPill)
+    ro.observe(root)
+    return () => ro.disconnect()
+  }, [syncPill])
+
+  const nearestAt = (clientX: number) => {
+    const root = rootRef.current!
+    const x = clientX - root.getBoundingClientRect().left
+    let best = 0, bestD = Infinity
+    items().forEach((el, i) => {
+      const d = Math.abs(geom(el).cx - x)
+      if (d < bestD) { bestD = d; best = i }
+    })
+    return { index: best, x }
+  }
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (!(e.target as HTMLElement).closest('[data-slot="toggle-group-item"]')) return
+    dragRef.current = { id: e.pointerId, startX: e.clientX, moved: false }
+    rootRef.current?.setPointerCapture(e.pointerId)
+    const { index, x } = nearestAt(e.clientX)
+    const els = items()
+    const first = geom(els[0]), last = geom(els[els.length - 1])
+    setDrag({ cx: Math.min(Math.max(x, first.cx), last.cx), nearest: index })
+  }
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    if (!d || e.pointerId !== d.id) return
+    if (Math.abs(e.clientX - d.startX) > 3) d.moved = true
+    const { index, x } = nearestAt(e.clientX)
+    const els = items()
+    const first = geom(els[0]), last = geom(els[els.length - 1])
+    setDrag({ cx: Math.min(Math.max(x, first.cx), last.cx), nearest: index })
+  }
+  const endDrag = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    if (!d || e.pointerId !== d.id) return
+    dragRef.current = null
+    const { index } = nearestAt(e.clientX)
+    const target = items()[index]
+    setDrag(null)
+    if (target) {
+      setPill(geom(target)) // 先吸附，值变化后 layout effect 再校准
+      if (target.dataset.state !== 'on') {
+        suppressClick.current = true
+        target.click()
+      } else if (d.moved) {
+        suppressClick.current = true // 拖回原位别触发点击取消选中
+      }
+    }
+  }
+
+  // 拖动时最近选项文字翻色（滑块底色已移到它下面）
+  React.useEffect(() => {
+    items().forEach((el, i) => {
+      if (drag && i === drag.nearest) el.dataset.dragNearest = ''
+      else delete el.dataset.dragNearest
+    })
+  }, [drag, items])
+
+  // 拖动态：滑块中心跟手、宽高取最近选项、放大 1.16
+  const dragGeom = drag ? geom(items()[drag.nearest]) : null
+  const pillStyle: React.CSSProperties | undefined = pill ? {
+    transform: `translate(${drag && dragGeom ? drag.cx - dragGeom.w / 2 : pill.x}px, ${pill.y}px) scale(${drag && !reduce ? 1.16 : 1})`,
+    width: dragGeom ? dragGeom.w : pill.w,
+    height: pill.h,
+    borderRadius: pill.r,
+    transition: reduce ? 'none'
+      : drag ? 'width .18s ease-out'
+      : 'transform .32s cubic-bezier(.22,1.25,.36,1), width .32s cubic-bezier(.22,1.25,.36,1)',
+  } : undefined
+
   return (
     <ToggleGroupPrimitive.Root
+      ref={rootRef}
       data-slot="toggle-group"
       data-variant={variant}
       data-size={size}
       data-spacing={spacing}
+      data-dragging={drag ? '' : undefined}
+      value={value as never}
+      onValueChange={onValueChange as never}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onClickCapture={(e) => {
+        if (suppressClick.current && e.isTrusted) { suppressClick.current = false; e.preventDefault(); e.stopPropagation() }
+      }}
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
-        "group/toggle-group flex w-fit items-center gap-[calc(var(--spacing)*var(--gap))] rounded-md data-[spacing=0]:shadow-none",
+        "drag-seg group/toggle-group relative flex w-fit touch-pan-y items-center gap-[calc(var(--spacing)*var(--gap))] rounded-md select-none data-[spacing=0]:shadow-none",
         className
       )}
       {...props}
     >
+      {pill && (
+        <span aria-hidden data-seg-pill className="pointer-events-none absolute top-0 left-0 z-0 bg-foreground"
+          style={{ ...pillStyle, boxShadow: drag ? '0 10px 28px rgba(0,0,0,.35)' : undefined }} />
+      )}
       <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
         {children}
       </ToggleGroupContext.Provider>

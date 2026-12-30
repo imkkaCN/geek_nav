@@ -28,7 +28,8 @@ const SURFACE_SELECTOR = [
   "[data-slot='tooltip-content']",
   '[data-sonner-toast].geek-toast',
   "[aria-label='书签视图']",
-  'footer',
+  '[data-login-card]',
+  // 页脚不要玻璃（用户定），不注入
 ].join(',')
 
 const OVERLAY_SELECTOR = [
@@ -92,9 +93,11 @@ export default function GlassLibAuto() {
       document.querySelectorAll<HTMLElement>(SURFACE_SELECTOR).forEach((el) => {
         if (entries.has(el) || el.dataset.liquidLib === 'off') return
         if (el.classList.contains('liquid-search') || el.tagName === 'HEADER') return
-        // 弹层内部嵌套面不叠滤镜（保留手搓亮边）
+        // 登录框：玻璃只做内层卡一层，外层 DialogContent 不再套（双层框，用户截图）
+        if (el.matches("[data-slot='dialog-content']") && el.querySelector('[data-login-card]')) return
+        // 弹层内部嵌套面不叠滤镜（保留手搓亮边）；登录卡本身例外，它就是那一层
         const overlay = el.closest(OVERLAY_SELECTOR)
-        if (overlay && overlay !== el) return
+        if (overlay && overlay !== el && !el.hasAttribute('data-login-card')) return
         // 骨架屏不挂
         if (el.querySelector("[data-slot='skeleton']")) return
         const rect = el.getBoundingClientRect()
@@ -113,7 +116,8 @@ export default function GlassLibAuto() {
       })
       if (changed) setVersion((v) => v + 1)
     }
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(scan) }
+    // 微任务扫描：布局切换新卡挂载后、绘制前就注入玻璃层，避免一帧手搓底闪现发白
+    const schedule = () => { if (!raf) raf = 1, queueMicrotask(scan) }
 
     scan()
     const mo = new MutationObserver(schedule)

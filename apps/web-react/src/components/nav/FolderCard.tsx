@@ -194,7 +194,7 @@ export default function FolderCard({
                     <Button type="button" variant="ghost" data-subfolder-id={sub.id}
                       aria-label={`子文件夹 ${sub.title}，${subLinks} 个链接`}
                       onClick={() => setPathIds([...path.slice(1).map((n) => n.id), sub.id])}
-                      className="nav-card-surface flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-3 text-center font-normal whitespace-normal text-foreground hover:bg-transparent">
+                      className="nav-card-surface inner-tile flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-3 text-center font-normal whitespace-normal text-foreground">
                       <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-muted-foreground"><FolderIcon className="size-5" /></span>
                       <span data-no-i18n className="w-full truncate text-[13.5px] font-medium">{sub.title}</span>
                       <span className="text-[12px] text-faint">
