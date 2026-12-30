@@ -15,6 +15,7 @@ import {
 import { Hint } from '@/components/common/hint'
 import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import LiquidGlassLayer, { liquidLibEnabled } from '@/components/feature/LiquidGlassLayer'
 
 /**
  * Spotlight 式搜索：聚焦放大 + 背景虚化，输入即在玻璃浮层里出收藏结果
@@ -122,7 +123,9 @@ export default function SearchBox() {
       <div ref={rootRef} data-tour="search"
         className={cn(
           'liquid-search relative z-[45] mx-auto mt-5 mb-1.5 w-full max-w-[760px] rounded-2xl transition-[transform,box-shadow,border-color] duration-200',
+          liquidLibEnabled && 'has-liquid-lib',
           focused && 'fixed inset-x-0 top-[12vh] z-50 mt-0 w-[min(760px,92vw)] scale-[1.02] shadow-2xl ring-[3px] ring-brand-soft max-sm:scale-100')}>
+        <LiquidGlassLayer cornerRadius={16} displacementScale={64} />
         <div className="flex items-center gap-2 px-2 py-1">
           <Search size={19} className="ml-2 shrink-0 text-muted-foreground" />
           <Input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}

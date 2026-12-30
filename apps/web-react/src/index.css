@@ -306,9 +306,10 @@ html[data-theme='dark'] {
 
 @layer components {
   .page { max-width: 1220px; margin: 0 auto; padding: 72px 16px 18px; width: 100%; }
-  /* 自动隐藏开启：主体顶部空间固定收小、布局永不动，顶栏 fixed 悬浮覆盖，
-     显隐只做顶栏 translateY+opacity 单动画一气呵成 */
-  body.nav-autohide .page { padding-top: calc(18px + env(safe-area-inset-top)); }
+  /* 自动隐藏开启：主体顶部固定预留与顶栏等高（同常显 72/68px），布局永不动，
+     顶栏 fixed 悬浮显隐只做 translateY+opacity；显示时不挡页面标题/内容 */
+  body.nav-autohide .page { padding-top: calc(72px + env(safe-area-inset-top)); }
+  @media (max-width: 640px) { body.nav-autohide .page { padding-top: calc(68px + env(safe-area-inset-top)); } }
   @media (max-width: 640px) { .page { padding: 68px 12px 18px; } }
 
   /* 终端弹窗：去掉 animate-ui 入场翻转/缩放（右侧缩小感） */
@@ -623,3 +624,177 @@ html[data-theme='light']:not([data-wallpaper='none']) .glass-panel {
   -webkit-backdrop-filter: blur(10px) saturate(130%);
   backdrop-filter: blur(10px) saturate(130%);
 }
+
+/* ===== 液态玻璃折射边（Liquid Glass 风）=====
+ * 厚玻璃切边 = 渐变描边（padding-box/border-box 双层背景）+ 多层 inset 阴影
+ * （顶边高光、顶部内辉光、左右微光、底边暗线、红/青 1px 色散偏移）；
+ * 边缘环带 backdrop 折射已按性能优先砍掉
+ * （伪元素 mask 镂空中心、只在 3px 环带 blur+saturate+提亮）。
+ * 无壁纸时 token 自动降一档，只留轻微玻璃边不喧宾夺主。 */
+html[data-theme='dark'] {
+  --ge-hi: rgba(255,255,255,.26); --ge-hi2: rgba(255,255,255,.09);
+  --ge-side: rgba(255,255,255,.09); --ge-lo: rgba(0,0,0,.34); --ge-lo2: rgba(0,0,0,.20);
+  --ge-chroma-r: rgba(255,96,96,.10); --ge-chroma-c: rgba(96,220,255,.10);
+  --ge-border-hi: rgba(255,255,255,.30); --ge-border-lo: rgba(255,255,255,.05);
+  --ge-outer: rgba(0,0,0,.26); --ge-drop: 0 18px 44px rgba(0,0,0,.28);
+}
+html[data-theme='light'] {
+  --ge-hi: rgba(255,255,255,.55); --ge-hi2: rgba(255,255,255,.26);
+  --ge-side: rgba(255,255,255,.32); --ge-lo: rgba(20,20,40,.13); --ge-lo2: rgba(20,20,40,.07);
+  --ge-chroma-r: rgba(255,80,80,.07); --ge-chroma-c: rgba(0,180,255,.07);
+  --ge-border-hi: rgba(255,255,255,.68); --ge-border-lo: rgba(20,20,40,.10);
+  --ge-outer: rgba(20,20,40,.07); --ge-drop: 0 14px 36px rgba(20,20,30,.12);
+}
+/* 无壁纸：高光/色散降档，保留切边感即可 */
+html[data-theme='dark'][data-wallpaper='none'] {
+  --ge-hi: rgba(255,255,255,.20); --ge-hi2: rgba(255,255,255,.07);
+  --ge-side: rgba(255,255,255,.05); --ge-lo: rgba(0,0,0,.26);
+  --ge-chroma-r: rgba(255,96,96,.05); --ge-chroma-c: rgba(96,220,255,.05);
+  --ge-border-hi: rgba(255,255,255,.24);
+}
+html[data-theme='light'][data-wallpaper='none'] {
+  --ge-hi: rgba(255,255,255,.85); --ge-hi2: rgba(255,255,255,.30);
+  --ge-side: rgba(255,255,255,.35); --ge-lo: rgba(20,20,40,.10);
+  --ge-chroma-r: rgba(255,80,80,.04); --ge-chroma-c: rgba(0,180,255,.04);
+  --ge-border-hi: rgba(255,255,255,.95); --ge-border-lo: rgba(20,20,40,.13);
+}
+:root {
+  --glass-edge:
+    inset 0 1px 0 var(--ge-hi),
+    inset 0 14px 20px -16px var(--ge-hi2),
+    inset 1px 0 0 var(--ge-side),
+    inset -1px 0 0 var(--ge-side),
+    inset 2px 0 1px -1px var(--ge-chroma-r),
+    inset -2px 0 1px -1px var(--ge-chroma-c),
+    inset 0 -1px 0 var(--ge-lo),
+    inset 0 -12px 18px -16px var(--ge-lo2);
+  --ge-gradient-border: linear-gradient(165deg, var(--ge-border-hi), var(--ge-border-lo) 38%, var(--ge-border-lo) 68%, var(--ge-border-hi));
+}
+/* 渐变描边面：填充层走各自 token（壁纸 alpha 自动跟随），边框层走高光渐变 */
+.nav-card-surface {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
+    var(--ge-gradient-border) border-box;
+  box-shadow: var(--glass-edge), 0 1px 2px var(--ge-outer);
+}
+a.nav-card-surface:hover, .folder-card:hover {
+  background:
+    linear-gradient(var(--card-hover), var(--card-hover)) padding-box,
+    var(--ge-gradient-border) border-box;
+}
+[data-slot='card'] {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    var(--ge-gradient-border) border-box;
+  box-shadow: var(--glass-edge), 0 1px 2px var(--ge-outer);
+}
+.glass-panel, .glass-edge {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--glass), var(--glass)) padding-box,
+    var(--ge-gradient-border) border-box;
+  box-shadow: var(--glass-edge), var(--shadow);
+}
+:is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='tooltip-content']
+) {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--popover), var(--popover)) padding-box,
+    var(--ge-gradient-border) border-box;
+  box-shadow: var(--glass-edge), var(--shadow);
+}
+/* 抽屉/Toast 底色来源不一（sheet 走 bg、sonner 走主题变量），只叠切边阴影不换底 */
+[data-slot='sheet-content'] { box-shadow: var(--glass-edge), var(--shadow); }
+[data-sonner-toast].geek-toast,
+html[data-theme='light'] [data-sonner-toast].geek-toast {
+  box-shadow: var(--glass-edge), 0 12px 32px var(--ge-outer);
+}
+/* 搜索已有渐变描边，补切边阴影（选择器对齐浅色壁纸规则的优先级） */
+.liquid-search,
+html[data-theme='light']:not([data-wallpaper='none']) .liquid-search {
+  box-shadow: var(--glass-edge), var(--ge-drop);
+}
+/* 顶栏/页脚：整幅面只做贴边高光+暗线，不做四周切边 */
+header {
+  box-shadow:
+    inset 0 1px 0 var(--ge-hi),
+    inset 0 -1px 0 var(--ge-lo),
+    0 10px 28px -22px var(--ge-outer);
+}
+footer,
+html[data-theme='light']:not([data-wallpaper='none']) footer {
+  box-shadow:
+    inset 0 1px 0 var(--ge-hi),
+    inset 0 -1px 0 var(--ge-lo),
+    0 -10px 28px -22px var(--ge-outer);
+}
+[aria-label='书签视图'],
+html[data-theme='light']:not([data-wallpaper='none']) [aria-label='书签视图'] {
+  box-shadow: var(--glass-edge), 0 8px 24px -14px var(--ge-outer);
+}
+/* 边缘折射环带已砍：用户定性能最重要，环带 backdrop 实测有掉帧风险，
+   只保留亮边渐变描边+内阴影切边+半透明小模糊 */
+/* 个人中心侧栏手机端本是透明无框（max-md 工具类），未分层玻璃面会压住它，显式还原 */
+@media (max-width: 767px) {
+  aside.nav-card-surface[class*='max-md:bg-transparent'] {
+    background: transparent; border-color: transparent; box-shadow: none;
+  }
+}
+
+/* 参考图对齐（Muse 液态玻璃胶囊）：亮边明显、左上/右下最亮，
+   深色底深灰半透、圆角饱满；浅色对应白玻璃亮边 */
+html[data-theme='dark'] {
+  --ge-hi: rgba(255,255,255,.46); --ge-hi2: rgba(255,255,255,.16);
+  --ge-side: rgba(255,255,255,.20); --ge-lo: rgba(0,0,0,.42);
+  --ge-chroma-r: rgba(255,96,96,.14); --ge-chroma-c: rgba(96,220,255,.14);
+  --ge-border-hi: rgba(255,255,255,.62); --ge-border-lo: rgba(255,255,255,.10);
+  --card-bg: rgba(40,40,46,.54); --card-hover: rgba(54,54,62,.60);
+  --glass: rgba(36,36,42,.68); --popover: rgba(34,34,40,.90);
+}
+html[data-theme='dark']:not([data-wallpaper='none']) {
+  --card-bg: rgba(38,38,44,.56); --card-hover: rgba(52,52,60,.64);
+  --glass: rgba(34,34,40,.66); --bg-2: rgba(34,34,40,.76); --popover: rgba(34,34,40,.78);
+}
+html[data-theme='light'] {
+  --ge-hi: rgba(255,255,255,.88); --ge-hi2: rgba(255,255,255,.40);
+  --ge-side: rgba(255,255,255,.55); --ge-border-hi: rgba(255,255,255,.98);
+  --ge-border-lo: rgba(20,20,40,.14);
+}
+:root {
+  --ge-gradient-border: linear-gradient(135deg, var(--ge-border-hi) 0%, var(--ge-border-lo) 30%, var(--ge-border-lo) 70%, var(--ge-border-hi) 100%);
+}
+/* 圆角饱满：卡片/面板/下拉统一大一号，弹框已有 22px，搜索已有 16px */
+.nav-card-surface, [data-slot='card'] { border-radius: 16px; }
+.nav-card-surface[data-tour='login'] { border-radius: 24px; }
+.glass-panel, .glass-edge { border-radius: 16px; }
+:is(
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='tooltip-content']
+) { border-radius: 14px; }
+[data-sonner-toast].geek-toast { border-radius: 14px; }
+@media (max-width: 639px) {
+  .nav-card-surface { border-radius: 18px; }
+}
+
+/* liquid-glass-react 试用：库层接管折射时，手搓底色/模糊让位（内容层抬到库层之上） */
+.liquid-search.has-liquid-lib {
+  background: transparent; border-color: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: var(--ge-drop);
+}
+header.has-liquid-lib {
+  background: transparent !important; border-bottom-color: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: none;
+}
+.liquid-search.has-liquid-lib > *:not(.liquid-lib-layer),
+header.has-liquid-lib > nav { position: relative; z-index: 1; }

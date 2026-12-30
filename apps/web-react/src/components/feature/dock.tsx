@@ -102,7 +102,7 @@ function Dock({ className, children, 'aria-label': ariaLabel }: DockProps) {
         ref={dockRef} // Reference to the dock element
         className={cn(
           "flex h-16 items-end gap-2 rounded-lg p-2",
-          "border border-border bg-glass shadow-[var(--shadow)] backdrop-blur-[12px]",
+          "glass-edge border border-border bg-glass shadow-[var(--shadow)] backdrop-blur-[12px]",
           className
         )}
         // Event handler for mouse movement within the dock

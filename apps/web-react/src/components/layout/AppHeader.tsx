@@ -20,6 +20,7 @@ import AiAccessDialog from '@/components/profile/AiAccessDialog'
 import * as authApi from '@/api/auth'
 import { useT, type MsgKey } from '@/lib/i18n'
 import SiteLogo from '@/components/common/SiteLogo'
+import LiquidGlassLayer, { liquidLibEnabled } from '@/components/feature/LiquidGlassLayer'
 
 type NavIcon = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>
 // Docker 鲸鱼（simple-icons siDocker；v16 起品牌图已换造型，故依赖锁 ^15 保鲸鱼）
@@ -67,16 +68,23 @@ export default function AppHeader() {
   const hideTimer = useRef<number | undefined>(undefined)
   const headerRef = useRef<HTMLElement>(null)
   const overlayOpen = settingsOpen || drawerOpen || aiOpen || accountOpen
+  const overlayOpenRef = useRef(overlayOpen)
+  overlayOpenRef.current = overlayOpen
   const barShown = !autoHide || barVisible || overlayOpen || tourPhase !== 'idle'
   const clearHide = useCallback(() => window.clearTimeout(hideTimer.current), [])
   const scheduleHide = useCallback((delay = 700) => {
     window.clearTimeout(hideTimer.current)
     hideTimer.current = window.setTimeout(() => {
-      // 任意弹框/下拉开着就不收（登录框、确认框等全局弹层一并兜住）
-      if (document.querySelector('[data-radix-popper-content-wrapper],[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]')) {
-        scheduleHide(800); return
-      }
-      if (headerRef.current?.contains(document.activeElement)) { scheduleHide(800); return }
+      // 弹框/下拉开着就不收（登录框、确认框等全局弹层一并兜住）；
+      // tooltip 不算阻塞（监控等页的悬停提示不能把顶栏钉住）
+      const blocking = document.querySelector('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]')
+        || [...document.querySelectorAll('[data-radix-popper-content-wrapper]')]
+          .some((w) => w.querySelector('[data-state="open"]:not([role="tooltip"])'))
+      if (blocking) { scheduleHide(800); return }
+      // 只有键盘焦点（:focus-visible）才保持显示。触摸点抽屉切页后 Radix 会把
+      // 焦点还给顶栏汉堡按钮，若按普通焦点判断，计时会被无限顺延、顶栏永不收起
+      const ae = document.activeElement
+      if (ae && headerRef.current?.contains(ae) && ae.matches(':focus-visible')) { scheduleHide(800); return }
       setBarVisible(false)
     }, delay)
   }, [])
@@ -97,7 +105,12 @@ export default function AppHeader() {
   const firstRoute = useRef(true)
   useEffect(() => {
     if (firstRoute.current) { firstRoute.current = false; return }
-    if (autoHide && tourPhase === 'idle') showBar(1500)
+    if (autoHide && tourPhase === 'idle') {
+      // 切页后清掉顶栏残留焦点（抽屉/菜单点击留下的），避免焦点检查顺延收起
+      const ae = document.activeElement as HTMLElement | null
+      if (ae && headerRef.current?.contains(ae) && !ae.matches(':focus-visible')) ae.blur()
+      showBar(1500)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname])
   // 自动隐藏开启时主体顶部空间固定收小（index.css body.nav-autohide），
@@ -118,13 +131,16 @@ export default function AppHeader() {
     let touchX = 0
     const coarse = () => matchMedia('(pointer: coarse)').matches || window.innerWidth < 768
     const onMouseMove = (e: MouseEvent) => {
-      if (e.clientY <= 10) showBar() // PC 鼠标到顶边滑出；收起走 mouseleave 计时
+      // 仅精细指针（真鼠标）走顶边唤出；触摸合成的 mousemove 不能重置计时
+      if (!coarse() && e.clientY <= 10) showBar() // PC 鼠标到顶边滑出；收起走 mouseleave 计时
     }
     const onScroll = () => {
       const y = window.scrollY
       if (coarse()) {
-        if (y <= 4) showBar(3000)
-        else if (y - lastY > 8 && !overlayOpen) { clearHide(); setBarVisible(false) } // 上滑隐藏
+        // 只在「回到顶部」的那一下唤出；停在顶部时页面轮询/重排触发的
+        // scroll 事件不能反复重置收起计时（监控页 5 秒轮询即此类）
+        if (y <= 4 && lastY > 4) showBar(3000)
+        else if (y - lastY > 8 && !overlayOpenRef.current) { clearHide(); setBarVisible(false) } // 上滑隐藏
         else if (lastY - y > 8) showBar(3000) // 下滑显示
       }
       lastY = y
@@ -158,7 +174,7 @@ export default function AppHeader() {
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
     }
-  }, [autoHide, barVisible, overlayOpen, showBar, scheduleHide, clearHide])
+  }, [autoHide, showBar, scheduleHide, clearHide])
   // 点登录先弹选择框（统一账号/本站账号/Google/GitHub/Passkey），不直接跳转；弹框全局统一渲染
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
@@ -188,10 +204,22 @@ export default function AppHeader() {
       </button>
     )}
     <header ref={headerRef}
-      onMouseEnter={() => { if (autoHide) showBar() }}
+      onMouseEnter={() => {
+        if (!autoHide) return
+        // 触摸设备合成 mouseenter 后没有 mouseleave，必须自带收起计时；
+        // 真鼠标悬停期间保持显示，移开走 mouseleave
+        if (matchMedia('(pointer: coarse)').matches || window.innerWidth < 768) showBar(3000)
+        else showBar()
+      }}
       onMouseLeave={() => { if (autoHide && !overlayOpen) scheduleHide(600) }}
-      onFocus={() => { if (autoHide) showBar() }}
-      className={`fixed inset-x-0 top-0 z-50 border-b border-border bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[translate,transform,opacity] duration-[240ms] ease-out motion-reduce:transition-none ${barShown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
+      onFocus={(e) => {
+        if (!autoHide) return
+        // 键盘焦点保持显示；触摸/点击留下的普通焦点自带计时，避免钉住顶栏
+        if ((e.target as HTMLElement).matches(':focus-visible')) showBar()
+        else showBar(3000)
+      }}
+      className={`fixed inset-x-0 top-0 z-50 border-b border-border bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[translate,transform,opacity] duration-[240ms] ease-out motion-reduce:transition-none ${liquidLibEnabled ? 'has-liquid-lib' : ''} ${barShown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
+      <LiquidGlassLayer cornerRadius={0} displacementScale={40} />
       <nav aria-label="主导航"
         className="mx-auto flex h-14 w-full max-w-[1220px] items-center gap-2 px-4 max-md:gap-0.5 max-md:px-2">
         <Button type="button" variant="ghost" size="icon" aria-label={t('openMenu')} aria-expanded={drawerOpen}
