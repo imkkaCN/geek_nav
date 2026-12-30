@@ -1,5 +1,5 @@
 'use client'
-import { X } from 'lucide-react'
+import { ChevronRight, X } from 'lucide-react'
 import {
   useSettingsStore, type FeatureKey, type LayoutMode, type ThemeMode, type WallpaperKind,
 } from '@/stores/settings'
@@ -7,12 +7,14 @@ import { useIsLoggedIn } from '@/stores/auth'
 import * as personalApi from '@/api/personal'
 import { toast } from '@/components/common/toast'
 import { errMsg } from '@/utils/permissions'
-import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { useTourStore } from '@/stores/tour'
-import { LOCALES, useT } from '@/lib/i18n'
+import { LOCALES, resolveLocale, useT } from '@/lib/i18n'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Label } from '@/components/ui/label'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import type { LocaleMode } from '@/stores/settings'
 
 const featureLabels: Record<FeatureKey, string> = {
@@ -26,7 +28,71 @@ const wallpapers: Array<{ v: WallpaperKind; l: string; dot: string }> = [
   { v: 'ocean', l: '海洋', dot: 'linear-gradient(135deg,#0e7490,#22d3ee)' },
 ]
 
-/** 设置齿轮面板：选中只高亮不打勾（设计标准）；功能开关用 shadcn Switch（animate-ui motion） */
+/** 紧凑行：左标签、右控件（设计图 modal-settings） */
+function Row({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-[40px] items-center justify-between gap-3">
+      <span className="shrink-0 text-[13.5px]">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+function Seg<T extends string>({ value, options, onChange, label }: {
+  value: T
+  options: Array<{ v: T; l: string }>
+  onChange: (v: T) => void
+  label: string
+}) {
+  return (
+    <ToggleGroup type="single" value={value} spacing={0} aria-label={label}
+      className="rounded-[10px] border border-border bg-surface/70 p-[3px]"
+      onValueChange={(v) => { if (v) onChange(v as T) }}>
+      {options.map((o) => (
+        <ToggleGroupItem key={o.v} value={o.v}
+          className="h-[29px] min-h-0 rounded-[7px] border-0 px-3.5 text-[13px] shadow-none data-[state=on]:font-semibold">
+          {o.l}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+/** 开关 chip：名称 + 小开关，网格排布不通铺 */
+function SwitchChip({ label, checked, onToggle }: {
+  label: string
+  checked: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={onToggle}
+      className={`flex h-[34px] items-center justify-between gap-1 rounded-[9px] border px-2 text-[12px] whitespace-nowrap transition-colors ${
+        checked
+          ? 'border-border-strong bg-surface-2 text-foreground'
+          : 'border-border text-faint hover:text-muted-foreground'
+      }`}>
+      <span className="truncate">{label}</span>
+      <span aria-hidden
+        className={`relative h-4 w-6 shrink-0 rounded-[5px] transition-colors ${checked ? 'bg-foreground' : 'bg-input'}`}>
+        <span className={`absolute top-[2px] left-[2px] size-3 rounded-[3.5px] transition-transform ${
+          checked ? 'translate-x-[10px] bg-background' : 'translate-x-0 bg-foreground/70'
+        }`} />
+      </span>
+    </button>
+  )
+}
+
+function Flag({ code }: { code: string }) {
+  return (
+    <img src={`/flags/${code}.svg`} alt="" aria-hidden width={18} height={14} loading="lazy"
+      className="h-[14px] w-[18px] shrink-0 rounded-[3px] border border-black/15 object-cover" />
+  )
+}
+
+const pickerBtnCls = 'flex min-h-[35px] items-center gap-1.5 rounded-[9px] px-2 text-[13px] text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground'
+const menuItemCls = 'flex min-h-[36px] items-center gap-2 rounded-[8px] px-2.5 text-[13px]'
+
+/** 设置齿轮面板：紧凑行式（设计图 modal-settings），四组全展开，选择类收进下拉，开关网格 chip */
 export default function SettingsMenu({ onClose }: { onClose: () => void }) {
   const s = useSettingsStore()
   const t = useT()
@@ -47,118 +113,127 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
     } catch (err) { toast(errMsg(err, '壁纸上传失败'), 'error') }
   }
 
-  const optCls = 'min-h-[33px] flex-1 basis-auto rounded-md border border-border px-[11px] py-1.5 text-center text-[12.5px] data-[state=on]:border-foreground'
-  const customCls = (on: boolean) =>
-    `inline-flex min-h-[33px] flex-1 basis-auto cursor-pointer items-center justify-center rounded-md border px-[11px] py-1.5 text-center text-[12.5px] ${
-      on
-        ? 'border-foreground bg-foreground font-semibold text-background'
-        : 'border-border text-muted-foreground hover:border-border-strong hover:text-foreground'
-    }`
-  const groupCls = 'mb-[7px] rounded-md border border-border px-3 py-[11px]'
-  const titleCls = 'mb-0.5 text-[13.5px] font-bold'
-  const h4Cls = 'mx-1 mt-2 mb-[5px] text-[12.5px] font-semibold tracking-[.06em] text-faint'
-  const optsCls = 'flex w-full flex-wrap'
+  const curLocale = LOCALES.find((l) => l.v === resolveLocale(s.locale))
+  const curWallpaper = wallpapers.find((w) => w.v === s.wallpaper)
+  const sectionCls = 'border-t border-border/70 pt-2.5 mt-1.5 first:border-t-0 first:pt-0 first:mt-0'
+  const titleCls = 'py-1 text-[13.5px] font-medium'
 
   return (
     <div aria-label={t('settings')} className="text-left">
-      <div className="mb-[9px] flex items-center justify-between">
+      <div className="flex items-center justify-between border-b border-border/70 pb-2">
         <b className="text-[15px]">{t('settings')}</b>
-        <Button type="button" variant="outline" size="icon" aria-label={t('closeSettings')} onClick={onClose}
-          className="size-[34px] shrink-0">
-          <X size={20} />
+        <Button type="button" variant="ghost" size="icon" aria-label={t('closeSettings')} onClick={onClose}
+          className="-mr-1.5 size-8 shrink-0 text-muted-foreground hover:text-foreground">
+          <X size={17} />
         </Button>
       </div>
-      <section className={groupCls}>
-        <h3 className={titleCls + ' py-1'}>{t('appearance')}</h3>
-        <div className="pb-1">
-        <h4 className={h4Cls}>{t('theme')}</h4>
-        <ToggleGroup type="single" value={s.theme} className={optsCls} spacing={1} aria-label={t('theme')}
-          onValueChange={(v) => { if (v) s.update({ theme: v as ThemeMode }) }}>
-          {([{ v: 'system', l: t('system') }, { v: 'dark', l: t('dark') }, { v: 'light', l: t('light') }] as Array<{ v: ThemeMode; l: string }>).map((t) => (
-            <ToggleGroupItem key={t.v} value={t.v} className={optCls}>{t.l}</ToggleGroupItem>
+
+      <section className={sectionCls}>
+        <h3 className={titleCls}>{t('appearance')}</h3>
+        <Row label={t('theme')}>
+          <Seg label={t('theme')} value={s.theme}
+            options={[{ v: 'system', l: '跟随' }, { v: 'dark', l: t('dark') }, { v: 'light', l: t('light') }] as Array<{ v: ThemeMode; l: string }>}
+            onChange={(v) => s.update({ theme: v })} />
+        </Row>
+        <Row label={t('language')}>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className={pickerBtnCls} aria-label={t('language')}>
+                {curLocale && <><Flag code={curLocale.flag} /><span data-no-i18n>{curLocale.label}</span></>}
+                <ChevronRight size={14} className="text-faint" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={4} className="min-w-[168px] backdrop-blur-xl">
+              <DropdownMenuItem className={menuItemCls} onSelect={() => s.update({ locale: 'system' })}>
+                <span className="w-[18px]" />{t('system')}
+                {s.locale === 'system' && <span className="ml-auto size-1.5 rounded-full bg-foreground" />}
+              </DropdownMenuItem>
+              {LOCALES.map((l) => (
+                <DropdownMenuItem key={l.v} className={menuItemCls} data-no-i18n
+                  onSelect={() => s.update({ locale: l.v as LocaleMode })}>
+                  <Flag code={l.flag} />{l.label}
+                  {s.locale === l.v && <span className="ml-auto size-1.5 rounded-full bg-foreground" />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row label={<>{t('wallpaper')}{!isLoggedIn && <span className="text-[11px] text-faint">{t('loginSync')}</span>}</>}>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className={pickerBtnCls} aria-label={t('wallpaper')}>
+                {curWallpaper
+                  ? <><span aria-hidden className="size-3.5 shrink-0 rounded-[4px] border border-border-strong" style={{ background: curWallpaper.dot }} />{curWallpaper.l}</>
+                  : t('custom')}
+                <ChevronRight size={14} className="text-faint" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={4} className="min-w-[148px] backdrop-blur-xl">
+              {wallpapers.map((w) => (
+                <DropdownMenuItem key={w.v} className={menuItemCls}
+                  onSelect={() => s.setWallpaper(w.v)}>
+                  <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] border border-border-strong" style={{ background: w.dot }} />
+                  {w.l}
+                  {s.wallpaper === w.v && <span className="ml-auto size-1.5 rounded-full bg-foreground" />}
+                </DropdownMenuItem>
+              ))}
+              {isLoggedIn && (
+                <DropdownMenuItem asChild className={menuItemCls}
+                  onSelect={(e) => e.preventDefault()}>
+                  <Label className="cursor-pointer font-normal">
+                    <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] border border-border-strong"
+                      style={{ background: 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)' }} />
+                    自定义
+                    {s.wallpaper === 'custom' && <span className="ml-auto size-1.5 rounded-full bg-foreground" />}
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
+                      onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
+                  </Label>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row label={t('layout')}>
+          <Seg label={t('layout')} value={s.layout}
+            options={[{ v: 'comfortable', l: t('comfortable') }, { v: 'compact', l: t('compact') }, { v: 'list', l: t('list') }] as Array<{ v: LayoutMode; l: string }>}
+            onChange={(v) => s.update({ layout: v })} />
+        </Row>
+      </section>
+
+      <section className={sectionCls}>
+        <h3 className={titleCls}>{t('linkDetect')}</h3>
+        <Row label="地址优先">
+          <Seg label={t('linkDetect')} value={s.linkMode}
+            options={[{ v: 'lan', l: '内网' }, { v: 'wan', l: '外网' }]}
+            onChange={(v) => s.update({ linkMode: v })} />
+        </Row>
+      </section>
+
+      <section className={sectionCls}>
+        <h3 className={titleCls}>{t('homeSections')}</h3>
+        <div className="grid grid-cols-3 gap-1.5 py-1">
+          {([['greeting', t('heroGreeting')], ['subtitle', t('heroSubtitle')], ['hitokoto', t('heroHitokoto')]] as const).map(([key, label]) => (
+            <SwitchChip key={key} label={label} checked={s.homeHero[key]}
+              onToggle={() => s.update({ homeHero: { ...s.homeHero, [key]: !s.homeHero[key] } })} />
           ))}
-        </ToggleGroup>
-        <h4 className={h4Cls}>{t('language')}</h4>
-        <ToggleGroup type="single" value={s.locale} className={optsCls} spacing={1} aria-label={t('language')}
-          onValueChange={(v) => { if (v) s.update({ locale: v as LocaleMode }) }}>
-          {([{ v: 'system', l: t('system') }, ...LOCALES.map((l) => ({ v: l.v, l: l.label, flag: l.flag }))] as Array<{ v: LocaleMode; l: string; flag?: string }>).map((o) => (
-            <ToggleGroupItem key={o.v} value={o.v} data-no-i18n className={optCls}>
-              {o.flag && (
-                <img src={`/flags/${o.flag}.svg`} alt="" aria-hidden width={18} height={14} loading="lazy"
-                  className="mr-1.5 h-[14px] w-[18px] shrink-0 rounded-[3px] border border-black/15 object-cover" />
-              )}{o.l}
-            </ToggleGroupItem>
+          {([['pins', t('pinned')], ['recent', '最近'], ['frequent', '最常']] as const).map(([key, label]) => (
+            <SwitchChip key={key} label={label} checked={s.homeSections[key]}
+              onToggle={() => s.update({ homeSections: { ...s.homeSections, [key]: !s.homeSections[key] } })} />
           ))}
-        </ToggleGroup>
-        <h4 className={h4Cls}>{t('wallpaper')}{isLoggedIn ? '' : t('loginSync')}</h4>
-        <ToggleGroup type="single" value={s.wallpaper} className={optsCls} spacing={1} aria-label={t('wallpaper')}
-          onValueChange={(v) => { if (v && v !== 'custom') s.setWallpaper(v as WallpaperKind) }}>
-          {wallpapers.map((t) => (
-            <ToggleGroupItem key={t.v} value={t.v} className={optCls}>
-              <span aria-hidden className="mr-1.5 inline-block size-3.5 shrink-0 rounded-[4px] border border-border-strong"
-                style={{ background: t.dot }} />{t.l}
-            </ToggleGroupItem>
-          ))}
-          {isLoggedIn && (
-            <Label className={customCls(s.wallpaper === 'custom')}>
-              <span aria-hidden className="mr-1.5 inline-block size-3.5 shrink-0 rounded-[4px] border border-border-strong"
-                style={{ background: 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)' }} />自定义
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
-                onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
-            </Label>
-          )}
-        </ToggleGroup>
-        <h4 className={h4Cls}>{t('layout')}</h4>
-        <ToggleGroup type="single" value={s.layout} className={optsCls} spacing={1} aria-label={t('layout')}
-          onValueChange={(v) => { if (v) s.update({ layout: v as LayoutMode }) }}>
-          {([{ v: 'comfortable', l: t('comfortable') }, { v: 'compact', l: t('compact') }, { v: 'list', l: t('list') }] as Array<{ v: LayoutMode; l: string }>).map((t) => (
-            <ToggleGroupItem key={t.v} value={t.v} className={optCls}>{t.l}</ToggleGroupItem>
-          ))}
-        </ToggleGroup>
         </div>
       </section>
-      <section className={groupCls}>
-        <h3 className={titleCls + ' py-1'}>{t('linkDetect')}</h3>
-        <div className="pb-1">
-        <ToggleGroup type="single" value={s.linkMode} className={optsCls} spacing={1} aria-label={t('linkDetect')}
-          onValueChange={(v) => { if (v === 'lan' || v === 'wan') s.update({ linkMode: v }) }}>
-          <ToggleGroupItem value="lan" className={optCls}>{t('lanFirst')}</ToggleGroupItem>
-          <ToggleGroupItem value="wan" className={optCls}>{t('wanFirst')}</ToggleGroupItem>
-        </ToggleGroup>
+
+      <section className={sectionCls}>
+        <h3 className={titleCls}>{t('featureMenu')}{!isLoggedIn && <span className="text-[11px] font-normal text-faint">{t('loginSync')}</span>}</h3>
+        <div className="grid grid-cols-3 gap-1.5 py-1">
+          {(Object.entries(featureLabels) as Array<[FeatureKey, string]>).map(([key, label]) => (
+            <SwitchChip key={key} label={label} checked={s.features[key]}
+              onToggle={() => void toggle(key)} />
+          ))}
         </div>
       </section>
-      <section className={groupCls}>
-        <h3 className={titleCls + ' py-1'}>{t('homeSections')}</h3>
-        <div className="pb-1">
-        {([['greeting', t('heroGreeting')], ['subtitle', t('heroSubtitle')], ['hitokoto', t('heroHitokoto')]] as const).map(([key, label]) => (
-          <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
-            <Label htmlFor={`home-hero-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
-            <Switch id={`home-hero-${key}`} checked={s.homeHero[key]}
-              aria-label={label} onCheckedChange={(v) => s.update({ homeHero: { ...s.homeHero, [key]: v } })} />
-          </div>
-        ))}
-        {([['pins', t('pinned')], ['recent', t('recent')], ['frequent', t('frequent')]] as const).map(([key, label]) => (
-          <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
-            <Label htmlFor={`home-section-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
-            <Switch id={`home-section-${key}`} checked={s.homeSections[key]}
-              aria-label={label} onCheckedChange={(v) => s.update({ homeSections: { ...s.homeSections, [key]: v } })} />
-          </div>
-        ))}
-        </div>
-      </section>
-      <section className={groupCls}>
-        <h3 className={titleCls + ' py-1'}>{t('featureMenu')}{isLoggedIn ? '' : t('loginSync')}</h3>
-        <div className="pb-1">
-        {(Object.entries(featureLabels) as Array<[FeatureKey, string]>).map(([key, label]) => (
-          <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
-            <Label htmlFor={`feature-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
-            <Switch id={`feature-${key}`} checked={s.features[key]}
-              aria-label={`${label}功能`} onCheckedChange={() => void toggle(key)} />
-          </div>
-        ))}
-        </div>
-      </section>
-      <Button type="button" variant="outline" className="mt-2.5 min-h-10 w-full"
+
+      <Button type="button" variant="outline" className="mt-3 min-h-9 w-full text-[13px]"
         onClick={() => { onClose(); useTourStore.getState().start() }}>
         重新查看功能引导
       </Button>

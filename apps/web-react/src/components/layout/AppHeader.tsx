@@ -110,8 +110,8 @@ export default function AppHeader() {
                   className={`transition-transform duration-300 [transition-timing-function:cubic-bezier(.34,1.4,.64,1)] motion-reduce:transition-none ${settingsOpen ? 'rotate-[120deg]' : ''}`} />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" sideOffset={10}
-              className="max-h-[calc(100dvh-100px)] w-[min(356px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-lg p-3.5 backdrop-blur-xl backdrop-saturate-150">
+            <PopoverContent align="end" sideOffset={10} collisionPadding={10}
+              className="max-h-[calc(100dvh-100px)] w-[min(338px,calc(100vw-20px))] overflow-y-auto overscroll-contain rounded-[14px] p-4 backdrop-blur-xl backdrop-saturate-150">
               <SettingsMenu onClose={() => setSettingsOpen(false)} />
             </PopoverContent>
           </Popover>
