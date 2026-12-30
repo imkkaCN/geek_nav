@@ -1,7 +1,7 @@
 appname=geeknav
-version=0.6.2
+version=0.6.3
 display_name=GeekNav
-desc=自托管导航 + Docker 管理 + 服务器监控，液态玻璃 UI，原生运行无需 Docker，中英等 9 语言。书签/文件夹、提示词、Skill、知识库、待办、服务状态与告警，数据全部存在自己的 NAS 上。开源仓库：https://github.com/imkkaCN/geek_nav 在线演示：https://nav.imkka.cn
+desc=个人工作台综合面板：书签、Docker、服务器监控、提示词、Skill、知识库，一个入口全管好。<br>数据全部存在自己的 NAS，无云端账号；飞牛原生运行无需 Docker，安装向导设好管理员即可用。<br><br>收藏了一堆网站，真要用时却找不到？NAS 上服务装了一堆，入口散落在收藏夹、记事本和各个端口里？服务器、Docker、服务状态，要开好几个页面来回看？提示词、Skill、笔记散在各处，换台设备就对不上？GeekNav 把这些收进一个入口，打开就是你的自托管工作台。<br><br>【导航首页】<br>· 书签/文件夹集中管理，支持分组、拖拽排序、批量导入与搜索<br>· 常用、最近、置顶一目了然，服务在线状态实时显示，异常可告警<br>· 液态玻璃界面，动态壁纸、深浅色主题、模式预设（纯享导航/导航+内容/全功能）<br>· 宽松/紧凑/列表/文件夹四种布局，电脑手机都好用，支持 PWA 像原生应用一样打开<br>· 中英等 9 种语言，多端同步，换设备不用重新整理<br><br>【Docker 与服务器运维】<br>· Docker 容器与 Compose 栈管理：状态、日志、启停重启（写操作默认关，管理员开启后可用）<br>· 服务器监控：CPU、内存、磁盘、网络实时曲线，Agent 一键安装，默认直连地址<br>· 服务状态检查与 SSL 证书到期提醒，待办到期通知，不用逐个登录后台排查<br><br>【内容与 AI 接入】<br>· 提示词、Skill、知识库、待办集中管理，分类标签、Markdown 编辑、图片粘贴上传<br>· AI 可通过令牌直接接入读写你的导航与知识库，Skill 一键安装<br><br>【账号与数据】<br>· 数据全部存在自己的 NAS，无云端账号，不上传你的书签与资料<br>· 登录配置后台化：统一账号（OIDC）、Google、GitHub、Passkey、邮箱，注册默认关闭<br>· 备份恢复与 WebDAV 同步，数据自己掌控<br><br>【飞牛原生版】<br>· 原生运行，无需 Docker；安装向导设置管理员账号、访问端口与开放注册<br>· 双入口：飞牛桌面打开，也可浏览器直连 NAS_IP:端口，Agent 连同一端口<br><br>开源仓库：<a href="https://github.com/imkkaCN/geek_nav" target="_blank">github.com/imkkaCN/geek_nav</a><br>在线演示：<a href="https://nav.imkka.cn" target="_blank">nav.imkka.cn</a><br>交流群（QQ）：816221329
 source=thirdparty
 platform=x86
 maintainer=IMKKA
@@ -15,4 +15,4 @@ ctl_stop=true
 checkport=false
 disable_authorization_path=true
 install_dep_apps=nodejs_v22
-changelog=v0.6.2：飞牛原生版双入口（桌面网关+直连 NAS_IP:端口），安装向导设置管理员/端口/开放注册；Docker 写操作与终端改管理员设置开关默认关；Agent 命令默认直连。
+changelog=v0.6.3：宽松/紧凑单链接卡去外边框；应用介绍最终版（个人工作台综合面板、链接可点击）；Docker 镜像 amd64+arm64 多架构。
