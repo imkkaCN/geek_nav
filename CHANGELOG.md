@@ -2,6 +2,21 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.6.1] - 2026-12-30
+
+### 修复
+- 手机端个人中心菜单改顶部横向滚动条，AI 接入菜单同规则；随后简化为简单点击+正常滚动（去掉按压拖动），菜单尺寸缩小，管理员子菜单可点开展开。
+- 个人中心页头去掉边框底色；手机抽屉菜单按压效果。
+- 首页分组名显示不全修复；分组上传图标手机端正常显示，标题不被编辑工具条遮挡；删除分组按钮圆角统一。
+- 手机端宽松布局改 PC 样式一行 2 卡，紧凑一行 4 卡加密，不再稀疏。
+- README/docs 同步 v0.6.0 新功能与新版截图。
+
+### English
+- Mobile profile menu moved to a top horizontal bar (same for AI Access), simplified to tap + scroll without press-drag; smaller menu, expandable admin submenu.
+- Fixed truncated group names, group icon hidden on mobile, and square delete-group button.
+- Mobile Relaxed layout: 2 cards per row like desktop; Compact: 4 per row, denser.
+- README/docs updated for v0.6.0 features and screenshots.
+
 ## [0.6.0] - 2026-12-30
 
 ### 新增
