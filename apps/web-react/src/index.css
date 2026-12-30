@@ -289,6 +289,13 @@ html[data-theme='dark'] {
 /* 说明卡内容交叉淡入：卡片常驻挂载，只淡内容不重挂 */
 .tour-card-content { transition: opacity .08s ease; }
 .tour-card-content.is-fading { opacity: 0; }
+/* 切步页面过渡：旧页淡出上移（JS 切路由前加类）-> 新页淡入上浮
+ * （<html>.tour-entering 标记，新 main 首帧即带动画）；与高亮框
+ * .34s 滑动并行，总时长约 400ms，点击即动不硬闪 */
+.tour-page-exit { animation: tour-page-exit .12s ease-in both; }
+@keyframes tour-page-exit { to { opacity: 0; transform: translateY(-6px); } }
+html.tour-entering main.page { animation: tour-page-enter .28s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes tour-page-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes tour-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .tour-card-in { animation: tour-card-in .38s cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes tour-welcome-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
@@ -296,5 +303,6 @@ html[data-theme='dark'] {
 body.tour-lock { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .tour-shade, .tour-ring, .tour-card, .tour-cover, .tour-card-content { transition: none; }
-  .tour-card-in, .tour-welcome-in { animation: none; }
+  .tour-card-in, .tour-welcome-in, .tour-page-exit,
+  html.tour-entering main.page { animation: none; }
 }

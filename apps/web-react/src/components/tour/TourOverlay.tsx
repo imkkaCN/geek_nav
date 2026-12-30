@@ -16,6 +16,8 @@ import { preloadTourRoutes } from '@/lib/tour-preload'
  * - 说明卡常驻挂载，内容交叉淡入（不按 step 重挂），高度恒定不跳；
  * - 演示数据预留在前端：访客各页首帧同步渲染演示数据（见各页 guestDemo
  *   预置），路由 chunk 在欢迎卡阶段 idle 预加载，切步即时呈现、无等待；
+ * - 切步页面过渡与动画并行：跨页旧页 120ms 淡出上移、新页 280ms 淡入
+ *   上浮，遮罩高亮框同步滑动，点击即动、不硬闪；完成/跳过回首页同样过渡；
  * - 键盘在 window 捕获阶段最先拦截并 stopImmediatePropagation，
  *   应用快捷键（/ 搜索等）不会穿透。
  */
@@ -34,7 +36,6 @@ const STEPS: Step[] = [
   { route: '/', target: 'ai', title: 'AI 接入', body: '生成令牌后把文档发给 AI，它能帮你整理书签、待办和文档；纯聊天 AI 用粘贴导入，写前自动快照可回滚。' },
   { route: '/', target: 'settings', title: '设置', body: '主题、语言、壁纸、布局、首页区块和功能菜单开关都在齿轮里。' },
   { route: '/profile', target: 'profile', title: '个人中心', body: '账号资料、我的服务器、告警通道、全局告警、导入导出都在这里，数据按账号隔离。' },
-  { route: '/login', target: 'login', title: '登录方式', body: '邮箱验证码、密码、Passkey，以及 Google/GitHub；未注册会自动创建账号。登录后看到的就是你自己的数据了。' },
 ]
 
 const PAD = 8
@@ -61,6 +62,23 @@ export default function TourOverlay() {
   const [shownStep, setShownStep] = useState(0)
   const [fading, setFading] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
+  // 上一步/上一阶段：只有引导内切步才做旧页淡出，刚进入引导不淡出当前页
+  const prevStepRef = useRef<number | null>(null)
+  const prevPhaseRef = useRef(phase)
+  const endingRef = useRef(false)
+  const enterTimerRef = useRef(0)
+
+  // 新页入场：给 <html> 加标记，CSS 对新挂载的 main.page 做淡入上浮；
+  // 标记在 navigate 同一任务内加上，新页首帧即带动画，不闪未动画帧
+  const armEnter = () => {
+    if (reducedMotion()) return
+    document.documentElement.classList.add('tour-entering')
+    window.clearTimeout(enterTimerRef.current)
+    // 保留 1s：懒加载页挂载慢时入场动画不被提前摘标记截断；
+    // 动画 fill both 结束态即正常样式，标记多留一会儿无副作用
+    enterTimerRef.current = window.setTimeout(
+      () => document.documentElement.classList.remove('tour-entering'), 1000)
+  }
 
   useEffect(() => {
     if (location.pathname.startsWith('/status')) return
@@ -99,18 +117,43 @@ export default function TourOverlay() {
 
   // 切步：演示数据已预置、chunk 已预加载，目标首帧可量就直接定位；
   // 量不到才 rAF 短暂兜底（上限 1.2s），不等数据、不等骨架、不盖过渡层。
+  // 跨页加页面过渡：旧页 120ms 淡出上移后切路由，新页淡入上浮，
+  // 高亮框同步滑动——点击即动，动画与切步并行，不引入等待感。
   useEffect(() => {
-    if (!cur) return
+    if (!cur) { prevStepRef.current = null; prevPhaseRef.current = phase; return }
     preloadTourRoutes()
     let alive = true
     let raf = 0
+    let navTimer = 0
+    let exitEl: HTMLElement | null = null
     const routeChange = locationRef.current !== cur.route
-    if (routeChange) navigate(cur.route)
+    const inTourStepChange = prevPhaseRef.current === 'tour'
+      && prevStepRef.current !== null && prevStepRef.current !== step
+    prevStepRef.current = step
+    prevPhaseRef.current = phase
+    if (routeChange) {
+      if (inTourStepChange && !reducedMotion()) {
+        exitEl = document.querySelector<HTMLElement>('main.page')
+        exitEl?.classList.add('tour-page-exit')
+        navTimer = window.setTimeout(() => { navigate(cur.route); armEnter() }, 120)
+      } else {
+        navigate(cur.route)
+        armEnter()
+      }
+    }
 
     const measure = (el: HTMLElement) => {
       const r = el.getBoundingClientRect()
+      // 新页入场动画带 translateY，量到的 top 含位移；扣掉当前位移，
+      // 高亮框落在动画结束后的最终位置，不跟着页面漂移
+      let ty = 0
+      const main = el.closest('main')
+      if (main) {
+        const t = getComputedStyle(main).transform
+        if (t && t !== 'none') ty = new DOMMatrixReadOnly(t).m42
+      }
       setRect({
-        top: Math.max(r.top - PAD, 4), left: Math.max(r.left - PAD, 4),
+        top: Math.max(r.top - ty - PAD, 4), left: Math.max(r.left - PAD, 4),
         width: Math.min(r.width + PAD * 2, window.innerWidth - 8),
         height: r.height + PAD * 2,
       })
@@ -157,13 +200,37 @@ export default function TourOverlay() {
       alive = false
       cancelAnimationFrame(raf)
       cancelAnimationFrame(resizeRaf)
+      window.clearTimeout(navTimer)
+      exitEl?.classList.remove('tour-page-exit')
       window.removeEventListener('resize', onResize)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, step])
 
+  // 完成/跳过统一收尾：退出演示模式并回首页（不在首页时带页面过渡，
+  // 旧页淡出 -> 切首页淡入上浮）；已在首页直接结束不折腾
+  const endTour = (done: () => void) => {
+    if (endingRef.current) return
+    if (locationRef.current === '/' || reducedMotion()) {
+      if (locationRef.current !== '/') { navigate('/'); armEnter() }
+      done()
+      return
+    }
+    endingRef.current = true
+    const main = document.querySelector<HTMLElement>('main.page')
+    main?.classList.add('tour-page-exit')
+    window.setTimeout(() => {
+      endingRef.current = false
+      navigate('/')
+      armEnter()
+      done()
+    }, 120)
+  }
+  const handleSkip = () => endTour(skip)
+  const handleFinish = () => endTour(finish)
+
   const next = () => {
-    if (step >= STEPS.length - 1) finish()
+    if (step >= STEPS.length - 1) handleFinish()
     else setStep(step + 1)
   }
   const prev = () => { if (step > 0) setStep(step - 1) }
@@ -177,7 +244,7 @@ export default function TourOverlay() {
     const onKeyDown = (e: KeyboardEvent) => {
       e.stopImmediatePropagation()
       e.stopPropagation()
-      if (e.key === 'Escape') { e.preventDefault(); skip(); return }
+      if (e.key === 'Escape') { e.preventDefault(); handleSkip(); return }
       if (phase === 'tour' && e.key === 'ArrowRight') { e.preventDefault(); next(); return }
       if (phase === 'tour' && e.key === 'ArrowLeft') { e.preventDefault(); prev(); return }
       if (e.key === 'Tab') {
@@ -236,7 +303,7 @@ export default function TourOverlay() {
             没登录或没数据的页面会用演示数据带你看。
           </p>
           <div className="mt-5 flex gap-2.5">
-            <Button variant="outline" className="min-h-11 flex-1" onClick={skip}>跳过</Button>
+            <Button variant="outline" className="min-h-11 flex-1" onClick={handleSkip}>跳过</Button>
             <Button className="min-h-11 flex-1" onClick={start}>开始引导</Button>
           </div>
         </div>
@@ -297,7 +364,7 @@ export default function TourOverlay() {
             ))}
           </div>
           <div className="mt-4 flex items-center gap-2">
-            <Button variant="ghost" size="sm" className="min-h-10" onClick={skip}>跳过</Button>
+            <Button variant="ghost" size="sm" className="min-h-10" onClick={handleSkip}>跳过</Button>
             <span className="flex-1" />
             <Button variant="outline" size="sm" disabled={shownStep === 0}
               className={`min-h-10 ${shownStep === 0 ? 'invisible' : ''}`} onClick={prev}>
