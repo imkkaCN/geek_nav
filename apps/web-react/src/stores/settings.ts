@@ -91,6 +91,8 @@ interface Persisted {
   autoHideHeader: boolean
   /** 顶栏 AI 接入入口显示（默认开；纯享导航预设关） */
   showAiAccess: boolean
+  /** 液态玻璃效果（默认开；关=全站实底无折射无模糊，省电） */
+  liquidGlass: boolean
 }
 const defaults: Persisted = {
   theme: 'dark', layout: 'comfortable', homeView: 'grid', linkMode: 'lan', engine: 'google',
@@ -98,7 +100,7 @@ const defaults: Persisted = {
   features: { docker: true, monitor: true, prompts: true, skills: true, notes: true, todos: true, terminal: false },
   homeSections: { pins: true, recent: true, frequent: true },
   homeHero: { greeting: true, subtitle: true, hitokoto: true },
-  showSearch: true, autoHideHeader: false, showAiAccess: true,
+  showSearch: true, autoHideHeader: false, showAiAccess: true, liquidGlass: true,
 }
 function load(): Persisted {
   try {
@@ -171,6 +173,9 @@ function applyTheme(theme: ThemeMode) {
   localStorage.setItem('geeknav-theme', theme) // index.html 首帧脚本读这个 key
   localStorage.removeItem('home-nav-theme')
   applyFavicon(dark)
+}
+function applyGlass(on: boolean) {
+  document.documentElement.dataset.glass = on ? 'on' : 'off'
 }
 function applyWallpaper(wallpaper: WallpaperKind, wallpaperUrl: string | null) {
   // 复古像素：值 retro-<color> 拆成 data-wallpaper=retro + data-retro-color
@@ -251,6 +256,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   customFavicon = preset.faviconUrl || ''
   document.documentElement.lang = htmlLang(init.locale)
   applyTheme(init.theme)
+  applyGlass(init.liquidGlass !== false)
   applyWallpaper(init.wallpaper, init.wallpaperUrl)
   if (init.wallpaper === 'custom-local') {
     // 访客本地壁纸在 IndexedDB，异步取回后套用；取不到（已清缓存）退回极光
@@ -277,7 +283,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         ...(s.wallpaper === 'custom-local' ? {} : { wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl }),
         dockerView: s.dockerView, monitorView: s.monitorView,
         collapsedGroupIds: s.collapsedGroupIds,
-        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess,
+        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess, liquidGlass: s.liquidGlass,
       }).catch(() => undefined) // 同步失败保留本地，不打扰
     }, 600)
   }
@@ -312,6 +318,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       const s = get()
       document.documentElement.lang = htmlLang(s.locale)
       applyTheme(s.theme)
+      applyGlass(s.liquidGlass)
       applyWallpaper(s.wallpaper, s.wallpaperUrl)
       localStorage.setItem(KEY, JSON.stringify({
         theme: s.theme, layout: s.layout, homeView: s.homeView, linkMode: s.linkMode,
@@ -320,7 +327,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         wallpaper: s.wallpaper, wallpaperUrl: s.wallpaper === 'custom-local' ? null : s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView, locale: s.locale,
         collapsedGroupIds: s.collapsedGroupIds, homeSections: s.homeSections, homeHero: s.homeHero,
-        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess,
+        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess, liquidGlass: s.liquidGlass,
       } satisfies Persisted))
       schedulePrefsPatch()
     },
@@ -350,6 +357,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
           ...(typeof remote.showSearch === 'boolean' ? { showSearch: remote.showSearch } : {}),
           ...(typeof remote.autoHideHeader === 'boolean' ? { autoHideHeader: remote.autoHideHeader } : {}),
           ...(typeof remote.showAiAccess === 'boolean' ? { showAiAccess: remote.showAiAccess } : {}),
+          ...(typeof remote.liquidGlass === 'boolean' ? { liquidGlass: remote.liquidGlass } : {}),
         })
         set({
           showClockWeather: remote.showClockWeather !== false,

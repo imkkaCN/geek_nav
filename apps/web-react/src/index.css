@@ -1676,3 +1676,242 @@ html[data-theme='light'][data-wallpaper] [data-slot='popover-content']:not(.has-
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   backdrop-filter: blur(24px) saturate(160%);
 }
+
+/* ===== 设置框模糊二修（用户截图：几乎全透、背景文字图标清晰没糊）=====
+ * 根源：库版 blur 挂在染色层 .liquid-lib-host::after 上，host 是
+ * z-index:-1 的独立合成层，伪元素的 backdrop 采样范围锁在 host 内
+ * （只糊到库折射层本身），采不到页面背景——computed 有 blur(24px)
+ * 但视觉上背景锐利透出。改法：blur + 染色直接挂设置框元素本身
+ * （backdrop 采样页面），染色层伪元素退场防双重染色；库折射层
+ * 仍在框内叠加。降级版本就挂元素本身，同步加强到同档。 */
+html[data-theme='dark'] [data-slot='popover-content'],
+html[data-theme='dark'][data-wallpaper] [data-slot='popover-content'] {
+  background: rgba(24,24,30,.62) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(160%) !important;
+  backdrop-filter: blur(32px) saturate(160%) !important;
+}
+html[data-theme='light'] [data-slot='popover-content'],
+html[data-theme='light'][data-wallpaper] [data-slot='popover-content'] {
+  background: rgba(250,250,252,.68) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(160%) !important;
+  backdrop-filter: blur(32px) saturate(160%) !important;
+}
+html[data-theme] [data-slot='popover-content'] > .liquid-lib-host::after {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 引导对话框同病：欢迎卡/说明卡底色走 --popover 半透变量但元素本身
+ * 没挂 backdrop-filter，背景锐利透出。强模糊 + 适中染色挂元素本身，
+ * 与设置框同档（深 .62 / 浅 .68，blur 32px），文字清晰。 */
+html[data-theme='dark'] :is(.tour-card, .tour-welcome-in) {
+  background: rgba(24,24,30,.62) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  backdrop-filter: blur(32px) saturate(160%);
+}
+html[data-theme='light'] :is(.tour-card, .tour-welcome-in) {
+  background: rgba(250,250,252,.68) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  backdrop-filter: blur(32px) saturate(160%);
+}
+
+/* ===== 全部弹层模糊挂元素本身（同设置框二修）=====
+ * 库版 blur 原挂染色层 .liquid-lib-host::after，host 是 z-index:-1 独立
+ * 合成层，backdrop 采样锁在 host 内采不到页面，背景锐利透出。改法与
+ * 设置框一致：染色 + blur 直接挂弹层元素本身，::after 退场防双重染色；
+ * 库折射层仍在框内叠加。降级版本就挂元素，同步同档。设置 Popover
+ * 已在上层修过（.62/.68 blur32），此处不重复。 */
+html[data-theme='dark'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) {
+  background: rgba(28,28,36,.55) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+}
+html[data-theme='dark'] [data-slot='sheet-content'] {
+  background: rgba(28,28,36,.62) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+}
+html[data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) {
+  background: rgba(250,250,252,.62) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+}
+html[data-theme='light'] [data-slot='sheet-content'] {
+  background: rgba(250,250,252,.70) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+}
+html[data-theme] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) > .liquid-lib-host::after {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ===== 液态玻璃开关（设置外观区，默认开）=====
+ * 关（html[data-glass='off']，stores/settings applyGlass）：全站实底，
+ * 无折射层（GlassLibAuto/LiquidGlassLayer 已停挂，此处再隐藏兜底）、
+ * 无 backdrop blur；卡片/搜索/顶栏/弹框/设置/分段/引导/Dock/Toast
+ * 深浅都实底。壁纸本身保留（只是面不透），文字对比只升不降。 */
+html[data-glass='off'] :is(.liquid-lib-host, .liquid-lib-layer) { display: none !important; }
+html[data-glass='off'] :is(
+  .nav-card-surface, [data-slot='card'], .glass-panel, .glass-edge,
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card],
+  .liquid-search, header, [aria-label='书签视图'], .drag-seg,
+  .tour-card, .tour-welcome-in,
+  [data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'],
+  [data-slot='sheet-overlay'], [data-nav-pill]
+) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* 深色实底 */
+html[data-glass='off'][data-theme='dark'] {
+  --card-bg: #17171c; --card-hover: #202027;
+  --glass: #17171c; --popover: #1b1b21; --bg-2: #141418;
+}
+html[data-glass='off'][data-theme='dark'] :is(
+  .nav-card-surface, [data-slot='card'], .glass-panel, .glass-edge
+):not(.inner-tile) {
+  background: #17171c !important;
+  border-color: rgba(255,255,255,.12);
+  box-shadow: 0 1px 2px rgba(0,0,0,.30);
+}
+html[data-glass='off'][data-theme='dark'] :is(
+  a.nav-card-surface, .folder-card, .nav-card-surface
+):not(.inner-tile):hover { background: #202027 !important; }
+html[data-glass='off'][data-theme='dark'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card],
+  .tour-card, .tour-welcome-in
+) {
+  background: #1b1b21 !important;
+  border-color: rgba(255,255,255,.14);
+  box-shadow: 0 18px 44px rgba(0,0,0,.45);
+}
+html[data-glass='off'][data-theme='dark'] header { background: #111116 !important; }
+html[data-glass='off'][data-theme='dark'] .liquid-search {
+  background: #17171d !important;
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: 0 10px 28px rgba(0,0,0,.35);
+}
+html[data-glass='off'][data-theme='dark'] :is([aria-label='书签视图'], .drag-seg) {
+  background: #17171c !important;
+  border: 1px solid rgba(255,255,255,.12);
+  box-shadow: none;
+}
+/* 浅色实底 */
+html[data-glass='off'][data-theme='light'] {
+  --card-bg: #ffffff; --card-hover: #f4f4f6;
+  --glass: #ffffff; --popover: #ffffff; --bg-2: #ffffff;
+}
+html[data-glass='off'][data-theme='light'] :is(
+  .nav-card-surface, [data-slot='card'], .glass-panel, .glass-edge
+):not(.inner-tile) {
+  background: #ffffff !important;
+  border-color: rgba(20,20,30,.12);
+  box-shadow: 0 1px 3px rgba(20,20,30,.08);
+  color: #141416;
+}
+html[data-glass='off'][data-theme='light'] :is(
+  a.nav-card-surface, .folder-card, .nav-card-surface
+):not(.inner-tile):hover { background: #f4f4f6 !important; }
+html[data-glass='off'][data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card],
+  .tour-card, .tour-welcome-in
+) {
+  background: #ffffff !important;
+  border-color: rgba(20,20,30,.14);
+  box-shadow: 0 18px 44px rgba(20,20,30,.16);
+  color: #141416;
+}
+html[data-glass='off'][data-theme='light'] header {
+  background: #ffffff !important;
+  color: #141416;
+}
+html[data-glass='off'][data-theme='light'] .liquid-search {
+  background: #ffffff !important;
+  border: 1px solid rgba(20,20,30,.14);
+  box-shadow: 0 10px 28px rgba(20,20,30,.10);
+  color: #141416;
+}
+html[data-glass='off'][data-theme='light'] :is([aria-label='书签视图'], .drag-seg) {
+  background: #f0f0f3 !important;
+  border: 1px solid rgba(20,20,30,.10);
+  box-shadow: none;
+  color: #141416;
+}
+/* 遮罩关模糊后只压暗聚焦；内层磁贴/侧栏透明还原不受实底影响 */
+html[data-glass='off'] :is(
+  [data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'],
+  [data-slot='sheet-overlay']
+) { background: rgba(0,0,0,.45); }
+html[data-glass='off'] .inner-tile { background: transparent !important; box-shadow: none !important; }
+@media (max-width: 767px) {
+  html[data-glass='off'] aside.nav-card-surface[class*='max-md:bg-transparent'] {
+    background: transparent !important; border-color: transparent; box-shadow: none;
+  }
+}
+/* 关玻璃浅色补特异性：旧浅色壁纸规则带 [data-wallpaper] 更高，顶栏等同步带上 */
+html[data-glass='off'][data-theme='light'][data-wallpaper] header,
+html[data-glass='off'][data-theme='light'][data-wallpaper] header:not(.has-liquid-lib) {
+  background: #ffffff !important;
+  color: #141416;
+}
+html[data-glass='off'][data-theme='light'][data-wallpaper] :is(
+  .nav-card-surface, [data-slot='card'], .glass-panel, .glass-edge,
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card],
+  .tour-card, .tour-welcome-in
+):not(.inner-tile) {
+  background: #ffffff !important;
+  color: #141416;
+}
+html[data-glass='off'][data-theme='light'][data-wallpaper] .liquid-search {
+  background: #ffffff !important;
+  color: #141416;
+}
+html[data-glass='off'][data-theme='light'][data-wallpaper] :is([aria-label='书签视图'], .drag-seg) {
+  background: #f0f0f3 !important;
+  color: #141416;
+}
+html[data-glass='off'][data-theme='dark'][data-wallpaper] header { background: #111116 !important; }

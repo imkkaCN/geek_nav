@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import LiquidGlassLayer, { liquidLibEnabled } from './LiquidGlassLayer'
+import { useSettingsStore } from '@/stores/settings'
 
 /**
  * 玻璃面自动接入 liquid-glass-react。范围：搜索框（单独接入）、顶栏菜单
@@ -72,9 +73,19 @@ function paramsFor(el: HTMLElement, w: number, h: number) {
 export default function GlassLibAuto() {
   const entriesRef = useRef(new Map<HTMLElement, Entry>())
   const [, setVersion] = useState(0)
+  const glassOn = useSettingsStore((s) => s.liquidGlass)
 
   useEffect(() => {
-    if (!liquidLibEnabled) return
+    if (!liquidLibEnabled || !glassOn) {
+      // 关玻璃：摘掉已注入折射层与标记类，全站回实底（index.css data-glass=off）
+      for (const [el, entry] of entriesRef.current) {
+        entry.host.remove()
+        el.classList.remove('has-liquid-lib-auto', 'has-liquid-card')
+      }
+      entriesRef.current.clear()
+      setVersion((v) => v + 1)
+      return
+    }
     const entries = entriesRef.current
     let raf = 0
 
@@ -137,9 +148,9 @@ export default function GlassLibAuto() {
       window.clearInterval(timer)
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [glassOn])
 
-  if (!liquidLibEnabled) return null
+  if (!liquidLibEnabled || !glassOn) return null
   return (
     <>
       {[...entriesRef.current.values()].map((e) =>

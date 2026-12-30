@@ -23,14 +23,14 @@ export interface PrefsDto {
   weatherCity: string; weatherMode: string; weatherLat: number | null;
   weatherLon: number | null; weatherPlace: string;
   theme: string; linkMode: string; searchEngine: string; collapsedGroupIds: number[];
-  showSearch: boolean; autoHideHeader: boolean; showAiAccess: boolean;
+  showSearch: boolean; autoHideHeader: boolean; showAiAccess: boolean; liquidGlass: boolean;
 }
 export const PREF_DEFAULTS: PrefsDto = {
   wallpaper: 'aurora', wallpaperUrl: null, layout: 'cozy',
   dockerView: 'card', monitorView: 'card', showClockWeather: true,
   weatherCity: '北京', weatherMode: 'city', weatherLat: null, weatherLon: null,
   weatherPlace: '', theme: 'dark', linkMode: 'lan', searchEngine: 'google', collapsedGroupIds: [],
-  showSearch: true, autoHideHeader: false, showAiAccess: true,
+  showSearch: true, autoHideHeader: false, showAiAccess: true, liquidGlass: true,
 };
 
 @Injectable()
@@ -61,6 +61,7 @@ export class PersonalService {
       showSearch: row.showSearch == null ? true : !!row.showSearch,
       autoHideHeader: !!row.autoHideHeader,
       showAiAccess: row.showAiAccess == null ? true : !!row.showAiAccess,
+      liquidGlass: row.liquidGlass == null ? true : !!row.liquidGlass,
     };
   }
   async getPrefs(user: User) {
@@ -89,7 +90,7 @@ export class PersonalService {
         case 'dockerView': case 'monitorView':
           if (v !== 'card' && v !== 'list') throw bad(k);
           next[k] = v; break;
-        case 'showClockWeather': case 'showSearch': case 'autoHideHeader': case 'showAiAccess':
+        case 'showClockWeather': case 'showSearch': case 'autoHideHeader': case 'showAiAccess': case 'liquidGlass':
           if (typeof v !== 'boolean') throw bad(k);
           next[k] = v; break;
         case 'weatherCity': case 'weatherPlace':

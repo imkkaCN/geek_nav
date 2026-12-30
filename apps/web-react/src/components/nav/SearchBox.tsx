@@ -32,6 +32,7 @@ const engines = [
 
 export default function SearchBox() {
   const engineId = useSettingsStore((s) => s.engine)
+  const glassOn = useSettingsStore((s) => s.liquidGlass)
   const linkMode = useSettingsStore((s) => s.linkMode)
   const update = useSettingsStore((s) => s.update)
   const query = useNavStore((s) => s.searchQuery)
@@ -161,7 +162,7 @@ export default function SearchBox() {
         }}
         className={cn(
           'liquid-search relative z-[45] mx-auto mt-5 mb-1.5 w-full max-w-[760px] rounded-2xl transition-[transform,box-shadow,border-color] duration-200',
-          liquidLibEnabled && 'has-liquid-lib',
+          liquidLibEnabled && glassOn && 'has-liquid-lib',
           focused && 'fixed inset-x-0 top-[12vh] z-50 mt-0 w-[min(760px,92vw)] scale-[1.02] shadow-2xl ring-[3px] ring-brand-soft max-sm:scale-100')}>
         <LiquidGlassLayer cornerRadius={16} displacementScale={64} />
         <div className="flex items-center gap-2 px-2 py-1">

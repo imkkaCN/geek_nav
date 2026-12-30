@@ -364,6 +364,14 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
               s.autoHideHeader ? 'translate-x-4 bg-background' : 'translate-x-0 bg-foreground/70'}`} />
           </button>
         </Row>
+        <Row label={t('liquidGlass')}>
+          <button type="button" role="switch" aria-checked={s.liquidGlass} aria-label={t('liquidGlass')}
+            onClick={() => s.update({ liquidGlass: !s.liquidGlass })}
+            className={`relative h-6 w-10 shrink-0 rounded-[7px] transition-colors ${s.liquidGlass ? 'bg-foreground' : 'bg-input'}`}>
+            <span aria-hidden className={`absolute top-[3px] left-[3px] size-[18px] rounded-[5px] transition-transform ${
+              s.liquidGlass ? 'translate-x-4 bg-background' : 'translate-x-0 bg-foreground/70'}`} />
+          </button>
+        </Row>
       </div>
 
       <div className={dividerCls}>
