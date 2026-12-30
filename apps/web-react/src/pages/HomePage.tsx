@@ -1223,9 +1223,11 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 工具栏：宫格视图时进首个分组行右侧，其余情况独立一行右对齐 */}
+      {/* 工具栏：宫格视图时进首个分组行右侧，其余情况独立一行右对齐。
+          独立行上边距必须与 GroupSection 首个分组的 mt-[30px]/max-sm:mt-4 一致，
+          否则切文件夹/编辑模式时布局切换控件会上下跳 */}
       {!toolsInGroupRow && (
-        <div className="mt-3 flex h-[38px] flex-nowrap items-center gap-2.5">
+        <div className="mt-[30px] flex h-[38px] flex-nowrap items-center gap-2.5 max-sm:mt-4">
           {!nav.editMode && isLoggedIn && (
             <span className="text-[13px] text-muted-foreground max-sm:hidden">长按卡片也可进入编辑</span>
           )}

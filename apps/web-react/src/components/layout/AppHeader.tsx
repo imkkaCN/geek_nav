@@ -1,6 +1,7 @@
 'use client'
 import { useState, type ComponentType } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
+import { motion, useReducedMotion } from 'motion/react'
 import { Activity, Blocks, Bot, Compass, ListTodo, LogOut, Menu, NotebookPen, Settings, Sparkles, UserRound, X } from 'lucide-react'
 import { siDocker } from 'simple-icons'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
@@ -62,6 +63,11 @@ export default function AppHeader() {
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
   const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to))
+  // 菜单选中滑块：与布局分段切换同款滑动指示（layoutId 跨路由平滑移动）
+  const reduceMotion = useReducedMotion()
+  const pillTransition = reduceMotion
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 500, damping: 40, mass: 0.8 }
 
   const avatar = (
     <Avatar className="size-[32px] rounded-md border border-border">
@@ -88,8 +94,15 @@ export default function AppHeader() {
         <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:hidden">
           {entries.map((e) => (
             <NavLink key={e.to} to={e.to}
-              className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[13.5px] whitespace-nowrap ${isActive(e.to) ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
-              <e.icon size={15} strokeWidth={2} />{labelOf(e.label)}
+              className={`relative inline-flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-[13.5px] whitespace-nowrap transition-colors duration-300 ${isActive(e.to) ? 'font-medium text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
+              {isActive(e.to) && (
+                <motion.span aria-hidden data-nav-pill="header" layoutId="header-nav-pill" initial={false}
+                  transition={pillTransition}
+                  className="absolute inset-0 rounded-md bg-foreground" />
+              )}
+              <span className="relative z-[1] inline-flex items-center gap-1.5">
+                <e.icon size={15} strokeWidth={2} />{labelOf(e.label)}
+              </span>
             </NavLink>
           ))}
         </div>
@@ -160,8 +173,15 @@ export default function AppHeader() {
           <nav aria-label="抽屉菜单" className="flex flex-col gap-0.5 overflow-y-auto pt-2.5 [scrollbar-width:thin]">
             {entries.map((e) => (
               <NavLink key={e.to} to={e.to} onClick={() => setDrawerOpen(false)}
-                className={`flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-[15px] font-[550] ${isActive(e.to) ? 'bg-foreground font-semibold text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
-                <e.icon size={17} strokeWidth={2} />{labelOf(e.label)}
+                className={`relative flex min-h-11 items-center rounded-md px-3 py-2 text-[15px] font-[550] transition-colors duration-300 ${isActive(e.to) ? 'font-semibold text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
+                {isActive(e.to) && (
+                  <motion.span aria-hidden data-nav-pill="drawer" layoutId="drawer-nav-pill" initial={false}
+                    transition={pillTransition}
+                    className="absolute inset-0 rounded-md bg-foreground" />
+                )}
+                <span className="relative z-[1] inline-flex items-center gap-2.5">
+                  <e.icon size={17} strokeWidth={2} />{labelOf(e.label)}
+                </span>
               </NavLink>
             ))}
           </nav>
