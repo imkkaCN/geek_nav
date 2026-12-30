@@ -111,7 +111,7 @@ export default function GroupSection(props: GroupSectionProps) {
               <ChevronDown size={16} className={`transition-transform duration-200 ${collapsed ? '-rotate-90' : ''}`} />
             </Button>
           </Hint>
-          <span className="max-sm:hidden"><GroupIcon icon={group.icon} /></span>
+          <GroupIcon icon={group.icon} />
           <span data-no-i18n className="min-w-[4em] truncate">{group.name}</span>
           <span data-group-count={group.id} className="shrink-0 rounded-full border border-border px-[8px] py-px text-[12px] font-normal text-faint tabular-nums max-sm:px-[6px]">
             {countGroupTags(group)}
