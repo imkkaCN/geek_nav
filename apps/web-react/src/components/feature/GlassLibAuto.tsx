@@ -96,7 +96,8 @@ export default function GlassLibAuto() {
       // 弹框内容只略超高时不延伸（延伸会让库层居中偏移出双边），真长内容才跟高
       const slack = el.matches("[data-slot='dialog-content'],[data-slot='alert-dialog-content']") ? 48 : 4
       const scrollable = el.matches(OVERLAY_SELECTOR) && el.scrollHeight > el.clientHeight + slack
-      host.style.height = scrollable ? `${el.scrollHeight}px` : ''
+      // 折射层 inset:-1px 与边框盒外沿对齐（单层框），跟高时补上下各 1px
+      host.style.height = scrollable ? `${el.scrollHeight + 2}px` : ''
       host.style.bottom = scrollable ? 'auto' : ''
     }
 
@@ -110,6 +111,21 @@ export default function GlassLibAuto() {
       }
       document.querySelectorAll<HTMLElement>(SURFACE_SELECTOR).forEach((el) => {
         if (entries.has(el) || el.dataset.liquidLib === 'off') return
+        // 宽松/紧凑文件夹卡去外框（folder-card-bare），不挂折射层
+        if (el.classList.contains('folder-card-bare')) return
+        // 弹层打开动画期不挂折射层：位移图生成与动画同帧是触发卡顿主因，
+        // 等动画结束（~360ms）再挂，期间手搓玻璃底先顶着，挂载时淡入
+        if (el.matches(OVERLAY_SELECTOR) && el.dataset.liquidReady !== '1') {
+          if (el.dataset.liquidPending !== '1') {
+            el.dataset.liquidPending = '1'
+            window.setTimeout(() => {
+              el.dataset.liquidReady = '1'
+              delete el.dataset.liquidPending
+              if (el.isConnected) scan()
+            }, 360)
+          }
+          return
+        }
         if (el.classList.contains('liquid-search') || el.tagName === 'HEADER') return
         // 登录框：玻璃只做内层卡一层，外层 DialogContent 不再套（双层框，用户截图）
         if (el.matches("[data-slot='dialog-content']") && el.querySelector('[data-login-card]')) return
@@ -123,7 +139,7 @@ export default function GlassLibAuto() {
         const cs = getComputedStyle(el)
         if (cs.position === 'static') el.style.position = 'relative'
         const host = document.createElement('div')
-        host.className = 'liquid-lib-host'
+        host.className = el.matches(OVERLAY_SELECTOR) ? 'liquid-lib-host liquid-host-fade' : 'liquid-lib-host'
         host.setAttribute('aria-hidden', 'true')
         el.appendChild(host)
         el.classList.add('has-liquid-lib-auto')
