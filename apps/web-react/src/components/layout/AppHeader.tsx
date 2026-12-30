@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { motion, useReducedMotion } from 'motion/react'
 import { Activity, Blocks, Bot, Compass, ListTodo, LogOut, Menu, NotebookPen, Settings, Sparkles, UserRound, X } from 'lucide-react'
@@ -15,6 +15,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import SettingsMenu from './SettingsMenu'
 import { openLogin } from '@/stores/login'
+import { useTourStore } from '@/stores/tour'
 import AiAccessDialog from '@/components/profile/AiAccessDialog'
 import * as authApi from '@/api/auth'
 import { useT, type MsgKey } from '@/lib/i18n'
@@ -57,6 +58,103 @@ export default function AppHeader() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  // 菜单栏自动隐藏：默认收起，顶边/把手/下拉/上滑唤出；弹框与引导期间保持显示
+  const autoHide = useSettingsStore((s) => s.autoHideHeader)
+  const tourPhase = useTourStore((s) => s.phase)
+  const [barVisible, setBarVisible] = useState(true)
+  const hideTimer = useRef<number | undefined>(undefined)
+  const headerRef = useRef<HTMLElement>(null)
+  const overlayOpen = settingsOpen || drawerOpen || aiOpen || accountOpen
+  const barShown = !autoHide || barVisible || overlayOpen || tourPhase !== 'idle'
+  const clearHide = useCallback(() => window.clearTimeout(hideTimer.current), [])
+  const scheduleHide = useCallback((delay = 700) => {
+    window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(() => {
+      // 任意弹框/下拉开着就不收（登录框、确认框等全局弹层一并兜住）
+      if (document.querySelector('[data-radix-popper-content-wrapper],[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]')) {
+        scheduleHide(800); return
+      }
+      if (headerRef.current?.contains(document.activeElement)) { scheduleHide(800); return }
+      setBarVisible(false)
+    }, delay)
+  }, [])
+  const showBar = useCallback((autoRehide?: number) => {
+    window.clearTimeout(hideTimer.current)
+    setBarVisible(true)
+    if (autoRehide) scheduleHide(autoRehide)
+  }, [scheduleHide])
+
+  // 开启/弹框关闭/引导结束 -> 延迟收起；关闭功能 -> 常显
+  useEffect(() => {
+    if (!autoHide) { setBarVisible(true); document.body.classList.remove('nav-hidden'); return }
+    if (overlayOpen || tourPhase !== 'idle') { setBarVisible(true); clearHide(); return }
+    scheduleHide(900)
+    return clearHide
+  }, [autoHide, overlayOpen, tourPhase, scheduleHide, clearHide])
+  // 路由切换短暂露面给反馈，随后收起
+  const firstRoute = useRef(true)
+  useEffect(() => {
+    if (firstRoute.current) { firstRoute.current = false; return }
+    if (autoHide && tourPhase === 'idle') showBar(1500)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname])
+  // 收起时页面上提不占位（index.css body.nav-hidden）；隐藏后顶栏不可聚焦
+  useEffect(() => {
+    document.body.classList.toggle('nav-hidden', autoHide && !barShown)
+    if (headerRef.current) (headerRef.current as HTMLElement & { inert: boolean }).inert = autoHide && !barShown
+    return () => document.body.classList.remove('nav-hidden')
+  }, [autoHide, barShown])
+
+  useEffect(() => {
+    if (!autoHide) return
+    let lastY = window.scrollY
+    let touchY: number | null = null
+    let touchX = 0
+    const coarse = () => matchMedia('(pointer: coarse)').matches || window.innerWidth < 768
+    const onMouseMove = (e: MouseEvent) => {
+      if (e.clientY <= 10) showBar() // PC 鼠标到顶边滑出
+      else if (e.clientY > 84 && barVisible && !overlayOpen) scheduleHide(500)
+    }
+    const onScroll = () => {
+      const y = window.scrollY
+      if (coarse()) {
+        if (y <= 4) showBar(3000)
+        else if (y - lastY > 8 && !overlayOpen) { clearHide(); setBarVisible(false) } // 上滑隐藏
+        else if (lastY - y > 8) showBar(3000) // 下滑显示
+      }
+      lastY = y
+    }
+    const onTouchStart = (e: TouchEvent) => {
+      touchY = e.touches[0]?.clientY ?? null
+      touchX = e.touches[0]?.clientX ?? 0
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchY == null) return
+      const dy = (e.touches[0]?.clientY ?? touchY) - touchY
+      // 页面一屏不滚/已在顶部时下拉也唤出（不依赖 scroll 事件）
+      if (dy > 28 && window.scrollY <= 2) { showBar(3000); touchY = null }
+    }
+    const onTouchEnd = (e: TouchEvent) => {
+      // 点顶部区域显示（把手条之外的大范围兜底）
+      const t = e.changedTouches[0]
+      if (touchY != null && touchY <= 28 && t && Math.abs(t.clientY - touchY) < 12
+        && Math.abs(t.clientX - touchX) < 12) showBar(3000)
+      touchY = null
+    }
+    window.addEventListener('mousemove', onMouseMove, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', onTouchEnd)
+    }
+  }, [autoHide, barVisible, overlayOpen, showBar, scheduleHide, clearHide])
   // 点登录先弹选择框（统一账号/本站账号/Google/GitHub/Passkey），不直接跳转；弹框全局统一渲染
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
@@ -77,7 +175,19 @@ export default function AppHeader() {
   )
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+    <>
+    {/* 自动隐藏收起时的顶部把手：一屏不滚也能点它唤出菜单栏 */}
+    {autoHide && !barShown && (
+      <button type="button" aria-label="显示菜单栏" onClick={() => showBar(3000)}
+        className="fixed inset-x-0 top-0 z-[60] mx-auto flex h-6 w-28 items-start justify-center pt-1">
+        <span aria-hidden className="h-1.5 w-16 rounded-b-md bg-foreground/30" />
+      </button>
+    )}
+    <header ref={headerRef}
+      onMouseEnter={() => { if (autoHide) showBar() }}
+      onMouseLeave={() => { if (autoHide && !overlayOpen) scheduleHide(600) }}
+      onFocus={() => { if (autoHide) showBar() }}
+      className={`fixed inset-x-0 top-0 z-50 border-b border-border bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[transform,opacity] duration-300 [transition-timing-function:cubic-bezier(.32,.72,.24,1)] motion-reduce:transition-none ${barShown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
       <nav aria-label="主导航"
         className="mx-auto flex h-14 w-full max-w-[1220px] items-center gap-2 px-4 max-md:gap-0.5 max-md:px-2">
         <Button type="button" variant="ghost" size="icon" aria-label={t('openMenu')} aria-expanded={drawerOpen}
@@ -128,7 +238,7 @@ export default function AppHeader() {
           </Popover>
 
           {isLoggedIn ? (
-            <DropdownMenu>
+            <DropdownMenu open={accountOpen} onOpenChange={setAccountOpen}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" aria-label={t('account')}
                   className="size-10 hover:bg-surface-2">
@@ -202,5 +312,6 @@ export default function AppHeader() {
       </Sheet>
       <AiAccessDialog open={aiOpen} onClose={() => setAiOpen(false)} />
     </header>
+    </>
   )
 }

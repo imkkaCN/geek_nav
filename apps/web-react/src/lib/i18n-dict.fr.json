@@ -2800,5 +2800,13 @@
 "：看容器/日志/Compose": " : voir conteneurs/journaux/Compose",
 "；保存前自动备份原文件（.bak.时间戳），保存并部署会执行 docker compose up -d。": "; le fichier d'origine est automatiquement sauvegardé avant l'enregistrement (.bak.horodatage), et Enregistrer et déployer exécutera docker compose up -d.",
 "；编辑模式可新建子文件夹、添加链接、拖动排序": "; en mode édition, vous pouvez créer des sous-dossiers, ajouter des liens et glisser pour trier",
-"Skill": "Skills"
+"Skill": "Skills",
+"复古像素": "Pixel rétro",
+"流光": "Rayons",
+"波浪": "Vagues",
+"山峦": "Cimes",
+"芥末黄": "Moutarde",
+"米白": "Crème",
+"深灰": "Gris foncé",
+"复古像素颜色": "Couleur pixel rétro"
 }

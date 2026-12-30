@@ -1150,7 +1150,7 @@ export default function HomePage() {
       {/* v2 Hero 一行：问候+昵称左，时间/日期/天气紧随，一言右侧截断（手机并入第二行）；
           去掉重复大 logo+大标题，搜索为视觉焦点 */}
       <section aria-label="GeekNav" className="relative z-[45] pt-3">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+        <div data-tour="hero" className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
           {(heroText.greet || heroText.subtitle) && (
             <h1 className="text-[24px] font-semibold tracking-[-.02em] max-sm:text-[21px]">
               {heroText.greet || heroText.subtitle}
@@ -1180,7 +1180,7 @@ export default function HomePage() {
             </p>
           )}
         </div>
-        <SearchBox />
+        {settings.showSearch && <SearchBox />}
       </section>
 
       {/* v2：置顶/最近/最常合并一行 chip（带小标签），数据与开关逻辑不动；手机横滑 */}

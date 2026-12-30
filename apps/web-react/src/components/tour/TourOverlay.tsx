@@ -173,8 +173,11 @@ export default function TourOverlay() {
     const t0 = performance.now()
     const tryLocate = () => {
       if (!alive) return
+      // 搜索被用户隐藏时该步锚定问候行，不卡死不报错
       const el = cur.target
         ? document.querySelector<HTMLElement>(`[data-tour="${cur.target}"]`)
+          ?? (cur.target === 'search'
+            ? document.querySelector<HTMLElement>('[data-tour="hero"]') : null)
         : null
       if (locationRef.current === cur.route && el && el.getBoundingClientRect().height > 0) {
         locate(el)

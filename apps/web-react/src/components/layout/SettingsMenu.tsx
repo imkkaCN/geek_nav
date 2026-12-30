@@ -21,12 +21,28 @@ import type { LocaleMode } from '@/stores/settings'
 const featureLabels: Record<FeatureKey, string> = {
   docker: 'Docker', monitor: '监控', prompts: '提示词', skills: 'Skill', notes: '知识库', todos: '待办', terminal: '终端',
 }
-const wallpapers: Array<{ v: WallpaperKind; l: string; dot: string }> = [
-  { v: 'aurora', l: '极光', dot: 'linear-gradient(135deg,#6C4CF1,#22d3ee)' },
-  { v: 'none', l: '无', dot: '#3f3f46' },
-  { v: 'grid', l: '网格', dot: 'repeating-linear-gradient(45deg,#6C4CF1 0 2px,#1c1c22 2px 5px)' },
-  { v: 'sunset', l: '晚霞', dot: 'linear-gradient(135deg,#f97316,#db2777)' },
-  { v: 'ocean', l: '海洋', dot: 'linear-gradient(135deg,#0e7490,#22d3ee)' },
+type RetroColor = 'mustard' | 'gray' | 'cream' | 'blue' | 'red' | 'purple' | 'green' | 'orange'
+const retroColors: Array<{ v: RetroColor; l: string; dot: string }> = [
+  { v: 'mustard', l: '芥末黄', dot: '#b3940f' },
+  { v: 'gray', l: '深灰', dot: '#3f3f46' },
+  { v: 'cream', l: '米白', dot: '#ede8da' },
+  { v: 'blue', l: '蓝', dot: '#2563eb' },
+  { v: 'red', l: '红', dot: '#dc2626' },
+  { v: 'purple', l: '紫', dot: '#7c3aed' },
+  { v: 'green', l: '绿', dot: '#059669' },
+  { v: 'orange', l: '橙', dot: '#ea580c' },
+]
+/** 壁纸预览块：迷你渐变/图案示意，不用纯文字下拉 */
+const wallpapers: Array<{ v: WallpaperKind; l: string; preview: string }> = [
+  { v: 'aurora', l: '极光', preview: 'radial-gradient(circle at 20% 0%,#6C4CF1,transparent 65%),radial-gradient(circle at 85% 10%,#22d3ee,transparent 60%),#14101f' },
+  { v: 'retro-mustard', l: '复古像素', preview: 'radial-gradient(rgba(70,55,0,.55) 22%,transparent 24%) 0 0/7px 7px,#b3940f' },
+  { v: 'rays', l: '流光', preview: 'repeating-conic-gradient(from -90deg at 50% -20%,rgba(124,92,255,.75) 0 8deg,transparent 8deg 20deg,rgba(34,211,238,.6) 20deg 26deg,transparent 26deg 38deg),#171233' },
+  { v: 'waves', l: '波浪', preview: 'radial-gradient(ellipse 90% 55% at 50% 118%,#0284c7 55%,transparent 56%),radial-gradient(ellipse 90% 55% at 15% 108%,rgba(56,189,248,.7) 55%,transparent 56%),linear-gradient(180deg,#0a2438,#0d3049)' },
+  { v: 'peaks', l: '山峦', preview: 'linear-gradient(160deg,transparent 55%,rgba(109,40,217,.85) 56%),linear-gradient(20deg,transparent 60%,rgba(168,85,247,.6) 61%),linear-gradient(180deg,#241243,#31185a)' },
+  { v: 'sunset', l: '晚霞', preview: 'radial-gradient(circle at 20% 0%,#f97316,transparent 65%),radial-gradient(circle at 85% 10%,#db2777,transparent 60%),#1f1016' },
+  { v: 'ocean', l: '海洋', preview: 'radial-gradient(circle at 20% 0%,#0e7490,transparent 65%),radial-gradient(circle at 85% 10%,#22d3ee,transparent 60%),#081820' },
+  { v: 'grid', l: '网格', preview: 'repeating-linear-gradient(0deg,rgba(255,255,255,.28) 0 1px,transparent 1px 8px),repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 1px,transparent 1px 8px),#17171c' },
+  { v: 'none', l: '无', preview: 'linear-gradient(135deg,#26262c,#101013)' },
 ]
 
 /** 紧凑行：左标签、右控件（设计图 modal-settings） */
@@ -123,7 +139,8 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
     return () => mq.removeEventListener('change', on)
   }, [])
   const curLocale = LOCALES.find((l) => l.v === resolveLocale(s.locale))
-  const curWallpaper = wallpapers.find((w) => w.v === s.wallpaper)
+  const isRetro = s.wallpaper.startsWith('retro-')
+  const retroColor = (isRetro ? s.wallpaper.slice(6) : 'mustard') as RetroColor
   const sectionCls = 'border-t border-border/70 pt-2.5 mt-1.5 first:border-t-0 first:pt-0 first:mt-0'
   const titleCls = 'py-1 text-[13.5px] font-medium'
 
@@ -167,40 +184,52 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </Row>
-        <Row label={<>{t('wallpaper')}{!isLoggedIn && <span className="text-[11px] text-faint">{t('loginSync')}</span>}</>}>
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className={pickerBtnCls} aria-label={t('wallpaper')}>
-                {curWallpaper
-                  ? <><span aria-hidden className="size-3.5 shrink-0 rounded-[4px] border border-border-strong" style={{ background: curWallpaper.dot }} />{curWallpaper.l}</>
-                  : t('custom')}
-                <ChevronRight size={14} className="text-faint" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={4} className="min-w-[148px] backdrop-blur-xl">
-              {wallpapers.map((w) => (
-                <DropdownMenuItem key={w.v} className={menuItemCls}
-                  onSelect={() => s.setWallpaper(w.v)}>
-                  <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] border border-border-strong" style={{ background: w.dot }} />
-                  {w.l}
-                  {s.wallpaper === w.v && <span className="ml-auto size-1.5 rounded-full bg-foreground" />}
-                </DropdownMenuItem>
+        <div className="py-1">
+          <div className="flex min-h-[32px] items-center text-[13.5px]">
+            {t('wallpaper')}{!isLoggedIn && <span className="text-[11px] text-faint">{t('loginSync')}</span>}
+          </div>
+          <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={t('wallpaper')}>
+            {wallpapers.map((w) => {
+              const active = w.v === 'retro-mustard' ? isRetro : s.wallpaper === w.v
+              return (
+                <button key={w.v} type="button" role="radio" aria-checked={active}
+                  onClick={() => s.setWallpaper(w.v === 'retro-mustard' ? `retro-${retroColor}` as WallpaperKind : w.v)}
+                  className="group text-center">
+                  <span aria-hidden style={{ background: w.preview }}
+                    className={`block h-10 rounded-[8px] border transition-shadow ${active ? 'border-foreground ring-2 ring-foreground/70' : 'border-border-strong group-hover:border-foreground/50'}`} />
+                  <span className={`mt-1 block text-[11px] leading-tight ${active ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{w.l}</span>
+                </button>
+              )
+            })}
+            {isLoggedIn && (
+              <Label className="group cursor-pointer text-center font-normal">
+                <span aria-hidden
+                  style={{ background: 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)' }}
+                  className={`block h-10 rounded-[8px] border transition-shadow ${s.wallpaper === 'custom' ? 'border-foreground ring-2 ring-foreground/70' : 'border-border-strong group-hover:border-foreground/50'}`} />
+                <span className={`mt-1 block text-[11px] leading-tight ${s.wallpaper === 'custom' ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>自定义</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
+                  onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
+              </Label>
+            )}
+          </div>
+          {isRetro && (
+            <div className="mt-2 flex items-center gap-1.5" role="radiogroup" aria-label="复古像素颜色">
+              {retroColors.map((c) => (
+                <button key={c.v} type="button" role="radio" aria-checked={retroColor === c.v} title={c.l} aria-label={c.l}
+                  onClick={() => s.setWallpaper(`retro-${c.v}` as WallpaperKind)}
+                  style={{ background: c.dot }}
+                  className={`size-6 rounded-[7px] border transition-shadow ${retroColor === c.v ? 'border-foreground ring-2 ring-foreground/70' : 'border-border-strong hover:border-foreground/50'}`} />
               ))}
-              {isLoggedIn && (
-                <DropdownMenuItem asChild className={menuItemCls}
-                  onSelect={(e) => e.preventDefault()}>
-                  <Label className="cursor-pointer font-normal">
-                    <span aria-hidden className="size-3.5 shrink-0 rounded-[4px] border border-border-strong"
-                      style={{ background: 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)' }} />
-                    自定义
-                    {s.wallpaper === 'custom' && <span className="ml-auto size-1.5 rounded-full bg-foreground" />}
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
-                      onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
-                  </Label>
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </div>
+          )}
+        </div>
+        <Row label={t('autoHideHeader')}>
+          <button type="button" role="switch" aria-checked={s.autoHideHeader} aria-label={t('autoHideHeader')}
+            onClick={() => s.update({ autoHideHeader: !s.autoHideHeader })}
+            className={`relative h-6 w-10 shrink-0 rounded-[7px] transition-colors ${s.autoHideHeader ? 'bg-foreground' : 'bg-input'}`}>
+            <span aria-hidden className={`absolute top-[3px] left-[3px] size-[18px] rounded-[5px] transition-transform ${
+              s.autoHideHeader ? 'translate-x-4 bg-background' : 'translate-x-0 bg-foreground/70'}`} />
+          </button>
         </Row>
       </section>
 
@@ -216,6 +245,8 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
       <section className={sectionCls}>
         <h3 className={titleCls}>{t('homeSections')}</h3>
         <div className="grid grid-cols-3 gap-1.5 py-1">
+          <SwitchChip label={t('search')} checked={s.showSearch}
+            onToggle={() => s.update({ showSearch: !s.showSearch })} />
           {([['greeting', t('heroGreeting')], ['subtitle', t('heroSubtitle')], ['hitokoto', t('heroHitokoto')]] as const).map(([key, label]) => (
             <SwitchChip key={key} label={label} checked={s.homeHero[key]}
               onToggle={() => s.update({ homeHero: { ...s.homeHero, [key]: !s.homeHero[key] } })} />

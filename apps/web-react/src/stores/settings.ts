@@ -83,6 +83,10 @@ interface Persisted {
   collapsedGroupIds: number[]
   homeSections: Record<HomeSectionKey, boolean>
   homeHero: Record<HomeHeroKey, boolean>
+  /** 首页搜索框显示（默认开；关后整行隐藏，/ 不触发） */
+  showSearch: boolean
+  /** 菜单栏自动隐藏（默认关） */
+  autoHideHeader: boolean
 }
 const defaults: Persisted = {
   theme: 'dark', layout: 'comfortable', homeView: 'grid', linkMode: 'lan', engine: 'google',
@@ -90,6 +94,7 @@ const defaults: Persisted = {
   features: { docker: true, monitor: true, prompts: true, skills: true, notes: true, todos: true, terminal: false },
   homeSections: { pins: true, recent: true, frequent: true },
   homeHero: { greeting: true, subtitle: true, hitokoto: true },
+  showSearch: true, autoHideHeader: false,
 }
 function load(): Persisted {
   try {
@@ -163,7 +168,14 @@ function applyTheme(theme: ThemeMode) {
   applyFavicon(dark)
 }
 function applyWallpaper(wallpaper: WallpaperKind, wallpaperUrl: string | null) {
-  document.documentElement.dataset.wallpaper = wallpaper
+  // 复古像素：值 retro-<color> 拆成 data-wallpaper=retro + data-retro-color
+  if (wallpaper.startsWith('retro-')) {
+    document.documentElement.dataset.wallpaper = 'retro'
+    document.documentElement.dataset.retroColor = wallpaper.slice(6)
+  } else {
+    document.documentElement.dataset.wallpaper = wallpaper
+    delete document.documentElement.dataset.retroColor
+  }
   if (wallpaper === 'custom' && wallpaperUrl)
     document.documentElement.style.setProperty('--wallpaper-image', `url("${wallpaperUrl}")`)
   else document.documentElement.style.removeProperty('--wallpaper-image')
@@ -192,6 +204,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView,
         collapsedGroupIds: s.collapsedGroupIds,
+        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader,
       }).catch(() => undefined) // 同步失败保留本地，不打扰
     }, 600)
   }
@@ -233,6 +246,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView, locale: s.locale,
         collapsedGroupIds: s.collapsedGroupIds, homeSections: s.homeSections, homeHero: s.homeHero,
+        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader,
       } satisfies Persisted))
       schedulePrefsPatch()
     },
@@ -259,6 +273,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
           ...(remote.monitorView ? { monitorView: remote.monitorView } : {}),
           collapsedGroupIds: remote.collapsedGroupIds?.length
             ? remote.collapsedGroupIds : get().collapsedGroupIds,
+          ...(typeof remote.showSearch === 'boolean' ? { showSearch: remote.showSearch } : {}),
+          ...(typeof remote.autoHideHeader === 'boolean' ? { autoHideHeader: remote.autoHideHeader } : {}),
         })
         set({
           showClockWeather: remote.showClockWeather !== false,

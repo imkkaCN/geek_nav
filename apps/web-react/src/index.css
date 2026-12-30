@@ -187,6 +187,121 @@ html[data-theme='dark'] {
   html[data-wallpaper='custom'] body::before {
     background: var(--wallpaper-image, none) center / cover no-repeat; opacity: .55;
   }
+
+  /* 新壁纸：复古像素/流光/波浪/山峦，纯 CSS/SVG 零图片资源，动画克制缓慢 */
+  html[data-wallpaper='retro'] body, html[data-wallpaper='rays'] body,
+  html[data-wallpaper='waves'] body, html[data-wallpaper='peaks'] body { background: var(--wallpaper-bg, var(--bg)); }
+  /* 壁纸模式卡片毛玻璃透底纹（浅色卡原本不透明白） */
+  html[data-wallpaper='retro'], html[data-wallpaper='rays'],
+  html[data-wallpaper='waves'], html[data-wallpaper='peaks'] {
+    --card-bg: rgba(255,255,255,.68); --card-hover: rgba(255,255,255,.82);
+    --glass: rgba(255,255,255,.72); --bg-2: rgba(255,255,255,.92);
+  }
+  html[data-theme='dark'][data-wallpaper='retro'], html[data-theme='dark'][data-wallpaper='rays'],
+  html[data-theme='dark'][data-wallpaper='waves'], html[data-theme='dark'][data-wallpaper='peaks'] {
+    --card-bg: rgba(255,255,255,.055); --card-hover: rgba(255,255,255,.09);
+    --glass: rgba(10,10,10,.70); --bg-2: rgba(17,17,17,.92);
+  }
+  html[data-wallpaper='retro'] .bg-card, html[data-wallpaper='rays'] .bg-card,
+  html[data-wallpaper='waves'] .bg-card, html[data-wallpaper='peaks'] .bg-card {
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  /* 复古像素：单色点阵图标斜排平铺（SVG mask，颜色走变量），对角缓慢滑动 */
+  html[data-wallpaper='retro'] body::before {
+    inset: -30%; transform: rotate(-8deg);
+    background-color: var(--retro-fg, #232323);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27576%27%20height%3D%27576%27%3E%3Cpath%20fill%3D%27%23000%27%20d%3D%27M60%2054h72v6h-72zM60%2060h6v6h-6zM126%2060h6v6h-6zM60%2066h6v6h-6zM72%2066h48v6h-48zM126%2066h6v6h-6zM60%2072h6v6h-6zM72%2072h6v6h-6zM114%2072h6v6h-6zM126%2072h6v6h-6zM60%2078h6v6h-6zM72%2078h6v6h-6zM90%2078h12v6h-12zM114%2078h6v6h-6zM126%2078h6v6h-6zM60%2084h6v6h-6zM72%2084h6v6h-6zM114%2084h6v6h-6zM126%2084h6v6h-6zM60%2090h6v6h-6zM72%2090h48v6h-48zM126%2090h6v6h-6zM60%2096h6v6h-6zM126%2096h6v6h-6zM60%20102h6v6h-6zM84%20102h24v6h-24zM126%20102h6v6h-6zM60%20108h72v6h-72zM78%20114h36v6h-36zM72%20120h48v6h-48zM246%2048h84v6h-84zM246%2054h6v6h-6zM324%2054h6v6h-6zM246%2060h84v6h-84zM246%2066h6v6h-6zM264%2066h6v6h-6zM324%2066h6v6h-6zM246%2072h6v6h-6zM324%2072h6v6h-6zM246%2078h6v6h-6zM258%2078h60v6h-60zM324%2078h6v6h-6zM246%2084h6v6h-6zM324%2084h6v6h-6zM246%2090h6v6h-6zM258%2090h48v6h-48zM324%2090h6v6h-6zM246%2096h6v6h-6zM324%2096h6v6h-6zM246%20102h6v6h-6zM258%20102h36v6h-36zM324%20102h6v6h-6zM246%20108h6v6h-6zM324%20108h6v6h-6zM246%20114h84v6h-84zM444%2048h66v6h-66zM444%2054h6v6h-6zM462%2054h30v6h-30zM504%2054h6v6h-6zM516%2054h6v6h-6zM444%2060h6v6h-6zM462%2060h6v6h-6zM486%2060h6v6h-6zM504%2060h6v6h-6zM516%2060h6v6h-6zM444%2066h6v6h-6zM462%2066h30v6h-30zM504%2066h6v6h-6zM516%2066h6v6h-6zM444%2072h6v6h-6zM504%2072h6v6h-6zM516%2072h6v6h-6zM444%2078h6v6h-6zM462%2078h42v6h-42zM516%2078h6v6h-6zM444%2084h6v6h-6zM462%2084h6v6h-6zM498%2084h6v6h-6zM516%2084h6v6h-6zM444%2090h6v6h-6zM462%2090h6v6h-6zM498%2090h6v6h-6zM516%2090h6v6h-6zM444%2096h6v6h-6zM462%2096h6v6h-6zM498%2096h6v6h-6zM516%2096h6v6h-6zM444%20102h6v6h-6zM462%20102h42v6h-42zM516%20102h6v6h-6zM444%20108h78v6h-78zM60%20246h72v6h-72zM60%20252h6v6h-6zM126%20252h6v6h-6zM60%20258h6v6h-6zM72%20258h48v6h-48zM126%20258h6v6h-6zM60%20264h6v6h-6zM72%20264h6v6h-6zM84%20264h6v6h-6zM102%20264h6v6h-6zM114%20264h6v6h-6zM126%20264h6v6h-6zM60%20270h6v6h-6zM72%20270h6v6h-6zM114%20270h6v6h-6zM126%20270h6v6h-6zM60%20276h6v6h-6zM72%20276h6v6h-6zM84%20276h6v6h-6zM102%20276h6v6h-6zM114%20276h6v6h-6zM126%20276h6v6h-6zM60%20282h6v6h-6zM72%20282h6v6h-6zM90%20282h12v6h-12zM114%20282h6v6h-6zM126%20282h6v6h-6zM60%20288h6v6h-6zM72%20288h48v6h-48zM126%20288h6v6h-6zM60%20294h6v6h-6zM126%20294h6v6h-6zM60%20300h72v6h-72zM78%20306h36v6h-36zM264%20240h6v6h-6zM264%20246h12v6h-12zM264%20252h18v6h-18zM264%20258h24v6h-24zM264%20264h30v6h-30zM264%20270h36v6h-36zM264%20276h42v6h-42zM264%20282h48v6h-48zM264%20288h30v6h-30zM264%20294h12v6h-12zM282%20294h18v6h-18zM264%20300h6v6h-6zM288%20300h18v6h-18zM288%20306h18v6h-18zM294%20312h12v6h-12zM486%20240h12v6h-12zM480%20246h6v6h-6zM498%20246h6v6h-6zM474%20252h6v6h-6zM462%20258h36v6h-36zM450%20264h60v6h-60zM444%20270h72v6h-72zM444%20276h18v6h-18zM474%20276h42v6h-42zM444%20282h12v6h-12zM480%20282h36v6h-36zM444%20288h72v6h-72zM444%20294h72v6h-72zM450%20300h60v6h-60zM462%20306h36v6h-36zM72%20432h48v6h-48zM72%20438h6v6h-6zM114%20438h12v6h-12zM72%20444h6v6h-6zM114%20444h6v6h-6zM126%20444h6v6h-6zM72%20450h6v6h-6zM114%20450h18v6h-18zM72%20456h6v6h-6zM138%20456h6v6h-6zM72%20462h6v6h-6zM84%20462h42v6h-42zM138%20462h6v6h-6zM72%20468h6v6h-6zM138%20468h6v6h-6zM72%20474h6v6h-6zM84%20474h30v6h-30zM138%20474h6v6h-6zM72%20480h6v6h-6zM138%20480h6v6h-6zM72%20486h6v6h-6zM84%20486h42v6h-42zM138%20486h6v6h-6zM72%20492h6v6h-6zM138%20492h6v6h-6zM72%20498h72v6h-72zM270%20432h36v6h-36zM258%20438h60v6h-60zM252%20444h6v6h-6zM318%20444h6v6h-6zM252%20450h6v6h-6zM282%20450h6v6h-6zM318%20450h6v6h-6zM246%20456h6v6h-6zM282%20456h6v6h-6zM324%20456h6v6h-6zM246%20462h6v6h-6zM282%20462h6v6h-6zM324%20462h6v6h-6zM246%20468h6v6h-6zM282%20468h30v6h-30zM324%20468h6v6h-6zM246%20474h6v6h-6zM324%20474h6v6h-6zM252%20480h6v6h-6zM318%20480h6v6h-6zM252%20486h6v6h-6zM318%20486h6v6h-6zM258%20492h60v6h-60zM270%20498h36v6h-36zM462%20432h36v6h-36zM456%20438h48v6h-48zM444%20444h72v6h-72zM450%20450h6v6h-6zM504%20450h6v6h-6zM450%20456h6v6h-6zM462%20456h6v6h-6zM492%20456h6v6h-6zM504%20456h6v6h-6zM450%20462h6v6h-6zM462%20462h6v6h-6zM492%20462h6v6h-6zM504%20462h6v6h-6zM450%20468h6v6h-6zM462%20468h6v6h-6zM492%20468h6v6h-6zM504%20468h6v6h-6zM450%20474h6v6h-6zM462%20474h6v6h-6zM492%20474h6v6h-6zM504%20474h6v6h-6zM450%20480h6v6h-6zM504%20480h6v6h-6zM456%20486h48v6h-48z%27%2F%3E%3C%2Fsvg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27576%27%20height%3D%27576%27%3E%3Cpath%20fill%3D%27%23000%27%20d%3D%27M60%2054h72v6h-72zM60%2060h6v6h-6zM126%2060h6v6h-6zM60%2066h6v6h-6zM72%2066h48v6h-48zM126%2066h6v6h-6zM60%2072h6v6h-6zM72%2072h6v6h-6zM114%2072h6v6h-6zM126%2072h6v6h-6zM60%2078h6v6h-6zM72%2078h6v6h-6zM90%2078h12v6h-12zM114%2078h6v6h-6zM126%2078h6v6h-6zM60%2084h6v6h-6zM72%2084h6v6h-6zM114%2084h6v6h-6zM126%2084h6v6h-6zM60%2090h6v6h-6zM72%2090h48v6h-48zM126%2090h6v6h-6zM60%2096h6v6h-6zM126%2096h6v6h-6zM60%20102h6v6h-6zM84%20102h24v6h-24zM126%20102h6v6h-6zM60%20108h72v6h-72zM78%20114h36v6h-36zM72%20120h48v6h-48zM246%2048h84v6h-84zM246%2054h6v6h-6zM324%2054h6v6h-6zM246%2060h84v6h-84zM246%2066h6v6h-6zM264%2066h6v6h-6zM324%2066h6v6h-6zM246%2072h6v6h-6zM324%2072h6v6h-6zM246%2078h6v6h-6zM258%2078h60v6h-60zM324%2078h6v6h-6zM246%2084h6v6h-6zM324%2084h6v6h-6zM246%2090h6v6h-6zM258%2090h48v6h-48zM324%2090h6v6h-6zM246%2096h6v6h-6zM324%2096h6v6h-6zM246%20102h6v6h-6zM258%20102h36v6h-36zM324%20102h6v6h-6zM246%20108h6v6h-6zM324%20108h6v6h-6zM246%20114h84v6h-84zM444%2048h66v6h-66zM444%2054h6v6h-6zM462%2054h30v6h-30zM504%2054h6v6h-6zM516%2054h6v6h-6zM444%2060h6v6h-6zM462%2060h6v6h-6zM486%2060h6v6h-6zM504%2060h6v6h-6zM516%2060h6v6h-6zM444%2066h6v6h-6zM462%2066h30v6h-30zM504%2066h6v6h-6zM516%2066h6v6h-6zM444%2072h6v6h-6zM504%2072h6v6h-6zM516%2072h6v6h-6zM444%2078h6v6h-6zM462%2078h42v6h-42zM516%2078h6v6h-6zM444%2084h6v6h-6zM462%2084h6v6h-6zM498%2084h6v6h-6zM516%2084h6v6h-6zM444%2090h6v6h-6zM462%2090h6v6h-6zM498%2090h6v6h-6zM516%2090h6v6h-6zM444%2096h6v6h-6zM462%2096h6v6h-6zM498%2096h6v6h-6zM516%2096h6v6h-6zM444%20102h6v6h-6zM462%20102h42v6h-42zM516%20102h6v6h-6zM444%20108h78v6h-78zM60%20246h72v6h-72zM60%20252h6v6h-6zM126%20252h6v6h-6zM60%20258h6v6h-6zM72%20258h48v6h-48zM126%20258h6v6h-6zM60%20264h6v6h-6zM72%20264h6v6h-6zM84%20264h6v6h-6zM102%20264h6v6h-6zM114%20264h6v6h-6zM126%20264h6v6h-6zM60%20270h6v6h-6zM72%20270h6v6h-6zM114%20270h6v6h-6zM126%20270h6v6h-6zM60%20276h6v6h-6zM72%20276h6v6h-6zM84%20276h6v6h-6zM102%20276h6v6h-6zM114%20276h6v6h-6zM126%20276h6v6h-6zM60%20282h6v6h-6zM72%20282h6v6h-6zM90%20282h12v6h-12zM114%20282h6v6h-6zM126%20282h6v6h-6zM60%20288h6v6h-6zM72%20288h48v6h-48zM126%20288h6v6h-6zM60%20294h6v6h-6zM126%20294h6v6h-6zM60%20300h72v6h-72zM78%20306h36v6h-36zM264%20240h6v6h-6zM264%20246h12v6h-12zM264%20252h18v6h-18zM264%20258h24v6h-24zM264%20264h30v6h-30zM264%20270h36v6h-36zM264%20276h42v6h-42zM264%20282h48v6h-48zM264%20288h30v6h-30zM264%20294h12v6h-12zM282%20294h18v6h-18zM264%20300h6v6h-6zM288%20300h18v6h-18zM288%20306h18v6h-18zM294%20312h12v6h-12zM486%20240h12v6h-12zM480%20246h6v6h-6zM498%20246h6v6h-6zM474%20252h6v6h-6zM462%20258h36v6h-36zM450%20264h60v6h-60zM444%20270h72v6h-72zM444%20276h18v6h-18zM474%20276h42v6h-42zM444%20282h12v6h-12zM480%20282h36v6h-36zM444%20288h72v6h-72zM444%20294h72v6h-72zM450%20300h60v6h-60zM462%20306h36v6h-36zM72%20432h48v6h-48zM72%20438h6v6h-6zM114%20438h12v6h-12zM72%20444h6v6h-6zM114%20444h6v6h-6zM126%20444h6v6h-6zM72%20450h6v6h-6zM114%20450h18v6h-18zM72%20456h6v6h-6zM138%20456h6v6h-6zM72%20462h6v6h-6zM84%20462h42v6h-42zM138%20462h6v6h-6zM72%20468h6v6h-6zM138%20468h6v6h-6zM72%20474h6v6h-6zM84%20474h30v6h-30zM138%20474h6v6h-6zM72%20480h6v6h-6zM138%20480h6v6h-6zM72%20486h6v6h-6zM84%20486h42v6h-42zM138%20486h6v6h-6zM72%20492h6v6h-6zM138%20492h6v6h-6zM72%20498h72v6h-72zM270%20432h36v6h-36zM258%20438h60v6h-60zM252%20444h6v6h-6zM318%20444h6v6h-6zM252%20450h6v6h-6zM282%20450h6v6h-6zM318%20450h6v6h-6zM246%20456h6v6h-6zM282%20456h6v6h-6zM324%20456h6v6h-6zM246%20462h6v6h-6zM282%20462h6v6h-6zM324%20462h6v6h-6zM246%20468h6v6h-6zM282%20468h30v6h-30zM324%20468h6v6h-6zM246%20474h6v6h-6zM324%20474h6v6h-6zM252%20480h6v6h-6zM318%20480h6v6h-6zM252%20486h6v6h-6zM318%20486h6v6h-6zM258%20492h60v6h-60zM270%20498h36v6h-36zM462%20432h36v6h-36zM456%20438h48v6h-48zM444%20444h72v6h-72zM450%20450h6v6h-6zM504%20450h6v6h-6zM450%20456h6v6h-6zM462%20456h6v6h-6zM492%20456h6v6h-6zM504%20456h6v6h-6zM450%20462h6v6h-6zM462%20462h6v6h-6zM492%20462h6v6h-6zM504%20462h6v6h-6zM450%20468h6v6h-6zM462%20468h6v6h-6zM492%20468h6v6h-6zM504%20468h6v6h-6zM450%20474h6v6h-6zM462%20474h6v6h-6zM492%20474h6v6h-6zM504%20474h6v6h-6zM450%20480h6v6h-6zM504%20480h6v6h-6zM456%20486h48v6h-48z%27%2F%3E%3C%2Fsvg%3E");
+    -webkit-mask-size: 576px 576px; mask-size: 576px 576px;
+    -webkit-mask-repeat: repeat; mask-repeat: repeat;
+    animation: retro-slide 48s linear infinite; will-change: mask-position;
+  }
+  @keyframes retro-slide {
+    from { -webkit-mask-position: 0 0; mask-position: 0 0; }
+    to { -webkit-mask-position: 576px 576px; mask-position: 576px 576px; }
+  }
+  /* 复古像素配色：同色系深浅，深色模式深底浅纹、浅色模式浅底深纹 */
+  html[data-theme='dark'][data-retro-color='mustard'] { --wallpaper-bg:#4d3f08; --retro-fg:#6b580f; }
+  html[data-theme='light'][data-retro-color='mustard'] { --wallpaper-bg:#d3b53a; --retro-fg:#b3940f; }
+  html[data-theme='dark'][data-retro-color='gray'] { --wallpaper-bg:#161616; --retro-fg:#262626; }
+  html[data-theme='light'][data-retro-color='gray'] { --wallpaper-bg:#e9e9e7; --retro-fg:#d3d3cf; }
+  html[data-theme='dark'][data-retro-color='cream'] { --wallpaper-bg:#211d16; --retro-fg:#322c20; }
+  html[data-theme='light'][data-retro-color='cream'] { --wallpaper-bg:#ede8da; --retro-fg:#dbd1b8; }
+  html[data-theme='dark'][data-retro-color='blue'] { --wallpaper-bg:#0d1b33; --retro-fg:#1a2f52; }
+  html[data-theme='light'][data-retro-color='blue'] { --wallpaper-bg:#dbe7fa; --retro-fg:#b7cff0; }
+  html[data-theme='dark'][data-retro-color='red'] { --wallpaper-bg:#330f12; --retro-fg:#522026; }
+  html[data-theme='light'][data-retro-color='red'] { --wallpaper-bg:#fbe3e0; --retro-fg:#f0beb6; }
+  html[data-theme='dark'][data-retro-color='purple'] { --wallpaper-bg:#211335; --retro-fg:#352154; }
+  html[data-theme='light'][data-retro-color='purple'] { --wallpaper-bg:#e9e0fa; --retro-fg:#cdb2ee; }
+  html[data-theme='dark'][data-retro-color='green'] { --wallpaper-bg:#0e2a1a; --retro-fg:#1b452c; }
+  html[data-theme='light'][data-retro-color='green'] { --wallpaper-bg:#dcf2e3; --retro-fg:#aedebf; }
+  html[data-theme='dark'][data-retro-color='orange'] { --wallpaper-bg:#331a08; --retro-fg:#522c11; }
+  html[data-theme='light'][data-retro-color='orange'] { --wallpaper-bg:#fde8d7; --retro-fg:#f3c69c; }
+  /* 流光：顶部放射光束，缓慢摇曳呼吸 */
+  html[data-wallpaper='rays'] body::before {
+    inset: -35% -20%; transform-origin: 50% -15%;
+    animation: rays-sway 26s ease-in-out infinite alternate; will-change: transform, opacity;
+    -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 78%);
+    mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 78%);
+  }
+  @keyframes rays-sway {
+    from { transform: rotate(-2.5deg) scale(1); opacity: .85; }
+    to { transform: rotate(2.5deg) scale(1.05); opacity: 1; }
+  }
+  html[data-theme='dark'][data-wallpaper='rays'] { --wallpaper-bg:#0b0a18; }
+  html[data-theme='dark'][data-wallpaper='rays'] body::before {
+    background:
+      radial-gradient(700px 420px at 50% -5%, rgba(255,255,255,.20), transparent 65%),
+      repeating-conic-gradient(from -90deg at 50% -15%, rgba(124,92,255,.22) 0deg 3deg, transparent 3deg 7deg, rgba(34,211,238,.15) 7deg 9.5deg, transparent 9.5deg 14deg, rgba(219,39,119,.13) 14deg 16.5deg, transparent 16.5deg 21deg);
+  }
+  html[data-theme='light'][data-wallpaper='rays'] { --wallpaper-bg:#f3f0ff; }
+  html[data-theme='light'][data-wallpaper='rays'] body::before {
+    background:
+      radial-gradient(700px 420px at 50% -5%, rgba(255,255,255,.65), transparent 65%),
+      repeating-conic-gradient(from -90deg at 50% -15%, rgba(124,92,255,.22) 0deg 3deg, transparent 3deg 7deg, rgba(14,165,233,.17) 7deg 9.5deg, transparent 9.5deg 14deg, rgba(236,72,153,.14) 14deg 16.5deg, transparent 16.5deg 21deg);
+  }
+  /* 波浪：三层波形横向流动（SVG 平铺，位移一周期无缝） */
+  html[data-wallpaper='waves'] body::before {
+    background-repeat: repeat-x, repeat-x, repeat-x;
+    background-size: 720px 300px, 720px 350px, 720px 400px;
+    background-position: 0 100%, 0 100%, 0 100%;
+    animation: waves-flow 36s linear infinite; will-change: background-position;
+  }
+  @keyframes waves-flow {
+    from { background-position: 0 100%, 0 100%, 0 100%; }
+    to { background-position: -720px 100%, 720px 100%, -1440px 100%; }
+  }
+  html[data-theme='dark'][data-wallpaper='waves'] { --wallpaper-bg: linear-gradient(180deg,#071522 0%,#0a2438 55%,#0d3049 100%); }
+  html[data-theme='dark'][data-wallpaper='waves'] body::before {
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27200%27%20viewBox%3D%270%200%20720%20200%27%3E%3Cpath%20fill%3D%27rgba%2834%2C211%2C238%2C.10%29%27%20d%3D%27M0%2070%20Q90%2025%20180%2070%20T360%2070%20T540%2070%20T720%2070%20V200%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27200%27%20viewBox%3D%270%200%20720%20200%27%3E%3Cpath%20fill%3D%27rgba%2814%2C165%2C233%2C.14%29%27%20d%3D%27M0%2070%20Q90%2025%20180%2070%20T360%2070%20T540%2070%20T720%2070%20V200%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27200%27%20viewBox%3D%270%200%20720%20200%27%3E%3Cpath%20fill%3D%27rgba%282%2C132%2C199%2C.20%29%27%20d%3D%27M0%2070%20Q90%2025%20180%2070%20T360%2070%20T540%2070%20T720%2070%20V200%20H0%20Z%27%2F%3E%3C%2Fsvg%3E");
+  }
+  html[data-theme='light'][data-wallpaper='waves'] { --wallpaper-bg: linear-gradient(180deg,#eef7ff 0%,#dcefff 55%,#c4e3fb 100%); }
+  html[data-theme='light'][data-wallpaper='waves'] body::before {
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27200%27%20viewBox%3D%270%200%20720%20200%27%3E%3Cpath%20fill%3D%27rgba%2856%2C189%2C248%2C.16%29%27%20d%3D%27M0%2070%20Q90%2025%20180%2070%20T360%2070%20T540%2070%20T720%2070%20V200%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27200%27%20viewBox%3D%270%200%20720%20200%27%3E%3Cpath%20fill%3D%27rgba%2814%2C165%2C233%2C.18%29%27%20d%3D%27M0%2070%20Q90%2025%20180%2070%20T360%2070%20T540%2070%20T720%2070%20V200%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27200%27%20viewBox%3D%270%200%20720%20200%27%3E%3Cpath%20fill%3D%27rgba%282%2C132%2C199%2C.22%29%27%20d%3D%27M0%2070%20Q90%2025%20180%2070%20T360%2070%20T540%2070%20T720%2070%20V200%20H0%20Z%27%2F%3E%3C%2Fsvg%3E");
+  }
+  /* 山峦：紫色几何山层，缓慢视差 */
+  html[data-wallpaper='peaks'] body::before {
+    background-repeat: repeat-x, repeat-x, repeat-x;
+    background-size: 720px 460px, 720px 420px, 720px 380px;
+    background-position: 0 100%, 0 100%, 0 100%;
+    animation: peaks-parallax 72s linear infinite; will-change: background-position;
+  }
+  @keyframes peaks-parallax {
+    from { background-position: 0 100%, 0 100%, 0 100%; }
+    to { background-position: -720px 100%, -1440px 100%, -2160px 100%; }
+  }
+  html[data-theme='dark'][data-wallpaper='peaks'] { --wallpaper-bg: linear-gradient(180deg,#160d2b 0%,#241243 55%,#31185a 100%); }
+  html[data-theme='dark'][data-wallpaper='peaks'] body::before {
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27280%27%20viewBox%3D%270%200%20720%20280%27%3E%3Cpath%20fill%3D%27rgba%28168%2C85%2C247%2C.20%29%27%20d%3D%27M0%20190%20L90%2090%20L170%20160%20L260%2060%20L350%20150%20L440%2080%20L530%20165%20L620%2095%20L720%20190%20V280%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27280%27%20viewBox%3D%270%200%20720%20280%27%3E%3Cpath%20fill%3D%27rgba%28124%2C58%2C237%2C.28%29%27%20d%3D%27M0%20220%20L110%20130%20L200%20205%20L300%20110%20L400%20200%20L500%20125%20L600%20210%20L720%20220%20V280%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27280%27%20viewBox%3D%270%200%20720%20280%27%3E%3Cpath%20fill%3D%27rgba%2876%2C29%2C149%2C.45%29%27%20d%3D%27M0%20255%20L130%20180%20L240%20245%20L360%20165%20L480%20240%20L590%20185%20L720%20255%20V280%20H0%20Z%27%2F%3E%3C%2Fsvg%3E");
+  }
+  html[data-theme='light'][data-wallpaper='peaks'] { --wallpaper-bg: linear-gradient(180deg,#f4efff 0%,#e6dbff 55%,#d6c2ff 100%); }
+  html[data-theme='light'][data-wallpaper='peaks'] body::before {
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27280%27%20viewBox%3D%270%200%20720%20280%27%3E%3Cpath%20fill%3D%27rgba%28168%2C85%2C247%2C.22%29%27%20d%3D%27M0%20190%20L90%2090%20L170%20160%20L260%2060%20L350%20150%20L440%2080%20L530%20165%20L620%2095%20L720%20190%20V280%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27280%27%20viewBox%3D%270%200%20720%20280%27%3E%3Cpath%20fill%3D%27rgba%28147%2C51%2C234%2C.26%29%27%20d%3D%27M0%20220%20L110%20130%20L200%20205%20L300%20110%20L400%20200%20L500%20125%20L600%20210%20L720%20220%20V280%20H0%20Z%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27720%27%20height%3D%27280%27%20viewBox%3D%270%200%20720%20280%27%3E%3Cpath%20fill%3D%27rgba%28109%2C40%2C217%2C.34%29%27%20d%3D%27M0%20255%20L130%20180%20L240%20245%20L360%20165%20L480%20240%20L590%20185%20L720%20255%20V280%20H0%20Z%27%2F%3E%3C%2Fsvg%3E");
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-wallpaper='retro'] body::before, html[data-wallpaper='rays'] body::before,
+    html[data-wallpaper='waves'] body::before, html[data-wallpaper='peaks'] body::before { animation: none; }
+  }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
   ::-webkit-scrollbar-track { background: transparent; }
