@@ -106,13 +106,13 @@ export default function GlassLibAuto() {
       let changed = false
       // 清理已卸载的面
       for (const [el, entry] of entries) {
-        if (!el.isConnected) { entries.delete(el); changed = true }
+        if (!el.isConnected || el.classList.contains('folder-card-bare') || el.classList.contains('link-card-no-border')) { entries.delete(el); changed = true }
         else syncHostHeight(entry)
       }
       document.querySelectorAll<HTMLElement>(SURFACE_SELECTOR).forEach((el) => {
         if (entries.has(el) || el.dataset.liquidLib === 'off') return
         // 宽松/紧凑文件夹卡去外框（folder-card-bare），不挂折射层
-        if (el.classList.contains('folder-card-bare')) return
+        if (el.classList.contains('folder-card-bare') || el.classList.contains('link-card-no-border')) return
         // 弹层打开动画期不挂折射层：位移图生成与动画同帧是触发卡顿主因，
         // 等动画结束（~360ms）再挂，期间手搓玻璃底先顶着，挂载时淡入
         if (el.matches(OVERLAY_SELECTOR) && el.dataset.liquidReady !== '1') {
