@@ -1112,7 +1112,7 @@ export default function HomePage() {
       className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[2px]">
       {([['grid', '宽松'], ['compact', '紧凑'], ['list', '列表'], ['folder', '文件夹']] as const).map(([v, label]) => (
         <ToggleGroupItem key={v} value={v} aria-label={`${label}视图`}
-          className="h-7 min-h-7 flex-none rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background max-sm:px-1.5 max-sm:text-[11.5px]">
+          className="h-7 min-h-7 flex-none rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background max-sm:px-1 max-sm:text-[11px]">
           {label}
         </ToggleGroupItem>
       ))}
@@ -1127,7 +1127,7 @@ export default function HomePage() {
         </Button>
       )}
       {!nav.editMode && (isLoggedIn || tourDemo) && (
-        <Button size="sm" variant="outline" data-tour="edit" className="max-sm:px-2" onClick={enterEdit}>编辑</Button>
+        <Button size="sm" variant="outline" data-tour="edit" className="max-sm:px-1.5" onClick={enterEdit}>编辑</Button>
       )}
       {layoutToggle}
     </div>
