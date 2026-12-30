@@ -1454,3 +1454,22 @@ html[data-wallpaper='solid'] body { background: var(--solid-bg, var(--bg)); }
 html[data-theme='dark'][data-wallpaper='solid'] { --solid-bg: color-mix(in srgb, var(--solid-color, #334155) 52%, #0a0a0a); }
 html[data-theme='light'][data-wallpaper='solid'] { --solid-bg: color-mix(in srgb, var(--solid-color, #334155) 38%, #fafafa); }
 html[data-wallpaper='solid'] body::before { background: none; }
+
+/* 文字投影兜底：彩色/纯色壁纸上顶栏品牌字/菜单、问候行、页脚不糊底。
+   深色主题黑影、浅色白影；选中菜单项（实底反色字）不加。 */
+html[data-theme='dark'][data-wallpaper]:not([data-wallpaper='none']) :is(
+  header [data-site-title],
+  header [data-nav-bubble-box] a:not(.text-background),
+  [data-tour='hero'],
+  [data-tour='hero'] *,
+  footer,
+  footer *
+) { text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 0 12px rgba(0,0,0,.35); }
+html[data-theme='light'][data-wallpaper]:not([data-wallpaper='none']) :is(
+  header [data-site-title],
+  header [data-nav-bubble-box] a:not(.text-background),
+  [data-tour='hero'],
+  [data-tour='hero'] *,
+  footer,
+  footer *
+) { text-shadow: 0 1px 2px rgba(255,255,255,.65), 0 0 12px rgba(255,255,255,.45); }
