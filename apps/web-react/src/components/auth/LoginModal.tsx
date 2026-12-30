@@ -45,7 +45,8 @@ export default function LoginModal({ open, onClose, redirect, onDone }: { open: 
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent aria-label="登录" showCloseButton={false}
+      <DialogContent aria-label="登录" showCloseButton={false} closeOnOutside
+        onEscapeKeyDown={(e) => { e.preventDefault(); onClose() }}
         className="max-h-[min(92dvh,860px)] gap-0 overflow-visible border-0 bg-transparent p-0 shadow-none sm:max-w-[420px] max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[94dvh] max-sm:max-w-none max-sm:translate-y-0 [&>span[aria-hidden]]:hidden">
         {/* 外壳在拖拽层上，整卡跟手移动（DialogContent 的 transform 被 motion 占用） */}
         <div data-login-card className="relative flex max-h-[inherit] min-h-0 flex-col overflow-hidden rounded-[22px] max-sm:rounded-b-none"
@@ -54,7 +55,7 @@ export default function LoginModal({ open, onClose, redirect, onDone }: { open: 
             transition: dragging ? 'none' : 'transform .28s cubic-bezier(.22,1,.36,1)',
           }}>
           <button type="button" aria-label="关闭" onClick={onClose}
-            className="absolute top-3 right-3 z-10 grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground">
+            className="pointer-events-auto absolute top-3 right-3 z-20 grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground">
             <X size={18} />
           </button>
           <div className="shrink-0 cursor-grab touch-none select-none active:cursor-grabbing"

@@ -68,6 +68,9 @@ function AccordionRow({ label, value, open, onToggle, children }: {
   onToggle: () => void
   children: React.ReactNode
 }) {
+  // 折叠区内容首次展开才挂载：设置框打开首帧不渲染壁纸网格等重内容，防触发卡顿
+  const [everOpen, setEverOpen] = useState(open)
+  if (open && !everOpen) setEverOpen(true)
   return (
     <div>
       <button type="button" aria-expanded={open} onClick={onToggle}
@@ -83,7 +86,7 @@ function AccordionRow({ label, value, open, onToggle, children }: {
         className={`grid transition-[grid-template-rows,visibility] duration-300 ease-out motion-reduce:transition-none ${
           open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}>
         <div className="min-h-0 overflow-hidden">
-          <div className="px-1 pt-1 pb-2">{children}</div>
+          <div className="px-1 pt-1 pb-2">{everOpen ? children : null}</div>
         </div>
       </div>
     </div>
