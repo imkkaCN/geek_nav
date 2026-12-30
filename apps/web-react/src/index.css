@@ -119,17 +119,70 @@ html[data-theme='dark'] {
       radial-gradient(640px 400px at 88% -6%, var(--glow-b), transparent 65%);
   }
   html[data-wallpaper='none'] body::before { background: none; }
+  /* 壁纸氛围层：光晕集中在顶部、向下淡出，内容区保持底色保证可读；
+     彩色只作氛围，黑白灰主色不变。极光此前无专属规则、走基础黑白
+     微光（3%~5%）等于没有效果（用户真机反馈），现补齐并加强各壁纸 */
+  html[data-wallpaper='aurora'] body::before,
+  html[data-wallpaper='sunset'] body::before,
+  html[data-wallpaper='ocean'] body::before {
+    inset: -12%;
+    animation: wallpaper-drift 18s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @keyframes wallpaper-drift {
+    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+    to { transform: translate3d(1.5%, 1.5%, 0) scale(1.06); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-wallpaper='aurora'] body::before,
+    html[data-wallpaper='sunset'] body::before,
+    html[data-wallpaper='ocean'] body::before { animation: none; }
+  }
+  html[data-theme='dark'][data-wallpaper='aurora'] body::before {
+    background:
+      radial-gradient(760px 460px at 16% 0%, rgba(108, 76, 241, .55), transparent 66%),
+      radial-gradient(680px 420px at 84% 2%, rgba(34, 211, 238, .40), transparent 66%),
+      radial-gradient(560px 380px at 52% 14%, rgba(52, 211, 153, .28), transparent 68%),
+      radial-gradient(520px 360px at 96% 34%, rgba(219, 39, 119, .20), transparent 70%);
+  }
+  html[data-theme='light'][data-wallpaper='aurora'] body::before {
+    background:
+      radial-gradient(760px 460px at 16% -6%, rgba(108, 76, 241, .30), transparent 66%),
+      radial-gradient(680px 420px at 84% -4%, rgba(14, 165, 233, .26), transparent 66%),
+      radial-gradient(560px 380px at 52% 12%, rgba(16, 185, 129, .18), transparent 68%),
+      radial-gradient(520px 360px at 96% 34%, rgba(236, 72, 153, .14), transparent 70%);
+  }
   html[data-wallpaper='grid'] body::before {
     background:
-      linear-gradient(var(--border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--border) 1px, transparent 1px);
-    background-size: 44px 44px; opacity: .5;
+      linear-gradient(var(--border-strong) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border-strong) 1px, transparent 1px);
+    background-size: 44px 44px; opacity: .55;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 55%, transparent 96%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 55%, transparent 96%);
   }
-  html[data-wallpaper='sunset'] body::before {
-    background: linear-gradient(160deg, rgba(249,115,22,.28), rgba(219,39,119,.18) 55%, transparent 90%);
+  html[data-theme='dark'][data-wallpaper='sunset'] body::before {
+    background:
+      radial-gradient(780px 470px at 14% -6%, rgba(249, 115, 22, .40), transparent 66%),
+      radial-gradient(700px 430px at 86% -2%, rgba(219, 39, 119, .32), transparent 66%),
+      radial-gradient(560px 380px at 52% 16%, rgba(168, 85, 247, .20), transparent 68%);
   }
-  html[data-wallpaper='ocean'] body::before {
-    background: linear-gradient(160deg, rgba(14,116,144,.32), rgba(34,211,238,.14) 55%, transparent 90%);
+  html[data-theme='light'][data-wallpaper='sunset'] body::before {
+    background:
+      radial-gradient(780px 470px at 14% -6%, rgba(249, 115, 22, .32), transparent 66%),
+      radial-gradient(700px 430px at 86% -2%, rgba(236, 72, 153, .28), transparent 66%),
+      radial-gradient(560px 380px at 52% 16%, rgba(168, 85, 247, .18), transparent 68%);
+  }
+  html[data-theme='dark'][data-wallpaper='ocean'] body::before {
+    background:
+      radial-gradient(780px 470px at 14% -6%, rgba(14, 116, 144, .48), transparent 66%),
+      radial-gradient(700px 430px at 86% -2%, rgba(34, 211, 238, .30), transparent 66%),
+      radial-gradient(560px 380px at 52% 16%, rgba(37, 99, 235, .24), transparent 68%);
+  }
+  html[data-theme='light'][data-wallpaper='ocean'] body::before {
+    background:
+      radial-gradient(780px 470px at 14% -6%, rgba(8, 145, 178, .32), transparent 66%),
+      radial-gradient(700px 430px at 86% -2%, rgba(34, 211, 238, .28), transparent 66%),
+      radial-gradient(560px 380px at 52% 16%, rgba(59, 130, 246, .20), transparent 68%);
   }
   html[data-wallpaper='custom'] body::before {
     background: var(--wallpaper-image, none) center / cover no-repeat; opacity: .55;
