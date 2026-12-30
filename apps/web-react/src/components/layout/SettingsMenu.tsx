@@ -11,7 +11,6 @@ import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { useTourStore } from '@/stores/tour'
 import { LOCALES, useT } from '@/lib/i18n'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Label } from '@/components/ui/label'
 import type { LocaleMode } from '@/stores/settings'
@@ -69,10 +68,9 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
           <X size={20} />
         </Button>
       </div>
-      <Accordion type="multiple" defaultValue={[]} data-settings-accordion>
-      <AccordionItem value="appearance" className={groupCls}>
-        <AccordionTrigger className={titleCls + ' py-1'}>{t('appearance')}</AccordionTrigger>
-        <AccordionContent className="pb-1">
+      <section className={groupCls}>
+        <h3 className={titleCls + ' py-1'}>{t('appearance')}</h3>
+        <div className="pb-1">
         <h4 className={h4Cls}>{t('theme')}</h4>
         <ToggleGroup type="single" value={s.theme} className={optsCls} spacing={1} aria-label={t('theme')}
           onValueChange={(v) => { if (v) s.update({ theme: v as ThemeMode }) }}>
@@ -117,21 +115,21 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
             <ToggleGroupItem key={t.v} value={t.v} className={optCls}>{t.l}</ToggleGroupItem>
           ))}
         </ToggleGroup>
-        </AccordionContent>
-      </AccordionItem>
-      <AccordionItem value="link" className={groupCls}>
-        <AccordionTrigger className={titleCls + ' py-1'}>{t('linkDetect')}</AccordionTrigger>
-        <AccordionContent className="pb-1">
+        </div>
+      </section>
+      <section className={groupCls}>
+        <h3 className={titleCls + ' py-1'}>{t('linkDetect')}</h3>
+        <div className="pb-1">
         <ToggleGroup type="single" value={s.linkMode} className={optsCls} spacing={1} aria-label={t('linkDetect')}
           onValueChange={(v) => { if (v === 'lan' || v === 'wan') s.update({ linkMode: v }) }}>
           <ToggleGroupItem value="lan" className={optCls}>{t('lanFirst')}</ToggleGroupItem>
           <ToggleGroupItem value="wan" className={optCls}>{t('wanFirst')}</ToggleGroupItem>
         </ToggleGroup>
-        </AccordionContent>
-      </AccordionItem>
-      <AccordionItem value="homeSections" className={groupCls}>
-        <AccordionTrigger className={titleCls + ' py-1'}>{t('homeSections')}</AccordionTrigger>
-        <AccordionContent className="pb-1">
+        </div>
+      </section>
+      <section className={groupCls}>
+        <h3 className={titleCls + ' py-1'}>{t('homeSections')}</h3>
+        <div className="pb-1">
         {([['greeting', t('heroGreeting')], ['subtitle', t('heroSubtitle')], ['hitokoto', t('heroHitokoto')]] as const).map(([key, label]) => (
           <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
             <Label htmlFor={`home-hero-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
@@ -146,11 +144,11 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
               aria-label={label} onCheckedChange={(v) => s.update({ homeSections: { ...s.homeSections, [key]: v } })} />
           </div>
         ))}
-        </AccordionContent>
-      </AccordionItem>
-      <AccordionItem value="features" className={groupCls}>
-        <AccordionTrigger className={titleCls + ' py-1'}>{t('featureMenu')}{isLoggedIn ? '' : t('loginSync')}</AccordionTrigger>
-        <AccordionContent className="pb-1">
+        </div>
+      </section>
+      <section className={groupCls}>
+        <h3 className={titleCls + ' py-1'}>{t('featureMenu')}{isLoggedIn ? '' : t('loginSync')}</h3>
+        <div className="pb-1">
         {(Object.entries(featureLabels) as Array<[FeatureKey, string]>).map(([key, label]) => (
           <div key={key} className="flex min-h-[37px] w-full items-center px-1 py-1 text-[13.5px]">
             <Label htmlFor={`feature-${key}`} className="flex-1 cursor-pointer font-normal">{label}</Label>
@@ -158,9 +156,8 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
               aria-label={`${label}功能`} onCheckedChange={() => void toggle(key)} />
           </div>
         ))}
-        </AccordionContent>
-      </AccordionItem>
-      </Accordion>
+        </div>
+      </section>
       <Button type="button" variant="outline" className="mt-2.5 min-h-10 w-full"
         onClick={() => { onClose(); useTourStore.getState().start() }}>
         重新查看功能引导
