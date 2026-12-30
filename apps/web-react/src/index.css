@@ -1937,8 +1937,13 @@ html[data-glass='off'][data-theme='dark'][data-wallpaper] header { background: #
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
 .folder-card-bare:hover { border-color: transparent !important; background: transparent !important; }
-/* 文件夹视图单链接卡：去掉外边框线，保留弱玻璃底/模糊/内高光（与无框文件夹卡一致） */
-.link-card-no-border, .link-card-no-border:hover { border-color: transparent !important; }
+/* 宽松/紧凑单链接卡与文件夹卡一致去外框：底/边/影/模糊全透明，只留图标+文字 */
+html[data-theme] a.nav-card-surface.link-card-no-border,
+html[data-theme] a.nav-card-surface.link-card-no-border:hover {
+  background: transparent !important; border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
 /* Toast 只留一层玻璃框：Sonner 自带边框、玻璃 inset 切边与折射层边缘
  * 原先三者叠加成双层框。去掉 inset 切边；库版再隐去 Sonner 边框，
  * 并把折射层扩到边框盒外沿对齐，染色只保留 Toast 元素本身一层。
