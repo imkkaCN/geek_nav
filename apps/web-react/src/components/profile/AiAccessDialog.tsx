@@ -12,8 +12,8 @@ import AiAssistant from '@/components/profile/AiAssistant'
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import BubbleMenu from '@/components/common/BubbleMenu'
 
 type Section = AiSection | 'assistant'
 
@@ -53,26 +53,11 @@ export default function AiAccessDialog({ open, onClose }: { open: boolean; onClo
           <DialogDescription>让 AI 帮你整理书签、待办和文档。</DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
-          {/* 移动端：7 项图标+短标签一行均分，不滚动（横滑容器会让纵轴也变可滚动并裁切） */}
-          <aside className="w-[220px] shrink-0 overflow-y-auto overscroll-contain border-r border-border p-3 max-md:h-16 max-md:w-full max-md:shrink-0 max-md:overflow-hidden max-md:border-r-0 max-md:border-b max-md:p-0">
-            <nav aria-label="AI 接入菜单" className="flex flex-col gap-0.5 max-md:grid max-md:h-full max-md:grid-cols-7 max-md:gap-0">
-              {MENU.map((m) => (
-                <Button key={m.id} type="button" variant={section === m.id ? 'default' : 'ghost'}
-                  onClick={() => setSection(m.id)}
-                  aria-current={section === m.id ? 'page' : undefined}
-                  aria-label={m.label}
-                  className={cn(
-                    'justify-start px-2.5 font-normal',
-                    'max-md:h-full max-md:flex-col max-md:justify-center max-md:gap-1 max-md:rounded-none max-md:px-1 max-md:py-2 max-md:text-[11px] max-md:leading-none',
-                    section === m.id && 'font-semibold max-md:bg-surface-2 max-md:text-foreground max-md:shadow-none',
-                    section !== m.id && 'max-md:text-muted-foreground',
-                  )}>
-                  <m.icon className="size-4 shrink-0 max-md:size-5" />
-                  <span className="max-md:hidden">{m.label}</span>
-                  <span className="hidden max-md:block">{m.shortLabel}</span>
-                </Button>
-              ))}
-            </nav>
+          {/* 桌面左侧纵向菜单；手机顶部横向滚动条：正常滑动滚动，
+              长按 300ms 进拖动气泡松手吸附（同个人中心） */}
+          <aside className="w-[220px] shrink-0 overflow-y-auto overscroll-contain border-r border-border p-3 max-md:w-full max-md:min-w-0 max-md:overflow-visible max-md:border-r-0 max-md:border-b max-md:px-2 max-md:py-0">
+            <BubbleMenu items={MENU} active={section} onPick={(id) => setSection(id as Section)}
+              ariaLabel="AI 接入菜单" pillId="ai-access" mobileStack />
           </aside>
           <main className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-7 py-6 max-md:px-4 max-md:py-5">
             <h2 className="mb-5 text-[17px] font-semibold">{TITLES[section]}</h2>

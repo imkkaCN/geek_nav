@@ -58,6 +58,8 @@ export default function AppHeader() {
   const location = useLocation()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // 抽屉菜单按压效果：按下放大+底色，松手/移开还原（同气泡菜单的按压感）
+  const [drawerPressed, setDrawerPressed] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   // 菜单栏自动隐藏：默认收起，顶边/把手/下拉/上滑唤出；弹框与引导期间保持显示
@@ -470,14 +472,22 @@ export default function AppHeader() {
           </div>
           <nav aria-label="抽屉菜单" className="flex flex-col gap-0.5 overflow-y-auto pt-2.5 [scrollbar-width:thin]">
             {entries.map((e) => (
-              <NavLink key={e.to} to={e.to} onClick={() => setDrawerOpen(false)}
-                className={`relative flex min-h-11 items-center rounded-md px-3 py-2 text-[15px] font-[550] transition-colors duration-300 ${isActive(e.to) ? 'font-semibold text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
+              <NavLink key={e.to} to={e.to} draggable={false}
+                onClick={() => { setDrawerPressed(null); setDrawerOpen(false) }}
+                onPointerDown={() => setDrawerPressed(e.to)}
+                onPointerUp={() => setDrawerPressed(null)}
+                onPointerLeave={() => setDrawerPressed(null)}
+                onPointerCancel={() => setDrawerPressed(null)}
+                onContextMenu={(ev) => ev.preventDefault()}
+                style={{ WebkitTouchCallout: 'none' }}
+                className={`relative flex min-h-11 items-center rounded-md px-3 py-2 text-[15px] font-[550] select-none transition-[color,background-color,transform] duration-200 ${drawerPressed === e.to ? 'scale-[1.03] ' : ''}${isActive(e.to) ? 'font-semibold text-background' : drawerPressed === e.to ? 'bg-surface-2 text-foreground' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
                 {isActive(e.to) && (
                   <motion.span aria-hidden data-nav-pill="drawer" layoutId="drawer-nav-pill" initial={false}
                     transition={pillTransition}
+                    animate={{ scale: drawerPressed === e.to && !reduceMotion ? 1.05 : 1 }}
                     className="absolute inset-0 rounded-md bg-foreground" />
                 )}
-                <span className="relative z-[1] inline-flex items-center gap-2.5">
+                <span className={`relative z-[1] inline-flex items-center gap-2.5 transition-transform duration-200 ${drawerPressed === e.to ? 'scale-[1.04] font-semibold' : ''}`}>
                   <e.icon size={17} strokeWidth={2} />{labelOf(e.label)}
                 </span>
               </NavLink>

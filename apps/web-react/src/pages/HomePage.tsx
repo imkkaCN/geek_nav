@@ -1112,7 +1112,7 @@ export default function HomePage() {
       className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[2px]">
       {([['grid', '宽松'], ['compact', '紧凑'], ['list', '列表'], ['folder', '文件夹']] as const).map(([v, label]) => (
         <ToggleGroupItem key={v} value={v} aria-label={`${label}视图`}
-          className="h-7 min-h-7 flex-none rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background max-sm:px-2">
+          className="h-7 min-h-7 flex-none rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background max-sm:px-1.5 max-sm:text-[11.5px]">
           {label}
         </ToggleGroupItem>
       ))}
@@ -1120,14 +1120,14 @@ export default function HomePage() {
   )
   // v2：已隐藏/编辑/布局切换进首个分组行右侧；文件夹视图/编辑模式/无分组时退回独立工具栏行
   const headerTools = (
-    <div className="flex shrink-0 flex-nowrap items-center gap-2">
+    <div className="flex shrink-0 flex-nowrap items-center gap-2 max-sm:gap-1.5">
       {!nav.editMode && isLoggedIn && hiddenNav.length > 0 && (
         <Button size="sm" variant="outline" className="max-sm:hidden" onClick={() => setShowHiddenNav(true)}>
           <EyeOff />已隐藏 {hiddenNav.length}
         </Button>
       )}
       {!nav.editMode && (isLoggedIn || tourDemo) && (
-        <Button size="sm" variant="outline" data-tour="edit" onClick={enterEdit}>编辑</Button>
+        <Button size="sm" variant="outline" data-tour="edit" className="max-sm:px-2" onClick={enterEdit}>编辑</Button>
       )}
       {layoutToggle}
     </div>

@@ -28,6 +28,10 @@ Selbst gehostete Navigation, bei der KI deine Sammlung verwaltet (Lesezeichen / 
 - 🐳 Server- und Docker-Monitoring: Status, Logs, Terminal, Alarme, öffentliche Statusseite; Agent mit Rückverbindung, Ein-Befehl-Installation
 - 🔐 Mehrbenutzer-Isolation, lokale Anmeldung / Google / GitHub / Passkey / OIDC SSO
 - 🍉 Minimalistische Schwarz-Weiß-UI, hell/dunkel, mobil, 9 Sprachen
+- 🫧 **Liquid-Glass-UI**: brechendes Glas + animierte Hintergrundbilder (Aurora / Retro-Pixel / Strahlen / Wellen / Berge / Vollfarbe / eigenes Bild), Glas zum Stromsparen abschaltbar; Modi Nur Navigation / Navigation + Inhalte / Voll sowie Erststart-Tour
+- ⏰ **Nichts geht unter**: Fälligkeits-Erinnerungen für Aufgaben (Vorlauf einstellbar, einmalig über Alarmkanäle); Service-Monitore zeigen die Restlaufzeit des SSL-Zertifikats, einmal täglich geprüft mit Ablaufwarnung
+- 📱 **Installierbare PWA**: „App installieren“ in den Einstellungen, zum Startbildschirm hinzufügen und im Vollbild nutzen
+- 🛠️ **Aufgeteilte Admin-Bereiche**: Website / Anmeldung / E-Mail / Benutzer / Audit; OIDC, Google/GitHub, Mailversand und offene Registrierung im Admin einstellen, wirkt sofort beim Speichern — keine Umgebungsvariablen
 - 🚀 Deployment mit einem Befehl, null Konfiguration: SQLite + eingebautes Redis, ein Container
 
 ## 🖼️ Vorschau

@@ -47,15 +47,15 @@ sh install.sh
 
 ## Configuration: in the admin panel, not env vars
 
-Sign in and open **Admin → Site settings**. These are filled in on the page and take effect immediately, no restart:
+Sign in and open **Profile → Admin** (split into Site / Sign-in / Mail / Users / Audit panels). These are filled in on the page and take effect immediately, no restart:
 
 | Setting | Notes |
 |---|---|
-| Unified account sign-in (OIDC) | Issuer / Client ID / Secret / display name / enable toggle, with a discovery test button. The sign-in dialog shows "Sign in with {display name}" on top; users choose, nothing redirects automatically |
-| Google / GitHub sign-in | Client ID / Secret / enable toggle |
-| Mail (email codes) | SMTP (host/port/user/password) or a Resend key, plus the From address; includes a send-test-email button |
-| Open registration | Off hides local registration and rejects new local sign-ups; unified/Google/GitHub sign-in can still auto-provision |
-| Site title / icon / footer / ICP | Upper part of Site settings |
+| Unified account sign-in (OIDC, Sign-in panel) | Issuer / Client ID / Secret / display name / enable toggle, with a discovery test button. The sign-in dialog shows "Sign in with {display name}" on top; users choose, nothing redirects automatically |
+| Google / GitHub sign-in (Sign-in panel) | Client ID / Secret / enable toggle |
+| Mail (email codes, Mail panel) | SMTP (host/port/user/password) or a Resend key, plus the From address; includes a send-test-email button |
+| Open registration (Sign-in panel) | Off hides local registration and rejects new local sign-ups; unified/Google/GitHub sign-in can still auto-provision |
+| Site title / icon / footer / ICP | Site panel |
 
 Callback URLs are derived from your domain and shown read-only in the panel — copy them into your identity provider, e.g. `https://your-domain/api/auth/oidc/callback`.
 
