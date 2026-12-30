@@ -2,7 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Button/Dialog/Badge/Alert 原语 + 按压/入场动效；
 // 本文件只做 ops 页共享小件，不引入 Cult 展示组件）
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, Check, Copy, LayoutGrid, List } from 'lucide-react'
+import { Bell, LayoutGrid, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -17,8 +17,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Card } from '@/components/ui/card'
 import { Spinner as UiSpinner } from '@/components/ui/spinner'
 import { Hint } from '@/components/common/hint'
+import { CopyButton } from '@/components/common/CopyButton'
 import { OPS_ENABLE_COMMAND } from '@/api/ops'
-import { toast } from '@/components/common/toast'
 import type { PageView } from '@/stores/settings'
 import { cn } from '@/lib/utils'
 
@@ -106,18 +106,6 @@ export function Spinner() {
 
 /** 写操作/终端被服务端禁用时的开启提示：整段命令 + 一键复制（对齐 Vue OpsEnableHint） */
 export function OpsEnableHint() {
-  const [copied, setCopied] = useState(false)
-  const [manual, setManual] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(OPS_ENABLE_COMMAND)
-      setCopied(true)
-      toast('开启命令已复制')
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setManual(true) // 剪贴板不可用：弹完整命令手动复制，不静默失败
-    }
-  }
   return (
     <div className="mt-1">
       <p>
@@ -130,26 +118,10 @@ export function OpsEnableHint() {
           {OPS_ENABLE_COMMAND}
         </pre>
         <Hint label="复制开启命令">
-          <Button type="button" size="sm" variant="outline" onClick={copy}
-            className="min-h-11 w-full shrink-0 sm:w-auto">
-            {copied ? <Check /> : <Copy />}{copied ? '已复制 ✓' : '复制命令'}
-          </Button>
+          <CopyButton size="sm" variant="outline" text={OPS_ENABLE_COMMAND} label="复制命令"
+            fallbackTitle="手动复制开启命令" className="min-h-11 w-full shrink-0 sm:w-auto" />
         </Hint>
       </div>
-      <Dialog open={manual} onOpenChange={setManual}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>手动复制开启命令</DialogTitle>
-            <DialogDescription>剪贴板不可用，请长按/选中下面整段命令复制。</DialogDescription>
-          </DialogHeader>
-          <pre className="rounded-[10px] border border-border bg-[#0a0b0e] px-3 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-[#d6d6de] select-all [overflow-wrap:anywhere]">
-            {OPS_ENABLE_COMMAND}
-          </pre>
-          <DialogFooter>
-            <Button onClick={() => setManual(false)}>关闭</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

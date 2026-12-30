@@ -19,6 +19,7 @@ import { toast } from '@/components/common/toast'
 import { CopyButton } from '@/components/common/CopyButton'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { AppSelect, CheckRow, Chip, Field, FieldRow, SegControl, textareaClass } from '@/components/common/form'
+import { CategoryCombobox, TagsInput } from '@/components/common/CategoryTagsInput'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Hint } from '@/components/common/hint'
@@ -40,12 +41,13 @@ interface Row {
   name?: string | null; sourceUrl?: string | null; licenseUrl?: string | null
   importCommit?: string | null; version?: string | null
   pinned?: boolean; remindAt?: string | null
-  done?: boolean; dueAt?: string | null; priority?: 'low' | 'normal' | 'high'
+  done?: boolean; dueAt?: string | null; remindBeforeMin?: number | null
+  priority?: 'low' | 'normal' | 'high'
   updatedAt?: string
 }
 const META: Record<ContentKind, { title: string; desc: string; noun: string; hiddenType: string }> = {
   prompts: { title: '提示词', desc: '常用 AI 提示词收藏、分类与一键复制。', noun: '提示词', hiddenType: 'prompt' },
-  skills: { title: 'Skill', desc: 'Muse 技能清单、说明与来源。', noun: 'Skill', hiddenType: 'skill' },
+  skills: { title: 'Skill', desc: '技能清单、说明与来源。', noun: 'Skill', hiddenType: 'skill' },
   notes: { title: '知识库', desc: '分类、标签与 Markdown 条目。', noun: '条目', hiddenType: 'note' },
   todos: { title: '待办', desc: '待办事项、优先级与截止时间。', noun: '待办', hiddenType: 'todo' },
 }
@@ -54,15 +56,27 @@ const APIS = { prompts: promptsApi, skills: skillsApi, notes: notesApi, todos: t
 const CAT_COLLAPSE_N = 8
 const priorityLabel = (p?: string) =>
   ({ high: '高优先级', normal: '普通', low: '低优先级' } as Record<string, string>)[p || 'normal']
+/** 待办到期提醒选项：值即提前分钟数，'none' 不提醒（走告警通道发送） */
+const REMIND_OPTIONS = [
+  { value: 'none', label: '不提醒' },
+  { value: '0', label: '到期时提醒' },
+  { value: '10', label: '提前 10 分钟' },
+  { value: '60', label: '提前 1 小时' },
+  { value: '1440', label: '提前 1 天' },
+]
+const remindLabel = (min?: number | null) =>
+  REMIND_OPTIONS.find((o) => o.value === String(min))?.label
 
 interface FormState {
   title: string; content: string; description: string; category: string; tags: string
   sourceUrl: string; version: string; pinned: boolean; remindAt: string
-  done: boolean; dueAt: string; priority: 'low' | 'normal' | 'high'; visibility: Visibility
+  done: boolean; dueAt: string; remindBeforeMin: string
+  priority: 'low' | 'normal' | 'high'; visibility: Visibility
 }
 const emptyForm = (): FormState => ({
   title: '', content: '', description: '', category: '', tags: '', sourceUrl: '', version: '',
-  pinned: false, remindAt: '', done: false, dueAt: '', priority: 'normal', visibility: 'private',
+  pinned: false, remindAt: '', done: false, dueAt: '', remindBeforeMin: 'none',
+  priority: 'normal', visibility: 'private',
 })
 const toLocalInput = (iso?: string | null) => (iso ? iso.slice(0, 16) : '')
 
@@ -221,7 +235,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
       title: r.title, content: r.content || '', description: r.description || '',
       category: r.category || '', tags: r.tags || '', sourceUrl: r.sourceUrl || '', version: r.version || '',
       pinned: !!r.pinned, remindAt: toLocalInput(r.remindAt),
-      done: !!r.done, dueAt: toLocalInput(r.dueAt), priority: r.priority || 'normal',
+      done: !!r.done, dueAt: toLocalInput(r.dueAt),
+      remindBeforeMin: r.remindBeforeMin == null ? 'none' : String(r.remindBeforeMin),
+      priority: r.priority || 'normal',
       visibility: r.visibility,
     })
     setFormError(''); setSkillFiles([]); setShowForm(true)
@@ -278,7 +294,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
     })
     if (kind === 'todos') Object.assign(payload, {
       description: f.description.trim(), done: f.done, priority: f.priority,
-      dueAt: f.dueAt ? new Date(f.dueAt).toISOString() : undefined,
+      dueAt: f.dueAt ? new Date(f.dueAt).toISOString() : null,
+      // 没设截止时间提醒无从触发，一并清掉
+      remindBeforeMin: f.dueAt && f.remindBeforeMin !== 'none' ? Number(f.remindBeforeMin) : null,
     })
     await guard(async () => {
       if (editing) await api.update(editing.id, payload)
@@ -529,6 +547,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                 {kind === 'todos' && r.dueAt && (
                   <Badge variant="outline">截止 {fmtDateTimeShort(r.dueAt)}</Badge>
                 )}
+                {kind === 'todos' && !r.done && r.dueAt && remindLabel(r.remindBeforeMin) && (
+                  <Badge variant="outline">{remindLabel(r.remindBeforeMin)}</Badge>
+                )}
                 {kind === 'skills' && r.sourceUrl && (
                   <a href={r.sourceUrl} target="_blank" rel="noopener"
                     onClick={(e) => e.stopPropagation()}
@@ -650,18 +671,14 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
               <>
                 <FieldRow>
                   <Field label="分类">
-                    <Input value={form.category} maxLength={64} placeholder="如：写作 / 编程"
-                      list="prompt-category-options"
-                      onChange={(e) => patch({ category: e.target.value })} />
-                    <datalist id="prompt-category-options">
-                      {[...new Set(rows.map((r) => r.category?.trim()).filter(Boolean))].map((c) => (
-                        <option key={c} value={c} />
-                      ))}
-                    </datalist>
+                    <CategoryCombobox value={form.category} placeholder="选择或输入新分类"
+                      options={rows.map((r) => r.category || '')}
+                      onChange={(v) => patch({ category: v })} />
                   </Field>
                   <Field label="标签">
-                    <Input value={form.tags} maxLength={255} placeholder="逗号分隔"
-                      onChange={(e) => patch({ tags: e.target.value })} />
+                    <TagsInput value={form.tags} placeholder="输入后回车添加"
+                      suggestions={rows.map((r) => r.tags || '')}
+                      onChange={(v) => patch({ tags: v })} />
                   </Field>
                 </FieldRow>
                 <Field label="提示词内容 *">
@@ -687,8 +704,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                   </Field>
                 </FieldRow>
                 <Field label="标签">
-                  <Input value={form.tags} maxLength={255} placeholder="逗号分隔"
-                    onChange={(e) => patch({ tags: e.target.value })} />
+                  <TagsInput value={form.tags} placeholder="输入后回车添加"
+                    suggestions={rows.map((r) => r.tags || '')}
+                    onChange={(v) => patch({ tags: v })} />
                 </Field>
                 <Field label="Skill 内容 *">
                   <Textarea rows={9} value={form.content} placeholder="SKILL.md 内容或说明…"
@@ -737,6 +755,13 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                       onChange={(v) => patch({ dueAt: v })} />
                   </Field>
                 </FieldRow>
+                <Field label="到期提醒" hint={form.dueAt
+                  ? '到时间经告警通道发送（个人中心配置），只发一次。'
+                  : '先设截止时间才能提醒。'}>
+                  <AppSelect value={form.remindBeforeMin} ariaLabel="到期提醒"
+                    onChange={(v) => patch({ remindBeforeMin: v })}
+                    options={REMIND_OPTIONS} />
+                </Field>
                 <CheckRow checked={form.done} onChange={(v) => patch({ done: v })}>已完成</CheckRow>
               </>
             )}

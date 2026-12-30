@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Fingerprint, ShieldCheck } from 'lucide-react'
 import * as authApi from '@/api/auth'
+import { ApiError } from '@/api/client'
 import type { AuthUser } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
@@ -82,7 +83,19 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
   }, [])
   useEffect(() => () => hideAuthTransition(), [])
 
-  const friendly = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试')
+  // 限流提示：后端带剩余次数/等待秒数时拼成人话（后端 message 已含则不重复）
+  const friendly = (e: unknown) => {
+    if (!(e instanceof Error)) return '操作失败，请重试'
+    if (e instanceof ApiError) {
+      if (e.status === 429 && e.retryAfterSec && !e.message.includes('分钟后再试') && !e.message.includes('秒后再试'))
+        return `操作过于频繁，请 ${Math.max(1, Math.ceil(e.retryAfterSec / 60))} 分钟后再试`
+      if (typeof e.remainingAttempts === 'number' && !e.message.includes('还可尝试') && !e.message.includes('尝试次数已用完'))
+        return e.remainingAttempts > 0
+          ? `${e.message}，还可尝试 ${e.remainingAttempts} 次`
+          : `${e.message}，尝试次数已用完${e.retryAfterSec ? `，请 ${Math.max(1, Math.ceil(e.retryAfterSec / 60))} 分钟后再试` : ''}`
+    }
+    return e.message
+  }
   async function done(user: AuthUser | null) {
     if (user) setUser(user)
     else await refresh()
@@ -161,7 +174,8 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
       }
     } catch (e) {
       const msg = friendly(e)
-      setNotice(msg.includes('NotAllowed') || msg.includes('cancel') ? '已取消 Passkey 验证' : msg)
+      setNotice(/not\s*allowed|timed?\s*out|cancel|abort/i.test(msg) && !msg.includes('已取消或超时')
+        ? 'Passkey 登录已取消或超时，请重试，或用邮箱登录' : msg)
     } finally { setBusy(false) }
   }
 

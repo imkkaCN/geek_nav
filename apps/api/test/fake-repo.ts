@@ -64,6 +64,14 @@ export function fakeRedis() {
     set: async (k: string, v: string, ttlSec: number) => { m.set(k, { v, exp: Date.now() + ttlSec * 1000 }); },
     del: async (k: string) => { m.delete(k); },
     incrWindow: async (k: string) => { const n = (counters.get(k) ?? 0) + 1; counters.set(k, n); return n; },
+    incrWindowTtl: async (k: string, windowSec: number) => {
+      const n = (counters.get(k) ?? 0) + 1; counters.set(k, n);
+      return { count: n, ttlSec: windowSec };
+    },
+    ttlSec: async (k: string) => {
+      const e = m.get(k);
+      return e && e.exp > Date.now() ? Math.ceil((e.exp - Date.now()) / 1000) : 0;
+    },
     pushList: async (k: string, v: string, cap: number) => {
       const arr = (m as any).lists?.get(k) ?? [];
       arr.unshift(v);

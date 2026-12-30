@@ -44,7 +44,8 @@ export default function AiAccessDialog({ open, onClose }: { open: boolean; onClo
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent
         className={cn(
-          'ai-dialog-glow flex h-[92dvh] max-h-[92dvh] w-[min(1180px,calc(100vw-1rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-[1180px]',
+          // 玻璃走全站 DialogContent 统一规则（半透+blur+折射，关玻璃实底），此处不另设底色
+          'flex h-[92dvh] max-h-[92dvh] w-[min(1180px,calc(100vw-1rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-[1180px]',
           'max-md:h-[94dvh] max-md:max-h-[94dvh]',
         )}>
         <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-14 text-left max-md:px-4">

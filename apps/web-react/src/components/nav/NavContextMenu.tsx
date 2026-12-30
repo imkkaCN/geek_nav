@@ -1,5 +1,5 @@
 'use client'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpFromLine, Check, Copy, ExternalLink,
   EyeOff, FolderInput, FolderOpen, FolderPlus, Link2, Move, Pencil, Pin, Plus, Trash2,
@@ -11,6 +11,7 @@ import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator,
   ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
 } from '@/components/ui/context-menu'
+import { CopyFeedbackLabel } from '@/components/common/CopyButton'
 
 export type MovePos = 'prev' | 'next' | 'first' | 'last'
 
@@ -21,7 +22,7 @@ export interface NavMenuActions {
   pinnedIds: Set<string>
   editMode: boolean
   openItem: (item: NavItem) => void
-  copyLink: (item: NavItem) => void
+  copyLink: (item: NavItem) => Promise<boolean>
   togglePin: (item: NavItem) => void
   editItem: (item: NavItem) => void
   editGroup: (group: NavGroup) => void
@@ -67,6 +68,7 @@ export default function NavContextMenu({ target, children }: {
 }) {
   const actions = useContext(NavMenuContext)
   const [finePointer, setFinePointer] = useState(false)
+  const [open, setOpen] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia('(pointer: fine)')
     const sync = () => setFinePointer(mq.matches)
@@ -76,11 +78,11 @@ export default function NavContextMenu({ target, children }: {
   }, [])
   if (!actions || !actions.user || !finePointer) return <>{children}</>
   return (
-    <ContextMenu>
+    <ContextMenu open={open} onOpenChange={setOpen}>
       {/* 卡片组件不转发 props，Trigger 事件须落在一层真实 DOM 上；contents 不占布局 */}
       <ContextMenuTrigger asChild><div className="contents">{children}</div></ContextMenuTrigger>
       <ContextMenuContent aria-label="导航右键菜单">
-        <MenuBody target={target} a={actions} />
+        <MenuBody target={target} a={actions} onClose={() => setOpen(false)} />
       </ContextMenuContent>
     </ContextMenu>
   )
@@ -100,7 +102,12 @@ function SortSub({ disabled, onMove }: { disabled?: boolean; onMove: (pos: MoveP
   )
 }
 
-function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
+function MenuBody({ target, a, onClose }: {
+  target: NavMenuTarget; a: NavMenuActions; onClose: () => void
+}) {
+  const [linkCopied, setLinkCopied] = useState(false)
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(copyTimer.current), [])
   const user = a.user
   const editToggle = a.editMode ? (
     <ContextMenuItem onSelect={a.exitEdit}><Check />完成编辑</ContextMenuItem>
@@ -173,7 +180,19 @@ function MenuBody({ target, a }: { target: NavMenuTarget; a: NavMenuActions }) {
       {!isFolder && (
         <>
           <ContextMenuItem onSelect={() => a.openItem(item)}><ExternalLink />打开链接</ContextMenuItem>
-          <ContextMenuItem onSelect={() => a.copyLink(item)}><Copy />复制链接</ContextMenuItem>
+          <ContextMenuItem onSelect={(e) => {
+            // 不立刻关菜单：菜单项先动画变「✓ 已复制」，停留片刻再关，不弹 Toast
+            e.preventDefault()
+            void a.copyLink(item).then((ok) => {
+              if (!ok) { onClose(); return }
+              setLinkCopied(true)
+              clearTimeout(copyTimer.current)
+              copyTimer.current = setTimeout(onClose, 900)
+            })
+          }}>
+            {linkCopied ? <Check /> : <Copy />}
+            <CopyFeedbackLabel copied={linkCopied} label="复制链接" />
+          </ContextMenuItem>
           {!inFolder && (
             <ContextMenuItem onSelect={() => a.togglePin(item)}>
               <Pin />{a.pinnedIds.has(item.id) ? '取消置顶' : '置顶'}

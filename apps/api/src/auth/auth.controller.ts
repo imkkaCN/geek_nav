@@ -88,6 +88,11 @@ export class AuthController {
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOpts());
     return { user };
   }
+  /** 本地账号绑定/换绑邮箱：先发验证码到新邮箱，再带码确认（无邮箱账号也能绑） */
+  @Post('email/bind') @RequireAuth() @HttpCode(200)
+  bindEmail(@CurrentUser() me: User, @Body() dto: EmailLoginDto, @Req() req: Request) {
+    return this.auth.bindEmail(me, dto.email, dto.code, req.ip ?? 'unknown');
+  }
   /** 忘记密码（本地登录）：邮箱验证码重置；OIDC 时前端跳 IdP 重置页，不走这里 */
   @Post('password/reset') @HttpCode(200)
   resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {

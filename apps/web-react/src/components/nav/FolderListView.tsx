@@ -406,7 +406,9 @@ export default function FolderListView(props: FolderListViewProps) {
             </NavContextMenu>
             {!collapsed && (
               <NavContextMenu target={{ kind: 'blank-group', group }}>
-                <div className="divide-y divide-border/60 overflow-hidden rounded-md border border-border bg-surface">
+                {/* 大框与宽松/紧凑卡片同套面：nav-card-surface 弱玻璃，
+                    关玻璃时自动实底（index.css data-glass=off），深浅一致 */}
+                <div className="nav-card-surface list-view-box divide-y divide-border/60 overflow-hidden">
                   {group.items.map((item) => item.type === 'folder'
                     ? folderRows(item, group, 0, group.items)
                     : linkRow(item, group, 0, undefined, group.items))}

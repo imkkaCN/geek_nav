@@ -43,4 +43,38 @@ describe('注册与登录隔离', () => {
     expect((await auth.login({ account: 'carol@example.com', password: 'password3' }, '1.1.1.1')).user.email)
       .toBe('carol@example.com');
   });
+  it('密码错误提示剩余次数，超限提示等待分钟', async () => {
+    const users = fakeRepo();
+    const auth = new AuthService(users as any, fakeRedis() as any, fakeCfg());
+    // 不存在账号与密码错误同文案同计数（免 bcrypt 慢哈希拖超时）
+    // 第 1 次错：还可尝试 9 次，错误体带 remainingAttempts
+    const first = await auth.login({ account: 'dave@example.com', password: 'wrong-pass' }, '2.2.2.2')
+      .catch((e) => e);
+    expect(first.getResponse().message).toBe('账号或密码错误，还可尝试 9 次');
+    expect(first.getResponse().remainingAttempts).toBe(9);
+    // 再错 9 次用完（第 10 次提示已用完），第 11 次 429 带等待分钟
+    let last: any;
+    for (let i = 0; i < 9; i++)
+      last = await auth.login({ account: 'dave@example.com', password: 'wrong-pass' }, '2.2.2.2').catch((e) => e);
+    expect(last.getResponse().message).toContain('尝试次数已用完');
+    const limited = await auth.login({ account: 'dave@example.com', password: 'password4' }, '2.2.2.2')
+      .catch((e) => e);
+    expect(limited.getStatus()).toBe(429);
+    expect(limited.getResponse().message).toBe('操作过于频繁，请 10 分钟后再试');
+    expect(limited.getResponse().remainingAttempts).toBe(0);
+    expect(limited.getResponse().retryAfterSec).toBe(600);
+  });
+  it('无邮箱账号验证码绑定邮箱；已被占用拒绝', async () => {
+    const users = fakeRepo();
+    const emailCode = { configured: true, verify: async (_e: string, code: string) => {
+      if (code !== '123456') throw new Error('验证码不正确');
+    } };
+    const auth = new AuthService(users as any, fakeRedis() as any, fakeCfg(), emailCode as any);
+    await auth.register({ email: 'taken@example.com', password: 'password1', confirmPassword: 'password1' }, null, '1.1.1.1');
+    const pk = await auth.createPasskeyUser();
+    expect(pk.email).toBeNull();
+    await expect(auth.bindEmail(pk, 'taken@example.com', '123456', '1.1.1.1')).rejects.toThrow('邮箱已注册');
+    const bound = await auth.bindEmail(pk, 'New@Example.com', '123456', '1.1.1.1');
+    expect(bound.user.email).toBe('new@example.com');
+  });
 });

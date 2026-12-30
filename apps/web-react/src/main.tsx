@@ -4,8 +4,10 @@ import App from './App'
 import './index.css'
 import '@/lib/focus-return'
 import { initI18n } from '@/lib/i18n'
+import { registerServiceWorker } from '@/lib/pwa-install'
 
 initI18n()
+registerServiceWorker()
 
 // 部署后旧页面点懒加载路由（个人中心等）会拉到已不存在的 chunk：
 // 自动整页刷新拿新版（60 秒内只刷一次，防死循环）

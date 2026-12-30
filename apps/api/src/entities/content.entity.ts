@@ -139,6 +139,10 @@ export class Todo extends OwnedContent {
   @Column({ type: 'text', nullable: true, comment: '待办描述' }) description: string | null;
   @Column({ type: 'tinyint', width: 1, default: 0, comment: '是否完成(1是/0否)' }) done: boolean;
   @Column({ name: 'due_at', type: 'datetime', precision: 6, nullable: true, comment: '截止时间' }) dueAt: Date | null;
+  /** 到期提醒提前量（分钟）：空=不提醒，0=到期时，10/60/1440=提前 10 分钟/1 小时/1 天 */
+  @Column({ name: 'remind_before_min', type: 'int', nullable: true, comment: '到期提醒提前分钟数(空不提醒/0到期时)' }) remindBeforeMin: number | null;
+  /** 本轮提醒已发送时间（防重复发；改截止时间/提前量时清空重算） */
+  @Column({ name: 'reminded_at', type: 'datetime', precision: 6, nullable: true, comment: '到期提醒已发送时间' }) remindedAt: Date | null;
   @Column({ type: 'varchar', length: 16, default: 'normal', comment: '优先级(low/normal/high)' }) priority: TodoPriority;
 }
 

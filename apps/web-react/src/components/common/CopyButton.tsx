@@ -1,6 +1,8 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Button/Dialog/Textarea 原语）
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { Check } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -60,12 +62,56 @@ export async function tryCopyText(text: string): Promise<boolean> {
   return execCommandCopy(text)
 }
 
+/**
+ * 复制反馈标签：原标签与「✓ 已复制」同格叠放（按钮宽度取两者较大者，
+ * 切换不跳宽），上下翻滚淡入淡出。右键菜单等非按钮复制入口也复用。
+ */
+export function CopyFeedbackLabel({ copied, label, copiedLabel = '已复制' }: {
+  copied: boolean
+  label: string
+  copiedLabel?: string
+}) {
+  const reduceMotion = useReducedMotion()
+  const done = copiedLabel.replace(/[✓✔]\s*/g, '').trim() || '已复制'
+  const transition = reduceMotion
+    ? { duration: 0 }
+    : { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const }
+  return (
+    <span className="relative grid" aria-live="polite">
+      <motion.span
+        aria-hidden={copied}
+        className="col-start-1 row-start-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+        initial={false}
+        animate={copied
+          ? { opacity: 0, y: reduceMotion ? 0 : -7, scale: reduceMotion ? 1 : 0.92 }
+          : { opacity: 1, y: 0, scale: 1 }}
+        transition={transition}
+      >
+        {label}
+      </motion.span>
+      <motion.span
+        aria-hidden={!copied}
+        className="col-start-1 row-start-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+        initial={false}
+        animate={copied
+          ? { opacity: 1, y: 0, scale: 1 }
+          : { opacity: 0, y: reduceMotion ? 0 : 7, scale: reduceMotion ? 1 : 0.92 }}
+        transition={transition}
+      >
+        <Check className="size-4 shrink-0" aria-hidden />
+        {done}
+      </motion.span>
+    </span>
+  )
+}
+
 export interface CopyButtonProps extends Omit<ComponentProps<typeof Button>, 'onClick'> {
   /** 直接给文本；点击时才生成/校验（如按主机生成脚本）用 getText，返回 null 表示已自行提示 */
   text?: string
   getText?: () => string | null
   label?: string
   copiedLabel?: string
+  /** @deprecated 成功反馈已改为按钮内动画，不再弹 Toast；保留兼容旧调用 */
   okMsg?: string
   /** 手动复制弹窗标题，传内容名更清楚，如「复制一键脚本」 */
   fallbackTitle?: string
@@ -73,9 +119,10 @@ export interface CopyButtonProps extends Omit<ComponentProps<typeof Button>, 'on
 }
 
 export function CopyButton({
-  text, getText, label = '复制', copiedLabel, okMsg = '已复制',
+  text, getText, label = '复制', copiedLabel, okMsg: _okMsg,
   fallbackTitle = '复制失败，请手动复制', onCopied, ...buttonProps
 }: CopyButtonProps) {
+  void _okMsg
   const [copied, setCopied] = useState(false)
   const [fallback, setFallback] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -95,18 +142,18 @@ export function CopyButton({
     if (fallback != null) requestAnimationFrame(selectAll)
   }, [fallback])
 
+  function showCopied() {
+    setCopied(true)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCopied(false), 1500)
+    onCopied?.()
+  }
   async function onClick() {
     const value = getText ? getText() : text
     if (value == null) return
     if (!value) { toast('没有可复制的内容', 'error'); return }
     if (await tryCopyText(value)) {
-      toast(okMsg)
-      onCopied?.()
-      if (copiedLabel) {
-        setCopied(true)
-        clearTimeout(timer.current)
-        timer.current = setTimeout(() => setCopied(false), 2600)
-      }
+      showCopied()
     } else {
       setFallback(value)
     }
@@ -114,8 +161,7 @@ export function CopyButton({
   async function retry() {
     if (fallback != null && await tryCopyText(fallback)) {
       setFallback(null)
-      toast(okMsg)
-      onCopied?.()
+      showCopied()
     } else {
       selectAll()
       toast('还是没能自动复制，文本已全选，请按键盘复制', 'error')
@@ -125,7 +171,7 @@ export function CopyButton({
   return (
     <>
       <Button type="button" onClick={onClick} {...buttonProps}>
-        {copied && copiedLabel ? copiedLabel : label}
+        <CopyFeedbackLabel copied={copied} label={label} copiedLabel={copiedLabel} />
       </Button>
       <Dialog open={fallback != null} onOpenChange={(o) => { if (!o) setFallback(null) }}>
         <DialogContent className="z-[80] sm:max-w-2xl">

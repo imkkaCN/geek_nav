@@ -19,11 +19,20 @@ export type PageView = 'card' | 'list'
 export type Locale = 'zh' | 'en' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'pt' | 'ru'
 export type LocaleMode = 'system' | Locale
 const HTML_LANG: Record<Locale, string> = { zh: 'zh-CN', en: 'en', ja: 'ja', ko: 'ko', es: 'es', fr: 'fr', de: 'de', pt: 'pt', ru: 'ru' }
+const LOCALE_CODES = Object.keys(HTML_LANG) as Locale[]
+/** 跟随系统：按浏览器语言偏好列表（navigator.languages）顺序匹配 9 语言，
+ *  只取主语言子标签（en-US→en、zh-TW→zh 简中）；列表无一匹配时英文。
+ *  注意 navigator.language 单值在部分浏览器是界面语言，与偏好列表首项可能不一致，故以列表为准。 */
+export function systemLocale(): Locale {
+  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || '']
+  for (const pref of prefs) {
+    const primary = pref.toLowerCase().split('-')[0] as Locale
+    if (LOCALE_CODES.includes(primary)) return primary
+  }
+  return 'en'
+}
 export function htmlLang(mode: LocaleMode): string {
-  if (mode !== 'system') return HTML_LANG[mode]
-  const lang = (navigator.language || 'zh').toLowerCase()
-  const hit = (Object.keys(HTML_LANG) as Locale[]).find((l) => lang.startsWith(l))
-  return HTML_LANG[hit ?? 'en']
+  return HTML_LANG[mode === 'system' ? systemLocale() : mode]
 }
 /** custom-local：访客上传，只存本浏览器 IndexedDB，不入库不同步 */
 export type WallpaperKind = UserPrefs['wallpaper'] | 'custom-local'
@@ -108,7 +117,10 @@ function load(): Persisted {
     // 旧数据迁移：homeView 只有 grid/folder 时按旧 layout 密度落到四档
     const homeView: HomeView = raw.homeView === 'folder' || raw.homeView === 'compact' || raw.homeView === 'list'
       ? raw.homeView : homeViewOf(raw.layout ?? defaults.layout)
-    return { ...defaults, ...raw, homeView, layout: layoutOf(homeView, raw.layout ?? defaults.layout), features: { ...defaults.features, ...(raw.features || {}) },
+    // locale 只认 system/9 语言，旧版或损坏的存储值回退跟随系统，避免被历史值锁死
+    const locale: LocaleMode = raw.locale === 'system' || (raw.locale && LOCALE_CODES.includes(raw.locale))
+      ? raw.locale : defaults.locale
+    return { ...defaults, ...raw, locale, homeView, layout: layoutOf(homeView, raw.layout ?? defaults.layout), features: { ...defaults.features, ...(raw.features || {}) },
       homeSections: { ...defaults.homeSections, ...(raw.homeSections || {}) },
       homeHero: { ...defaults.homeHero, ...(raw.homeHero || {}) },
       collapsedGroupIds: Array.isArray(raw.collapsedGroupIds)
@@ -140,6 +152,8 @@ interface SettingsState extends Persisted {
   registerEnabled: boolean
   showClockWeather: boolean
   weatherCity: string
+  /** 浏览器语言变化计数（languagechange 时递增，驱动跟随系统重译；不持久化） */
+  localeTick: number
   featuresSynced: boolean
   prefsSynced: boolean
   /** 任意字段变更统一入口：应用主题/壁纸 + 本地持久化 + 登录后防抖同步 prefs */
@@ -269,6 +283,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (get().theme === 'system') applyTheme('system')
   })
+  // 跟随系统时浏览器语言中途变化（改系统/浏览器语言）即时生效，不用刷新
+  window.addEventListener('languagechange', () => {
+    if (get().locale !== 'system') return
+    document.documentElement.lang = htmlLang('system')
+    set({ localeTick: get().localeTick + 1 })
+  })
 
   function schedulePrefsPatch() {
     if (!loggedIn || !get().prefsSynced || applyingRemote) return
@@ -305,6 +325,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     registerEnabled: preset.registerEnabled !== '0',
     showClockWeather: true,
     weatherCity: '北京',
+    localeTick: 0,
     featuresSynced: false,
     prefsSynced: false,
     update: (patch) => {

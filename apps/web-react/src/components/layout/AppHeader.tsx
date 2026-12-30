@@ -242,7 +242,11 @@ export default function AppHeader() {
   }, [])
   const syncNavPill = useCallback(() => {
     const g = activeIdx >= 0 ? navGeom(activeIdx) : null
+    // 法律/个人中心/状态等页无菜单项选中：必须清掉白色选中块，
+    // 否则它停在上一页位置，灰色未选中文字压白底发灰看不清
+    // （拖动中不清，按压气泡靠它渲染）
     if (g) setNavPill(g)
+    else if (!navDragRef.current) setNavPill(null)
   }, [activeIdx, navGeom])
   useLayoutEffect(syncNavPill, [syncNavPill, entries.length])
   useEffect(() => {
@@ -271,6 +275,11 @@ export default function AppHeader() {
     navDragRef.current = { id: e.pointerId, startX: e.clientX, moved: false }
     navBoxRef.current?.setPointerCapture(e.pointerId)
     const n = navNearestAt(e.clientX)
+    // 无选中页（法律等）选中块已清，按压时先种一个，气泡照常出现
+    if (!navPill) {
+      const g = navGeom(n.index)
+      if (g) setNavPill(g)
+    }
     setNavDrag({ cx: n.cx, nearest: n.index })
   }
   const onNavPointerMove = (e: React.PointerEvent) => {
@@ -351,10 +360,10 @@ export default function AppHeader() {
           onClickCapture={(e) => {
             if (suppressNavClick.current && e.isTrusted) { suppressNavClick.current = false; e.preventDefault(); e.stopPropagation() }
           }}
-          className="relative flex min-w-0 flex-1 touch-pan-y items-center justify-center gap-0.5 overflow-x-auto select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:hidden">
+          className="relative -my-2 flex min-w-0 flex-1 touch-pan-y items-center justify-center gap-0.5 overflow-x-auto py-2 select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:hidden">
           {navPill && (
-            <span aria-hidden data-nav-pill="header"
-              className="pointer-events-none absolute top-0 left-0 z-0 rounded-[10px]"
+            <span aria-hidden data-nav-pill="header" data-dragging={navDrag ? '' : undefined}
+              className="pointer-events-none absolute top-0 left-0 z-0 rounded-[14px]"
               style={{
                 // translate3d+will-change 提升独立合成层：顶栏 backdrop-blur 下
                 // Safari 气泡滑走后旧位置会留黑弧残影（用户截图 Docker 两侧）
@@ -366,18 +375,18 @@ export default function AppHeader() {
                 // 松手后阴影/底色瞬时切换、只过渡位移：box-shadow 过渡在
                 // Safari 会把气泡旧位置的阴影边缘残留成黑弧
                 transition: reduceMotion ? 'none'
-                  : navDrag ? 'width .18s ease-out, transform .12s ease-out'
+                  : navDrag ? 'width .18s ease-out, transform .12s ease-out, border-radius .18s ease-out'
                   : 'transform .35s cubic-bezier(.22,1.25,.36,1), width .35s cubic-bezier(.22,1.25,.36,1)',
                 backgroundColor: navDrag ? 'rgba(165,165,178,.26)' : 'var(--foreground)',
                 boxShadow: navDrag
-                  ? 'inset 0 1px 0 rgba(255,255,255,.55), inset 1px 0 0 rgba(255,255,255,.22), inset -1px 0 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.35), inset 2px 0 1px -1px rgba(255,96,96,.25), inset -2px 0 1px -1px rgba(96,220,255,.25), 0 12px 30px rgba(0,0,0,.40)'
+                  ? 'inset 0 1px 0 rgba(255,255,255,.35), inset 1px 0 0 rgba(255,255,255,.12), inset -1px 0 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.22), inset 2px 0 1px -1px rgba(255,96,96,.14), inset -2px 0 1px -1px rgba(96,220,255,.14), 0 12px 30px rgba(0,0,0,.32)'
                   : 'none',
                 backdropFilter: navDrag ? 'blur(6px) saturate(150%)' : undefined,
                 WebkitBackdropFilter: navDrag ? 'blur(6px) saturate(150%)' : undefined,
               }}>
               {navDrag && (
-                <span aria-hidden className="absolute inset-0 overflow-hidden rounded-md">
-                  <LiquidGlassLayer cornerRadius={8} displacementScale={26} aberrationIntensity={1} blurAmount={0.04} />
+                <span aria-hidden className="absolute inset-0 overflow-hidden rounded-[14px]">
+                  <LiquidGlassLayer cornerRadius={14} displacementScale={26} aberrationIntensity={1} blurAmount={0.04} />
                 </span>
               )}
             </span>

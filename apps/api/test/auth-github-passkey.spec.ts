@@ -24,7 +24,7 @@ const fakeRedis = () => {
   const m = new Map<string, string>();
   return { m, get: async (k: string) => m.get(k) ?? null,
     set: async (k: string, v: string) => { m.set(k, v); },
-    del: async (k: string) => { m.delete(k); }, incrWindow: async () => 1 };
+    del: async (k: string) => { m.delete(k); }, incrWindow: async () => 1, incrWindowTtl: async (_k: string, w: number) => ({ count: 1, ttlSec: w }), ttlSec: async () => 0 };
 };
 const cfgOf = (env: Record<string, string>) => ({ get: (k: string) => env[k] }) as any;
 const GH_ENV = { GITHUB_CLIENT_ID: 'cid', GITHUB_CLIENT_SECRET: 'sec', GITHUB_CALLBACK_URL: 'https://nav.example.com/api/auth/github/callback' };
@@ -82,6 +82,30 @@ describe('passkey', () => {
     const svc = new PasskeyService(fakeRepo() as any, fakeRepo() as any, fakeRedis() as any, cfgOf({}));
     await expect(svc.loginVerify('nav.example.com', { id: 'unknown-cred' } as any))
       .rejects.toThrow('还没绑定');
+  });
+  it('删除唯一登录方式的 Passkey 被拒绝，有替代方式才可删', async () => {
+    const soleUser: any = { id: 1, email: null, username: null, passwordHash: null, googleSub: null, githubId: null };
+    const creds = fakeRepo([{ id: 10, userId: 1, credentialId: 'c1' }]);
+    const svc = new PasskeyService(creds as any, fakeRepo([soleUser]) as any, fakeRedis() as any, cfgOf({}));
+    await expect(svc.remove(1, 10)).rejects.toThrow('唯一的登录方式');
+    expect(creds.rows).toHaveLength(1); // 未删
+    // 绑定邮箱后可删
+    soleUser.email = 'a@test.dev';
+    await expect(svc.remove(1, 10)).resolves.toEqual({ ok: true });
+    expect(creds.rows).toHaveLength(0);
+    // 多个 Passkey 时删一个可（即使无其他方式）
+    const creds2 = fakeRepo([{ id: 20, userId: 2, credentialId: 'c2' }, { id: 21, userId: 2, credentialId: 'c3' }]);
+    const svc2 = new PasskeyService(creds2 as any,
+      fakeRepo([{ id: 2, email: null, username: null, passwordHash: null, googleSub: null, githubId: null }]) as any,
+      fakeRedis() as any, cfgOf({}));
+    await expect(svc2.remove(2, 20)).resolves.toEqual({ ok: true });
+    // 只有密码无邮箱/用户名不算替代方式；绑 Google 算
+    const creds3 = fakeRepo([{ id: 30, userId: 3, credentialId: 'c4' }]);
+    const u3: any = { id: 3, email: null, username: null, passwordHash: 'h', googleSub: null, githubId: null };
+    const svc3 = new PasskeyService(creds3 as any, fakeRepo([u3]) as any, fakeRedis() as any, cfgOf({}));
+    await expect(svc3.remove(3, 30)).rejects.toThrow('唯一的登录方式');
+    u3.googleSub = 'g1';
+    await expect(svc3.remove(3, 30)).resolves.toEqual({ ok: true });
   });
   it('providers 含四种方式', () => {
     const auth = new AuthService(fakeRepo() as any, fakeRedis() as any, cfgOf({}),

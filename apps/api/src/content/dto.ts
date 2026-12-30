@@ -117,11 +117,13 @@ export class CreateApiTokenDto {
 }
 
 
+export const TODO_REMIND_BEFORE_MIN = [0, 10, 60, 1440] as const;
 export class CreateTodoDto {
   @IsString() @MinLength(1) @MaxLength(255) title: string;
   @IsOptional() @IsString() @MaxLength(5000) description?: string;
   @IsOptional() @IsBoolean() done?: boolean;
-  @IsOptional() @IsISO8601() dueAt?: string;
+  @IsOptional() @IsISO8601() dueAt?: string | null;
+  @IsOptional() @IsIn(TODO_REMIND_BEFORE_MIN as unknown as number[]) remindBeforeMin?: number | null;
   @IsOptional() @IsIn(['low', 'normal', 'high']) priority?: 'low' | 'normal' | 'high';
   @IsOptional() @IsIn(vis) visibility?: 'public' | 'private';
 }
@@ -129,7 +131,8 @@ export class UpdateTodoDto {
   @IsOptional() @IsString() @MaxLength(255) title?: string;
   @IsOptional() @IsString() @MaxLength(5000) description?: string;
   @IsOptional() @IsBoolean() done?: boolean;
-  @IsOptional() @IsISO8601() dueAt?: string;
+  @IsOptional() @IsISO8601() dueAt?: string | null;
+  @IsOptional() @IsIn(TODO_REMIND_BEFORE_MIN as unknown as number[]) remindBeforeMin?: number | null;
   @IsOptional() @IsIn(['low', 'normal', 'high']) priority?: 'low' | 'normal' | 'high';
   @IsOptional() @IsIn(vis) visibility?: 'public' | 'private';
 }

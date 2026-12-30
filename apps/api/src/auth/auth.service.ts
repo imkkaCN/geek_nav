@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -47,9 +47,31 @@ export class AuthService {
     };
   }
 
+  /** 固定窗口限流（默认 10 分钟 10 次）：返回剩余次数与窗口剩余秒数，
+   *  供失败提示「还可尝试 N 次」；超限直接 429 带等待分钟数。 */
   private async rateLimit(key: string, limit = 10, windowSec = 600) {
-    const n = await this.redis.incrWindow(`rl:${key}`, windowSec);
-    if (n > limit) throw new HttpException('操作过于频繁，请稍后再试', HttpStatus.TOO_MANY_REQUESTS);
+    const { count, ttlSec } = await this.redis.incrWindowTtl(`rl:${key}`, windowSec);
+    if (count > limit)
+      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED',
+        `操作过于频繁，请 ${Math.max(1, Math.ceil(ttlSec / 60))} 分钟后再试`,
+        { remainingAttempts: 0, retryAfterSec: ttlSec });
+    return { remainingAttempts: limit - count, retryAfterSec: ttlSec };
+  }
+  /** 给限流后发生的失败补剩余次数提示（已有提示/429/503 不重复补） */
+  private withRateHint<T>(rl: { remainingAttempts: number; retryAfterSec: number }, fn: () => Promise<T>): Promise<T> {
+    return fn().catch((e) => {
+      if (e instanceof HttpException && ![429, 503].includes(e.getStatus())) {
+        const raw = e.getResponse();
+        const msg = typeof raw === 'string' ? raw : (raw as { message?: string })?.message;
+        if (msg && !msg.includes('还可尝试') && !msg.includes('尝试次数已用完'))
+          throw apiError(e.getStatus(), 'RATE_HINT',
+            rl.remainingAttempts > 0
+              ? `${msg}，还可尝试 ${rl.remainingAttempts} 次`
+              : `${msg}，尝试次数已用完，请 ${Math.max(1, Math.ceil(rl.retryAfterSec / 60))} 分钟后再试`,
+            { remainingAttempts: rl.remainingAttempts, retryAfterSec: rl.retryAfterSec });
+      }
+      throw e;
+    });
   }
   async createSession(userId: number): Promise<string> {
     const token = randomBytes(32).toString('hex');
@@ -90,7 +112,8 @@ export class AuthService {
   async register(dto: RegisterDto, currentUser: User | null, ip: string) {
     if (currentUser) throw new BadRequestException('已登录，不能重复注册');
     await this.assertRegisterOpen();
-    await this.rateLimit(`register:${ip}`);
+    const rl = await this.rateLimit(`register:${ip}`);
+    return this.withRateHint(rl, async () => {
     const email = dto.email?.toLowerCase().trim() || null;
     const username = dto.username?.trim() || null;
     if (!email && !username) throw new BadRequestException('邮箱与用户名至少填一个');
@@ -108,19 +131,26 @@ export class AuthService {
       passwordHash: await hashPasswordBcrypt(dto.password), passwordAlgo: 'bcrypt',
     });
     return { user: publicUser(user), token: await this.createSession(user.id) };
+    });
   }
 
   /** account/email 二选一：含 @ 按邮箱，否则按 username（无邮箱用户入口）。 */
   async login(dto: LoginDto, ip: string) {
     const account = (dto.account ?? dto.email ?? '').trim();
     if (!account) throw new BadRequestException('请输入邮箱或用户名');
-    await this.rateLimit(`login:${ip}:${account.toLowerCase()}`);
+    const rl = await this.rateLimit(`login:${ip}:${account.toLowerCase()}`);
     const user = account.includes('@')
       ? await this.users.findOne({ where: { email: account.toLowerCase() } })
       : await this.users.findOne({ where: { username: account } });
-    if (!user?.passwordHash) throw new UnauthorizedException('账号或密码错误');
+    // 账号不存在与密码错误同文案防枚举，只补剩余次数
+    const badCredential = () => apiError(HttpStatus.UNAUTHORIZED, 'INVALID_CREDENTIALS',
+      rl.remainingAttempts > 0
+        ? `账号或密码错误，还可尝试 ${rl.remainingAttempts} 次`
+        : `账号或密码错误，尝试次数已用完，请 ${Math.max(1, Math.ceil(rl.retryAfterSec / 60))} 分钟后再试`,
+      { remainingAttempts: rl.remainingAttempts, retryAfterSec: rl.retryAfterSec });
+    if (!user?.passwordHash) throw badCredential();
     const { ok, upgraded } = await verifyAndUpgrade(dto.password, user);
-    if (!ok) throw new UnauthorizedException('账号或密码错误');
+    if (!ok) throw badCredential();
     return this.finishLogin(user, upgraded);
   }
 
@@ -134,7 +164,8 @@ export class AuthService {
     password: string, confirmPassword: string, ip: string) {
     const email = emailRaw.toLowerCase().trim();
     if (password !== confirmPassword) throw new BadRequestException('两次输入的密码不一致');
-    await this.rateLimit(`password-reset:${ip}:${email}`);
+    const rl = await this.rateLimit(`password-reset:${ip}:${email}`);
+    return this.withRateHint(rl, async () => {
     await this.emailCode!.verify(email, code);
     const user = await this.users.findOne({ where: { email } });
     if (!user) throw new BadRequestException('验证码不正确或账号不存在');
@@ -142,12 +173,14 @@ export class AuthService {
     user.passwordAlgo = 'bcrypt';
     await this.users.save(user);
     return { ok: true as const };
+    });
   }
 
   /** 邮箱验证码登录：未注册自动建号（无密码，后续可在个人中心设置） */
   async loginByEmailCode(emailRaw: string, code: string, ip: string) {
     const email = emailRaw.toLowerCase().trim();
-    await this.rateLimit(`email-login:${ip}:${email}`);
+    const rl = await this.rateLimit(`email-login:${ip}:${email}`);
+    return this.withRateHint(rl, async () => {
     await this.emailCode!.verify(email, code);
     let user = await this.users.findOne({ where: { email } });
     if (!user) {
@@ -155,6 +188,21 @@ export class AuthService {
       user = await this.createUser({ email, nickname: email.split('@')[0], passwordHash: null });
     }
     return this.finishLogin(user);
+    });
+  }
+
+  /** 本地账号绑定/换绑邮箱（Passkey 无邮箱建号等）：验证码确认后写入，
+   *  邮箱已被其他账号占用则拒绝；同邮箱重复绑定视为成功。 */
+  async bindEmail(user: User, emailRaw: string, code: string, ip: string) {
+    const email = emailRaw.toLowerCase().trim();
+    const rl = await this.rateLimit(`email-bind:${ip}:${user.id}`);
+    return this.withRateHint(rl, async () => {
+      await this.emailCode!.verify(email, code);
+      const taken = await this.users.findOne({ where: { email } });
+      if (taken && taken.id !== user.id) throw new ConflictException('邮箱已注册');
+      user.email = email;
+      return { user: publicUser(await this.users.save(user)) };
+    });
   }
 
   /** Google 登录：先按 google_sub、再按已验证邮箱关联，最后自动建号 */

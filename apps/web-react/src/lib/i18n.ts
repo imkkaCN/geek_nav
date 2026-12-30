@@ -1,6 +1,6 @@
 // 多语言：9 语言（简中/英/日/韩/西/法/德/葡/俄，无繁体），默认跟随系统，设置里可切换，本地持久化
 // 核心文案走 dict；其余全站文案由 DOM 翻译层按 i18n-dict.json（中文原文 -> 8 语）替换
-import { useSettingsStore, type Locale, type LocaleMode } from '@/stores/settings'
+import { systemLocale, useSettingsStore, type Locale, type LocaleMode } from '@/stores/settings'
 
 export type { Locale }
 // flag 为 public/flags/<code>.svg 本地图标：Windows 不渲染国旗 emoji，不能用 emoji
@@ -16,10 +16,8 @@ export const LOCALES: Array<{ v: Locale; flag: string; label: string; intl: stri
   { v: 'ru', flag: 'ru', label: 'Русский', intl: 'ru-RU' },
 ]
 export function resolveLocale(mode: LocaleMode): Locale {
-  if (mode !== 'system') return mode
-  const lang = (navigator.language || 'zh').toLowerCase()
-  const hit = LOCALES.find((l) => lang.startsWith(l.v)) // zh-TW/zh-HK 也落简中
-  return hit ? hit.v : 'en'
+  // 跟随系统统一走 settings.systemLocale（浏览器偏好列表匹配，无匹配英文）
+  return mode === 'system' ? systemLocale() : mode
 }
 
 const dict = {
@@ -33,7 +31,7 @@ const dict = {
     wallpaper: '壁纸', loginSync: '（登录后同步）', custom: '自定义', layout: '布局',
     comfortable: '舒适', compact: '紧凑', list: '列表',
     linkDetect: '链接与检测', lanFirst: '内网优先', wanFirst: '外网优先',
-    featureMenu: '功能菜单', homeSections: '首页区块', heroGreeting: '问候语', heroSubtitle: '副标题', heroHitokoto: '一言', autoHideHeader: '自动隐藏菜单栏', liquidGlass: '液态玻璃', featureOn: '功能已打开', featureOff: '功能已关闭', preset: '模式预设', presetPure: '纯享导航', presetPureDesc: '只用导航，菜单自动隐藏', presetContent: '导航+内容', presetContentDesc: '待办/知识库/提示词/Skill', presetFull: '全功能', presetFullDesc: 'Docker/监控全部打开', presetDefault: '恢复默认', presetApplied: '已切换到',
+    featureMenu: '功能菜单', homeSections: '首页区块', heroGreeting: '问候语', heroSubtitle: '副标题', heroHitokoto: '一言', autoHideHeader: '自动隐藏菜单栏', liquidGlass: '液态玻璃', installApp: '安装应用', installAppHint: '添加到主屏幕，全屏打开', iosInstallStep1: '点浏览器底部的分享按钮', iosInstallStep2: '选择「添加到主屏幕」', iosInstallStep3: '点「添加」，桌面出现 GeekNav 图标', noMoreHint: '不再提示', featureOn: '功能已打开', featureOff: '功能已关闭', preset: '模式预设', presetPure: '纯享导航', presetPureDesc: '只用导航，菜单自动隐藏', presetContent: '导航+内容', presetContentDesc: '待办/知识库/提示词/Skill', presetFull: '全功能', presetFullDesc: 'Docker/监控全部打开', presetDefault: '恢复默认', presetApplied: '已切换到',
     searchPlaceholder: '搜索收藏或网页…', search: '搜索', clear: '清空',
     chooseEngine: '选择搜索引擎',
     greetingLate: '夜深了', greetingMorning: '早上好', greetingForenoon: '上午好',
@@ -68,7 +66,7 @@ const dict = {
     wallpaper: 'Wallpaper', loginSync: ' (sync after login)', custom: 'Custom', layout: 'Layout',
     comfortable: 'Comfortable', compact: 'Compact', list: 'List',
     linkDetect: 'Links & checks', lanFirst: 'LAN first', wanFirst: 'WAN first',
-    featureMenu: 'Feature menu', homeSections: 'Home sections', heroGreeting: 'Greeting', heroSubtitle: 'Subtitle', heroHitokoto: 'Quote', autoHideHeader: 'Auto-hide menu bar', liquidGlass: 'Liquid Glass', featureOn: ' enabled', featureOff: ' disabled', preset: 'Mode preset', presetPure: 'Nav only', presetPureDesc: 'Navigation only, auto-hide menu', presetContent: 'Nav + content', presetContentDesc: 'Todos / Knowledge / Prompts / Skills', presetFull: 'Full', presetFullDesc: 'Everything incl. Docker & Monitor', presetDefault: 'Reset', presetApplied: 'Switched to ',
+    featureMenu: 'Feature menu', homeSections: 'Home sections', heroGreeting: 'Greeting', heroSubtitle: 'Subtitle', heroHitokoto: 'Quote', autoHideHeader: 'Auto-hide menu bar', liquidGlass: 'Liquid Glass', installApp: 'Install app', installAppHint: 'Add to home screen, opens full-screen', iosInstallStep1: 'Tap the Share button in the browser toolbar', iosInstallStep2: 'Choose “Add to Home Screen”', iosInstallStep3: 'Tap “Add” — GeekNav appears on your home screen', noMoreHint: 'Don’t show again', featureOn: ' enabled', featureOff: ' disabled', preset: 'Mode preset', presetPure: 'Nav only', presetPureDesc: 'Navigation only, auto-hide menu', presetContent: 'Nav + content', presetContentDesc: 'Todos / Knowledge / Prompts / Skills', presetFull: 'Full', presetFullDesc: 'Everything incl. Docker & Monitor', presetDefault: 'Reset', presetApplied: 'Switched to ',
     searchPlaceholder: 'Search bookmarks or the web…', search: 'Search', clear: 'Clear',
     chooseEngine: 'Choose search engine',
     greetingLate: 'Up late', greetingMorning: 'Good morning', greetingForenoon: 'Good morning',
@@ -96,6 +94,7 @@ const dict = {
 export type MsgKey = keyof typeof dict.zh
 export function useLocale(): Locale {
   const mode = useSettingsStore((s) => s.locale)
+  useSettingsStore((s) => s.localeTick) // 浏览器语言变化时重渲染（跟随系统）
   return resolveLocale(mode)
 }
 export function useT() {
@@ -139,9 +138,11 @@ function buildRegex() {
   regex = new RegExp(keys.join('|'), 'g')
 }
 function translate(s: string): string {
-  if (current === 'zh' || !dictData || !ZH.test(s)) return s
+  if (current === 'zh' || !dictData) return s
+  // 纯英文原文（如菜单/标题 Skill）也要走整串精确匹配 -> Skills；其余无中文不做子串替换
   const exact = dictData[s.trim()] ?? enData?.[s.trim()]
   if (exact) return s.replace(s.trim(), exact)
+  if (!ZH.test(s)) return s
   if (!regex) buildRegex()
   return s.replace(regex!, (m) => dictData![m] ?? enData?.[m] ?? m)
 }
@@ -152,7 +153,7 @@ function skipNode(n: Node): boolean {
 function applyText(n: Text) {
   if (skipNode(n)) return
   const raw = n.nodeValue ?? ''
-  if (!ZH.test(raw) && !origText.has(n)) return
+  if (!ZH.test(raw) && !origText.has(n) && !(dictData?.[raw.trim()] ?? enData?.[raw.trim()])) return
   const prev = origText.get(n)
   // raw 等于上次译文说明 React 没改，用存的原文重译；否则是 React 写入的新原文
   const original = prev && raw === prev.applied ? prev.orig : raw
@@ -166,7 +167,7 @@ function applyAttrs(el: Element) {
     const raw = el.getAttribute(a)
     if (raw === null) continue
     const rec = origAttr.get(el) ?? {}
-    if (!ZH.test(raw) && rec[a] === undefined) continue
+    if (!ZH.test(raw) && rec[a] === undefined && !(dictData?.[raw.trim()] ?? enData?.[raw.trim()])) continue
     const original = rec[a] && raw === rec[a].applied ? rec[a].orig : raw
     const next = translate(original)
     rec[a] = { orig: original, applied: next }; origAttr.set(el, rec)
@@ -189,7 +190,7 @@ async function applyLocale(locale: Locale) {
   if (locale !== 'zh') { dictData = await loadDict(locale); enData = locale === 'en' ? dictData : await loadDict('en'); if (current !== locale) return; buildRegex() }
   observer?.disconnect()
   walk(document.body)
-  if (document.title && ZH.test(document.title)) document.title = translate(document.title)
+  if (document.title) document.title = translate(document.title)
   observer ??= new MutationObserver((muts) => {
     observer!.disconnect()
     for (const m of muts) {
@@ -207,7 +208,8 @@ export function initI18n() {
   inited = true
   void applyLocale(resolveLocale(useSettingsStore.getState().locale))
   useSettingsStore.subscribe((s, prev) => {
-    if (s.locale !== prev.locale) void applyLocale(resolveLocale(s.locale))
+    if (s.locale !== prev.locale || s.localeTick !== prev.localeTick)
+      void applyLocale(resolveLocale(s.locale))
   })
 }
 

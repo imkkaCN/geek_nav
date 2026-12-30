@@ -86,7 +86,7 @@ export const demoContent: Record<'prompts' | 'skills' | 'todos', DemoContentRow[
   skills: [
     row(-1, '前端三层 UI 规范', { name: 'frontend_three_layer_ui', version: 'v1.2', tags: '前端', description: '做站默认遵守的 UI 规范：黑白灰、组件库优先。', content: '# 前端三层 UI 规范\n…' }),
     row(-2, '中文去 AI 味', { name: 'humanizer-zh', tags: '写作', description: '发布前强制过一遍，去掉 AI 腔。', content: '# humanizer-zh\n…' }),
-    row(-3, '免登录读 X', { name: 'muse-xkit', tags: '工具', visibility: 'public', ownerId: null, description: '读帖、评论、搜索，不用登录。', content: '# muse-xkit\n…' }),
+    row(-3, '免登录读 X', { name: 'x-reader', tags: '工具', visibility: 'public', ownerId: null, description: '读帖、评论、搜索，不用登录。', content: '# x-reader\n…' }),
   ],
   todos: [
     row(-1, '看一遍全站功能引导', { priority: 'high', dueAt: now, description: '演示待办，登录后换成你自己的。' }),

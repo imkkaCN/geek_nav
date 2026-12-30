@@ -20,6 +20,7 @@ COPY apps/web-react/package.json apps/web-react/package-lock.json ./
 ARG NPM_REGISTRY=https://registry.npmjs.org
 RUN npm ci --no-audit --no-fund --registry=$NPM_REGISTRY --fetch-retries=3 --fetch-timeout=120000
 COPY apps/web-react/tsconfig.json apps/web-react/vite.config.ts apps/web-react/index.html ./
+COPY apps/web-react/scripts ./scripts
 COPY apps/web-react/public ./public
 COPY apps/web-react/src ./src
 # 同源 /api；显式关 mock，绝不把预览假数据打进包

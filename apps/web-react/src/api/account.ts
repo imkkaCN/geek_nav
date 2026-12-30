@@ -1,4 +1,5 @@
 import { apiFetch, jsonBody, ApiError } from './client'
+import { withFriendlyPasskeyError } from '@/lib/passkey-error'
 
 /**
  * 原生账户中心：UI 在 nav，数据经后端 /auth/account/* 白名单代理
@@ -92,9 +93,9 @@ export async function addPasskey(name?: string): Promise<void> {
     throw new Error(`Passkey 域名（${rpId}）与本站域名不一致，浏览器会拒绝创建，需在认证服务侧把 RP ID 设为共同父域名`)
   }
   const { startRegistration } = await import('@simplewebauthn/browser')
-  const credential = await startRegistration({
+  const credential = await withFriendlyPasskeyError('bind', () => startRegistration({
     optionsJSON: registrationOptions as unknown as Parameters<typeof startRegistration>[0]['optionsJSON'],
-  })
+  }))
   const verified = await apiFetch<{ verificationRecordId: string }>(
     '/auth/account/verifications/web-authn/registration/verify', {
       method: 'POST',

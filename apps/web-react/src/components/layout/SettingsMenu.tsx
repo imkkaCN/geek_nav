@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
-import { ChevronRight, Trash2, Upload, X } from 'lucide-react'
+import { ChevronRight, Download, Share, SquarePlus, Trash2, Upload, X } from 'lucide-react'
+import { dismissIosGuide, promptInstall, usePwaInstall } from '@/lib/pwa-install'
 import { compressWallpaper, deleteLocalWallpaper, saveLocalWallpaper } from '@/lib/local-wallpaper'
 import {
   matchPreset, useSettingsStore, type FeatureKey, type PresetName, type ThemeMode, type WallpaperKind,
@@ -417,10 +418,61 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
         </AccordionRow>
       </div>
 
+      <InstallAppRow />
+
       <Button type="button" variant="outline" className="mt-3 min-h-9 w-full text-[13px]"
         onClick={() => { onClose(); useTourStore.getState().start() }}>
         重新查看功能引导
       </Button>
+    </div>
+  )
+}
+
+/** PWA 安装入口：Chromium 一键安装；iOS Safari 展开图文步骤。已安装/不适用时整行不出现，不打扰 */
+function InstallAppRow() {
+  const t = useT()
+  const { canInstall, showIosGuide } = usePwaInstall()
+  const [guideOpen, setGuideOpen] = useState(false)
+  if (!canInstall && !showIosGuide) return null
+  const steps = [
+    { icon: <Share size={15} aria-hidden />, text: t('iosInstallStep1') },
+    { icon: <SquarePlus size={15} aria-hidden />, text: t('iosInstallStep2') },
+    { icon: <Download size={15} aria-hidden />, text: t('iosInstallStep3') },
+  ]
+  return (
+    <div className="mt-3 border-t border-border/70 pt-1">
+      <button type="button" aria-expanded={showIosGuide ? guideOpen : undefined}
+        onClick={() => { if (canInstall) void promptInstall(); else setGuideOpen((v) => !v) }}
+        className="flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[9px] px-1 text-left transition-colors hover:bg-surface-2/60">
+        <span className="flex shrink-0 items-center gap-2 text-[13.5px]">
+          <Download size={15} aria-hidden />{t('installApp')}
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+          <span className="truncate">{t('installAppHint')}</span>
+          {showIosGuide && (
+            <ChevronRight size={14} aria-hidden
+              className={`shrink-0 text-faint transition-transform duration-300 motion-reduce:transition-none ${guideOpen ? 'rotate-90' : ''}`} />
+          )}
+        </span>
+      </button>
+      {showIosGuide && guideOpen && (
+        <div className="px-1 pt-1 pb-2">
+          <ol className="space-y-2">
+            {steps.map((step, i) => (
+              <li key={i} className="flex items-center gap-2.5 text-[12.5px] text-muted-foreground">
+                <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-[7px] border border-border bg-surface/70 text-foreground">
+                  {step.icon}
+                </span>
+                <span>{i + 1}. {step.text}</span>
+              </li>
+            ))}
+          </ol>
+          <button type="button" onClick={dismissIosGuide}
+            className="mt-2.5 text-[11.5px] text-faint transition-colors hover:text-foreground">
+            {t('noMoreHint')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

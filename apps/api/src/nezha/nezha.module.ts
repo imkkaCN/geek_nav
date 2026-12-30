@@ -13,5 +13,6 @@ import { OpsModule } from '../ops/ops.module';
   ],
   controllers: [NezhaController, PublicStatusController],
   providers: [NezhaService],
+  exports: [NezhaService],
 })
 export class NezhaModule {}
