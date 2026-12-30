@@ -306,10 +306,20 @@ html[data-theme='dark'] {
 
 @layer components {
   .page { max-width: 1220px; margin: 0 auto; padding: 72px 16px 18px; width: 100%; }
-  /* 自动隐藏开启：主体顶部固定预留与顶栏等高（同常显 72/68px），布局永不动，
-     顶栏 fixed 悬浮显隐只做 translateY+opacity；显示时不挡页面标题/内容 */
+  /* 自动隐藏：内容与顶栏同步平移（同 240ms ease-out），菜单收起内容
+     平滑上移不留空白，唤出同步下移。FLIP 做法：动画期 .page 用
+     transform 平移（不重排），落定后由 AppHeader 移除 transform 并
+     切换 padding-top 定版——常态无 transform，页内 fixed 元素
+     （搜索聚焦层/编辑 Dock）定位不受影响。 */
   body.nav-autohide .page { padding-top: calc(72px + env(safe-area-inset-top)); }
-  @media (max-width: 640px) { body.nav-autohide .page { padding-top: calc(68px + env(safe-area-inset-top)); } }
+  body.nav-autohide.nav-bar-hidden .page { padding-top: calc(16px + env(safe-area-inset-top)); }
+  body.nav-autohide :is(.page, footer).page-shift { transform: translateY(-56px); }
+  body.nav-autohide :is(.page, footer).page-shift-anim { transition: transform 240ms ease-out; }
+  @media (max-width: 640px) {
+    body.nav-autohide .page { padding-top: calc(68px + env(safe-area-inset-top)); }
+    body.nav-autohide.nav-bar-hidden .page { padding-top: calc(14px + env(safe-area-inset-top)); }
+    body.nav-autohide :is(.page, footer).page-shift { transform: translateY(-54px); }
+  }
   @media (max-width: 640px) { .page { padding: 68px 12px 18px; } }
 
   /* 终端弹窗：去掉 animate-ui 入场翻转/缩放（右侧缩小感） */

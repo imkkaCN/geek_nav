@@ -113,13 +113,53 @@ export default function AppHeader() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname])
-  // 自动隐藏开启时主体顶部空间固定收小（index.css body.nav-autohide），
-  // 顶栏悬浮覆盖、显隐只动 transform，主体布局不动、无两段跳动；
-  // 隐藏后顶栏不可聚焦
+  // 自动隐藏：内容随顶栏同步平移（FLIP，同 240ms ease-out），菜单收起
+  // 内容平滑上移不留空白，唤出同步下移，一气呵成无两段跳。
+  // 动画期 .page/footer 用 transform 平移（不重排），落定后移除
+  // transform 并切换 padding-top 定版，常态 fixed 元素定位不受影响。
+  const prevShown = useRef<boolean | null>(null)
+  const shiftTimer = useRef<number | undefined>(undefined)
   useEffect(() => {
-    document.body.classList.toggle('nav-autohide', autoHide)
-    return () => document.body.classList.remove('nav-autohide')
-  }, [autoHide])
+    const body = document.body
+    body.classList.toggle('nav-autohide', autoHide)
+    const targets = () => [...document.querySelectorAll<HTMLElement>('main.page, footer')]
+    const clearShift = () => targets().forEach((el) => el.classList.remove('page-shift', 'page-shift-anim'))
+    window.clearTimeout(shiftTimer.current)
+    if (!autoHide) {
+      body.classList.remove('nav-bar-hidden')
+      clearShift()
+      prevShown.current = null
+      return
+    }
+    const shown = barShown
+    const prev = prevShown.current
+    prevShown.current = shown
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prev === null || prev === shown || reduced) {
+      body.classList.toggle('nav-bar-hidden', !shown)
+      clearShift()
+      return
+    }
+    if (shown) {
+      // 唤出：先 transform 抵消 padding 增量（视觉不动），再动画回 0
+      targets().forEach((el) => el.classList.add('page-shift'))
+      body.classList.remove('nav-bar-hidden')
+      void document.body.offsetHeight
+      targets().forEach((el) => el.classList.add('page-shift-anim'))
+      requestAnimationFrame(() => targets().forEach((el) => el.classList.remove('page-shift')))
+      shiftTimer.current = window.setTimeout(clearShift, 280)
+    } else {
+      // 收起：先 transform 上移，落定后 padding 收小定版（视觉不动）
+      targets().forEach((el) => el.classList.add('page-shift-anim'))
+      requestAnimationFrame(() => targets().forEach((el) => el.classList.add('page-shift')))
+      shiftTimer.current = window.setTimeout(() => {
+        body.classList.add('nav-bar-hidden')
+        clearShift()
+      }, 260)
+    }
+    return () => window.clearTimeout(shiftTimer.current)
+  }, [autoHide, barShown])
+  useEffect(() => () => document.body.classList.remove('nav-autohide', 'nav-bar-hidden'), [])
   useEffect(() => {
     if (headerRef.current) (headerRef.current as HTMLElement & { inert: boolean }).inert = autoHide && !barShown
   }, [autoHide, barShown])
