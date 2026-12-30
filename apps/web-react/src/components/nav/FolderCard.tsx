@@ -43,30 +43,57 @@ export default function FolderCard({
 }: FolderCardProps) {
   const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
   const [open, setOpen] = useState(false)
-  // 打开动画 A（iOS 式从卡片放大）：点击时记卡片位置，弹框 FLIP 放大到居中/底部 sheet，关闭缩回原卡
+  // 打开动画 A 重做（iOS 式从卡片放大）：
+  // 根源修复：① 关掉 animate-ui 自带翻转/模糊动画（transition 0），只留这一套 WAAPI，
+  // 不再双动画叠加（旧版打开偏位、关闭先缩回再播退出翻转 = 跳动）；
+  // ② 最终位置按布局尺寸+视口数学计算，不量被初始 transform 污染的 rect；
+  // ③ 缩放下限 0.52 + 内容延迟淡入，缩放中不看拉伸模糊的内容，只看玻璃壳长大。
   const cardRectRef = useRef<DOMRect | null>(null)
   const closingRef = useRef(false)
-  const flipTransform = (el: HTMLElement) => {
-    const c = cardRectRef.current
-    if (!c) return null
-    const d = el.getBoundingClientRect()
-    if (!d.width || !d.height) return null
-    const scale = Math.min(1, Math.max(0.12, c.width / d.width))
-    const dx = (c.left + c.width / 2) - (d.left + d.width / 2)
-    const dy = (c.top + c.height / 2) - (d.top + d.height / 2)
-    return `translate(${dx}px, ${dy}px) scale(${scale})`
-  }
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const freshCardRect = () =>
+    document.querySelector<HTMLElement>(`[data-card-id="${item.id}"]`)?.getBoundingClientRect() ?? cardRectRef.current
+  const flipTransform = (el: HTMLElement) => {
+    const c = freshCardRect()
+    if (!c) return null
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    if (!w || !h) return null
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    const mobile = window.matchMedia('(max-width: 767px)').matches
+    // 最终中心：PC 居中；手机底部 sheet（bottom:0, left:50%）
+    const fx = vw / 2
+    const fy = mobile ? vh - h / 2 : vh / 2
+    const scale = Math.min(0.9, Math.max(0.52, c.width / w))
+    const dx = (c.left + c.width / 2) - fx
+    const dy = (c.top + c.height / 2) - fy
+    return `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${scale.toFixed(3)})`
+  }
+  const fadeParts = (el: HTMLElement, show: boolean) => {
+    const parts = el.querySelectorAll<HTMLElement>('[data-folder-dialog-body], [data-slot="dialog-close"]')
+    parts.forEach((part) => {
+      part.animate(
+        show
+          ? [{ opacity: 0 }, { opacity: 0, offset: 0.38 }, { opacity: 1 }]
+          : [{ opacity: 1 }, { opacity: 0 }],
+        { duration: show ? 300 : 130, easing: 'ease-out', fill: show ? 'backwards' : 'forwards' },
+      )
+    })
+  }
   useLayoutEffect(() => {
     if (!open || reducedMotion()) return
     const el = document.querySelector<HTMLElement>('[data-folder-dialog]')
     const from = el && flipTransform(el)
     if (!el || !from) return
-    el.style.transformOrigin = 'center'
+    el.style.transformOrigin = 'center center'
+    el.style.willChange = 'transform, opacity'
+    fadeParts(el, true)
     const anim = el.animate([
-      { transform: from, opacity: 0.55, filter: 'blur(0px)' },
-      { transform: 'translate(0px, 0px) scale(1)', opacity: 1, filter: 'blur(0px)' },
-    ], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' })
+      { transform: from, opacity: 0.55 },
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+    ], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
+    anim.finished.catch(() => {}).finally(() => { el.style.willChange = '' })
     return () => anim.cancel()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -75,10 +102,13 @@ export default function FolderCard({
     const to = el && !reducedMotion() && flipTransform(el)
     if (!el || !to || closingRef.current) { setOpen(false); setPathIds([]); return }
     closingRef.current = true
-    el.style.transformOrigin = 'center'
+    el.style.transformOrigin = 'center center'
+    el.style.willChange = 'transform, opacity'
+    el.style.pointerEvents = 'none'
+    fadeParts(el, false)
     const anim = el.animate([
-      { transform: 'translate(0px, 0px) scale(1)', opacity: 1, filter: 'blur(0px)' },
-      { transform: to, opacity: 0, filter: 'blur(0px)' },
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+      { transform: to, opacity: 0 },
     ], { duration: 220, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' })
     anim.finished.catch(() => {}).finally(() => {
       closingRef.current = false
@@ -187,8 +217,9 @@ export default function FolderCard({
       </Button>
 
       <Dialog open={open} onOpenChange={(o) => { if (o) setOpen(true); else closeWithFlip() }}>
-        <DialogContent closeOnOutside data-folder-dialog className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
+        <DialogContent closeOnOutside data-folder-dialog transition={{ duration: 0 }} exitTransition={{ duration: 0 }} className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
           aria-label={current.title}>
+          <div data-folder-dialog-body className="grid min-w-0 gap-4">
           {/* 面包屑：分组 / 根文件夹 / … / 当前文件夹，点任意一层返回 */}
           <nav aria-label="文件夹路径" className="flex min-w-0 flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
             {group && <span data-no-i18n className="truncate">{group.name}</span>}
@@ -282,6 +313,7 @@ export default function FolderCard({
                 : '进入编辑模式后可往里添加子文件夹或链接。'}
             </p>
           )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
