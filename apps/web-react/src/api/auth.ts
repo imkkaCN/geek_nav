@@ -1,6 +1,7 @@
 import { API_BASE, apiFetch, jsonBody, ApiError } from './client'
 import type { AuthProviders, AuthUser } from './types'
 import { showAuthTransition } from '@/stores/transition'
+import { withFriendlyPasskeyError, type PasskeyAction } from '@/lib/passkey-error'
 
 /**
  * 只有 401 才是「未登录」；网络抖动/502/容器重启等瞬时失败必须抛错，
@@ -46,6 +47,13 @@ export async function loginByEmailCode(email: string, code: string): Promise<Aut
   })
   return user
 }
+/** 本地账号绑定/换绑邮箱：验证码确认（先 sendEmailCode 发到新邮箱） */
+export async function bindEmail(email: string, code: string): Promise<AuthUser> {
+  const { user } = await apiFetch<{ user: AuthUser }>('/auth/email/bind', {
+    method: 'POST', ...jsonBody({ email, code }),
+  })
+  return user
+}
 /** 忘记密码（本地登录）：邮箱验证码重置，成功后用新密码登录（不自动建会话） */
 export async function resetPasswordByEmailCode(
   email: string, code: string, password: string, confirmPassword: string,
@@ -71,20 +79,6 @@ export async function loginByPassword(email: string, password: string): Promise<
 }
 export function googleLoginUrl(): string { return `${API_BASE}/auth/google` }
 export function githubLoginUrl(): string { return `${API_BASE}/auth/github` }
-/** 点登录入口：配置了 OIDC 就经全屏过渡直跳 IdP（忘记密码在 IdP 页），
- *  返回 true；未配置返回 false，调用方再打开本地登录卡。 */
-export async function startLogin(redirect?: string): Promise<boolean> {
-  const providers = readProvidersCache() ?? await fetchProviders()
-  if (!providers?.oidc?.configured) return false
-  const back = redirect && redirect !== '/login'
-    ? redirect
-    : `${window.location.pathname}${window.location.search}`
-  showAuthTransition('正在跳转登录…')
-  window.setTimeout(() => {
-    window.location.assign(oidcLoginUrl(back === '/login' ? '/' : back))
-  }, 180)
-  return true
-}
 export function oidcLoginUrl(redirect?: string, stepUp = false, forgotPassword = false): string {
   const params = new URLSearchParams()
   if (redirect) params.set('redirect', redirect)
@@ -98,11 +92,11 @@ export function oidcLoginUrl(redirect?: string, stepUp = false, forgotPassword =
 }
 
 /** Passkey（WebAuthn）：访客创建即自动建号登录；已登录绑定新设备 */
-export async function passkeyRegister(): Promise<AuthUser> {
+export async function passkeyRegister(action: Extract<PasskeyAction, 'register' | 'bind'> = 'register'): Promise<AuthUser> {
   const { startRegistration } = await import('@simplewebauthn/browser')
   const options = await apiFetch<Parameters<typeof startRegistration>[0]['optionsJSON']>(
     '/auth/passkey/register/options', { method: 'POST', ...jsonBody({}) })
-  const response = await startRegistration({ optionsJSON: options })
+  const response = await withFriendlyPasskeyError(action, () => startRegistration({ optionsJSON: options }))
   const { user } = await apiFetch<{ user: AuthUser }>('/auth/passkey/register/verify', {
     method: 'POST', ...jsonBody({ response }),
   })
@@ -112,7 +106,7 @@ export async function passkeyLogin(): Promise<AuthUser> {
   const { startAuthentication } = await import('@simplewebauthn/browser')
   const options = await apiFetch<Parameters<typeof startAuthentication>[0]['optionsJSON']>(
     '/auth/passkey/login/options', { method: 'POST', ...jsonBody({}) })
-  const response = await startAuthentication({ optionsJSON: options })
+  const response = await withFriendlyPasskeyError('login', () => startAuthentication({ optionsJSON: options }))
   const { user } = await apiFetch<{ user: AuthUser }>('/auth/passkey/login/verify', {
     method: 'POST', ...jsonBody({ response }),
   })

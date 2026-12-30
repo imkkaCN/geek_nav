@@ -2,6 +2,34 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.6.0] - 2026-12-30
+
+### 新增
+- UI v2 全面改版：首页从落地页改成工具台，一行问候（时间/天气/一言）、玻璃搜索居中、置顶/最近/最常合并一行；文件夹四档布局（宽松/紧凑/列表/文件夹），彩色图标，文件夹从卡片放大打开。
+- 液态玻璃：搜索、菜单、弹框、设置等关键面折射玻璃效果，卡片弱玻璃，深浅主题适配；设置里可一键关闭（关后全站实底、无模糊）；Safari/Firefox 自动降级手搓玻璃。顶栏菜单/分段控件/个人中心菜单支持按压拖动气泡。
+- 首次功能引导：13 步聚焦高亮走完全站功能，无数据/未登录页面用前端演示数据，不写库。
+- 壁纸：极光/复古像素（8 色）/流光/波浪/山峦/晚霞/海洋/网格/纯色（色板+色盘）/自定义上传，访客上传只存本浏览器，登录后同步；卡片半透模糊适配壁纸。
+- 模式预设：纯享导航 / 导航+内容 / 全功能一键切换功能菜单；搜索可隐藏，菜单栏可自动隐藏（内容同步移动无空白）。
+- 登录配置后台化：统一账号（OIDC）/Google/GitHub/SMTP/Resend/开放注册全部在管理后台配置，密钥加密存储只回掩码，环境变量可选覆盖锁定；登录改弹框选方式（不再直跳统一账号），显示名称可自定义；零配置单容器部署不变，文档只留最简 Compose。
+- 管理员区拆分：站点设置/登录配置/邮件配置/用户管理/操作审计五页，排版统一。
+- PWA：可安装到桌面/主屏，设置里有安装入口，iOS 给添加到主屏幕引导；离线只缓存静态壳，API 不缓存。
+- 待办到期通知：可选到期时/提前 10 分钟/1 小时/1 天提醒，经告警通道发送，只发一次。
+- 证书有效期检查：HTTP/SSL 服务显示 SSL 剩余天数（裸域名跳转 HTTPS 也读），一天查一次，快过期变色并告警；状态页同步显示。
+- 搜索支持搜文件夹；知识库编辑器粘贴/拖拽图片自动上传插入；分类下拉选历史、标签回车成芯片。
+- 账号安全：本地账号可绑定/换绑邮箱（验证码）；唯一登录方式的 Passkey 禁止删除；Passkey 报错中文提示；登录限流提示剩余尝试次数。
+- 复制按钮动画反馈（不再弹提示框）；全局细滚动条；提示框顶部居中；监控数据保留改时间轴图示；语言跟随系统修复、9 语言文案补齐。
+
+### English
+- UI v2 redesign: tool-style home, one-line greeting, glass search, four folder layouts (Relaxed/Compact/List/Folders), colorful icons.
+- Liquid glass on key surfaces with a settings toggle; Safari/Firefox auto-fallback; press-drag bubbles on menus and segmented controls.
+- First-visit 13-step guided tour with front-end demo data.
+- Wallpapers: aurora, retro pixels (8 colors), rays, waves, peaks, sunset, ocean, grid, solid color picker, custom upload (guests keep it in-browser).
+- Mode presets (Nav only / Nav + content / Full), hideable search, auto-hide menu bar.
+- Login config in admin panel: OIDC/Google/GitHub/SMTP/Resend/registration, encrypted secrets, env override optional; login modal lets users pick a method.
+- Admin split into Site/Login/Mail/Users/Audit pages. PWA install support with iOS home-screen guide.
+- Todo due reminders via alert channels; SSL certificate expiry display with daily checks and alerts.
+- Folder search, paste/drag images into knowledge base, category/tag pickers, email binding, sole-Passkey delete protection, login rate-limit hints.
+
 ## [0.5.0] - 2026-12-28
 
 ### 新增

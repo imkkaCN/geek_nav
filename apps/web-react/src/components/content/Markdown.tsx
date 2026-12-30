@@ -1,15 +1,13 @@
 'use client'
 // Markdown 渲染：react-markdown + remark-gfm（表格/任务列表）+ rehype-sanitize（防 XSS，原始 HTML 一律消毒）
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeSanitize from 'rehype-sanitize'
-import { Check, Copy } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/common/CopyButton'
 import { cn } from '@/lib/utils'
 
 function CodeBlock({ children }: { children?: ReactNode }) {
-  const [copied, setCopied] = useState(false)
   const text = String(
     (children as any)?.props?.children ?? '',
   ).replace(/\n$/, '')
@@ -19,14 +17,9 @@ function CodeBlock({ children }: { children?: ReactNode }) {
         {children}
       </pre>
       {text && (
-        <Button type="button" variant="outline" size="sm" aria-label="复制代码"
-          className="absolute top-2 right-2 h-7 bg-surface px-2 text-[12px] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
-          onClick={async () => {
-            try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* 忽略 */ }
-          }}>
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? '已复制' : '复制'}
-        </Button>
+        <CopyButton variant="outline" size="sm" aria-label="复制代码" label="复制" text={text}
+          fallbackTitle="复制代码"
+          className="absolute top-2 right-2 h-7 bg-surface px-2 text-[12px] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100" />
       )}
     </div>
   )

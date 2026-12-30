@@ -25,9 +25,12 @@ export function analyticsConfig(env: NodeJS.ProcessEnv = process.env): Analytics
 }
 
 /** script-src 只放行同源（首帧主题脚本已抽外部文件 /theme-init.js，无需 inline hash）。 */
-export function buildCsp(env: NodeJS.ProcessEnv = process.env): string {
+export function buildCsp(env: NodeJS.ProcessEnv = process.env, extraOrigins: string[] = []): string {
   const analytics = analyticsConfig(env);
-  const extra = analytics ? ` ${analytics.origin}` : '';
+  // 动态放行：后台改的 OIDC Issuer 等 origin 保存后即时重建（main.ts 每请求算）
+  const origins = [...(analytics ? [analytics.origin] : []),
+    ...extraOrigins.filter((o) => /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(o))];
+  const extra = origins.length ? ` ${[...new Set(origins)].join(' ')}` : '';
   return [
     "default-src 'self'",
     `script-src 'self'${extra}`,

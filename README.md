@@ -56,10 +56,25 @@ sh install.sh
 
 ### Docker Compose
 
+把下面内容存为 `compose.yml`，直接复制就能用（零环境变量）：
+
+```yaml
+services:
+  geeknav:
+    image: ghcr.io/imkkacn/geek_nav:latest
+    container_name: geeknav
+    restart: unless-stopped
+    ports:
+      - "2027:2027"
+    volumes:
+      - geeknav-data:/data
+volumes:
+  geeknav-data:
+```
+
 ```bash
-mkdir -p geeknav && cd geeknav
-curl -fsSLO https://raw.githubusercontent.com/imkkaCN/geek_nav/main/compose.yml
 docker compose up -d
+docker compose logs geeknav | grep 默认管理员
 ```
 
 ### docker run 单容器
@@ -72,17 +87,11 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ## 🔐 鉴权
 
-- 默认本地登录：邮箱密码 / 邮箱验证码（SMTP 或 Resend）/ Google / GitHub / Passkey，首次登录自动建号
-- 外接 OIDC 单点登录（如 Logto）：四项齐全才启用，启用后点登录直跳 IdP，不再显示本地登录卡
+- 点登录先弹选择框：统一账号（OIDC）/ 本站邮箱密码或验证码 / Google / GitHub / Passkey，首次登录自动建号，不直接跳转
+- 统一账号、Google/GitHub、发信（SMTP/Resend）、开放注册都在 **管理后台 → 站点设置** 里填，保存即生效，不用改环境变量；回调地址后台自动拼好，复制到身份服务登记即可
+- 首个管理员自动生成并打印到日志（也可用 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 指定）
 
-| 参数 | 说明 |
-| --- | --- |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 首个管理员；不配自动生成并打印到日志 |
-| `OIDC_ISSUER` | IdP issuer，如 `https://auth.example.com/oidc` |
-| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | OIDC 客户端凭据 |
-| `OIDC_REDIRECT_URI` | 回调 `https://你的域名/api/auth/oidc/callback`，需在 IdP 登记 |
-
-其余登录与全部参数见[部署文档](docs/deployment.md)。
+详见[部署文档](docs/deployment.md)。
 
 ## 🤖 AI 集成
 

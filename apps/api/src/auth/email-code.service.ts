@@ -37,12 +37,19 @@ export class EmailCodeService {
       const missing = [...this.mailer.missing(), ...(this.cfg.get<string>('EMAIL_CODE_SECRET') ? [] : ['EMAIL_CODE_SECRET'])];
       throw notConfigured('EMAIL_NOT_CONFIGURED', `邮箱验证码未配置（缺 ${missing.join('/')}）`);
     }
-    if (await this.redis.get(`email-code:cooldown:${email}`))
-      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'EMAIL_CODE_COOLDOWN', '发送太频繁，请 60 秒后再试');
-    const perEmail = await this.redis.incrWindow(`rl:email-code:${email}`, 3600);
-    const perIp = await this.redis.incrWindow(`rl:email-code-ip:${ip}`, 3600);
-    if (perEmail > 5 || perIp > 20)
-      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'EMAIL_CODE_RATE_LIMITED', '验证码发送次数超限，请稍后再试');
+    if (await this.redis.get(`email-code:cooldown:${email}`)) {
+      const wait = Math.max(1, await this.redis.ttlSec(`email-code:cooldown:${email}`));
+      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'EMAIL_CODE_COOLDOWN',
+        `发送太频繁，请 ${wait} 秒后再试`, { remainingAttempts: 0, retryAfterSec: wait });
+    }
+    const perEmail = await this.redis.incrWindowTtl(`rl:email-code:${email}`, 3600);
+    const perIp = await this.redis.incrWindowTtl(`rl:email-code-ip:${ip}`, 3600);
+    if (perEmail.count > 5 || perIp.count > 20) {
+      const wait = Math.max(perEmail.count > 5 ? perEmail.ttlSec : 0, perIp.count > 20 ? perIp.ttlSec : 0);
+      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'EMAIL_CODE_RATE_LIMITED',
+        `验证码发送次数超限，请 ${Math.max(1, Math.ceil(wait / 60))} 分钟后再试`,
+        { remainingAttempts: 0, retryAfterSec: wait });
+    }
 
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const record = JSON.stringify({ hash: this.hash(email, code), attempts: 0, expiresAt: Date.now() + EMAIL_CODE_TTL_SEC * 1000 });
@@ -74,15 +81,21 @@ export class EmailCodeService {
     }
     if (rec.attempts >= EMAIL_CODE_MAX_ATTEMPTS) {
       await this.redis.del(this.key(email));
-      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'EMAIL_CODE_TOO_MANY_ATTEMPTS', '尝试次数过多，请重新发送验证码');
+      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'EMAIL_CODE_TOO_MANY_ATTEMPTS',
+        '尝试次数已用完，请重新发送验证码', { remainingAttempts: 0 });
     }
     const expected = Buffer.from(rec.hash, 'hex');
     const actual = Buffer.from(this.hash(email, code), 'hex');
     if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
       rec.attempts += 1;
+      const left = EMAIL_CODE_MAX_ATTEMPTS - rec.attempts;
       const remain = Math.max(1, Math.ceil((rec.expiresAt - Date.now()) / 1000));
       await this.redis.set(this.key(email), JSON.stringify(rec), remain);
-      throw apiError(HttpStatus.BAD_REQUEST, 'EMAIL_CODE_INVALID', '验证码不正确或已过期');
+      if (left <= 0)
+        throw apiError(HttpStatus.BAD_REQUEST, 'EMAIL_CODE_INVALID',
+          '验证码不正确，尝试次数已用完，请重新发送验证码', { remainingAttempts: 0 });
+      throw apiError(HttpStatus.BAD_REQUEST, 'EMAIL_CODE_INVALID',
+        `验证码不正确，还可尝试 ${left} 次`, { remainingAttempts: left });
     }
     await this.redis.del(this.key(email));
   }

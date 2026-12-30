@@ -8,6 +8,7 @@ import { nezhaApi, type AlertBinding, type ServiceMonitor } from '@/api/nezha'
 import { opsApi, type RetentionUsage } from '@/api/ops'
 import { Button } from '@/components/ui/button'
 import { Hint } from '@/components/common/hint'
+import { CopyButton } from '@/components/common/CopyButton'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -21,6 +22,7 @@ import { toast } from '@/components/common/toast'
 import { errMsg } from '@/utils/permissions'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/i18n'
+import { ArrowRight, ArrowDown, Trash2 } from 'lucide-react'
 
 const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString(intlLocale(), { hour12: false })
@@ -181,11 +183,7 @@ export function ServicePanel() {
               <>
                 <span className="flex-1" />
                 <Button type="button" variant="outline" onClick={() => setEmbedOpen(false)}>关闭</Button>
-                <Button type="button" onClick={() => {
-                  void navigator.clipboard.writeText(snippet)
-                    .then(() => toast('嵌入代码已复制'))
-                    .catch(() => toast('复制失败，请手动选中复制', 'error'))
-                }}>复制代码</Button>
+                <CopyButton text={snippet} label="复制代码" fallbackTitle="复制博客嵌入代码" />
               </>
             )}>
             <p className="text-[13px] leading-[1.65] text-muted-foreground">
@@ -295,13 +293,27 @@ export function ServicePanel() {
                       onClick={() => setBellTarget(s)} />
                   </div>
                   <Signal s={s} />
-                  {(s.lastMessage || s.sslExpiresAt) && (
-                    <Hint label={s.lastMessage || undefined}>
-                      <p className="truncate text-[12.5px] text-muted-foreground">
-                        {s.lastMessage || ''}{s.sslExpiresAt ? ` · ${fmtDateTime(s.sslExpiresAt)}` : ''}
+                  {(s.lastMessage || s.sslExpiresAt) && (() => {
+                    // https（含 http 跳 https）证书剩余天数：后端 sslDaysLeft 优先，旧数据按到期日现算
+                    const days = s.type === 'ssl' ? null
+                      : s.sslDaysLeft ?? (s.sslExpiresAt
+                        ? Math.floor((new Date(s.sslExpiresAt).getTime() - Date.now()) / 86400000) : null)
+                    const sslCls = days == null ? '' : days <= 7 ? 'text-bad' : days <= 30 ? 'text-warn' : 'text-muted-foreground'
+                    return (
+                      <p className="flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
+                        <Hint label={s.lastMessage || undefined}>
+                          <span className="min-w-0 truncate">{s.lastMessage || ''}</span>
+                        </Hint>
+                        {days != null && (
+                          <Hint label={s.sslExpiresAt ? `SSL 证书到期 ${fmtDateTime(s.sslExpiresAt)}` : undefined}>
+                            <span className={cn('ml-auto shrink-0 whitespace-nowrap tabular-nums', sslCls)}>
+                              {days >= 0 ? `SSL 证书剩余 ${days} 天` : `SSL 证书已过期 ${-days} 天`}
+                            </span>
+                          </Hint>
+                        )}
                       </p>
-                    </Hint>
-                  )}
+                    )
+                  })()}
                   <div className="mt-auto flex items-center gap-1.5 pt-1">
                     <Button size="sm" variant="outline" className="flex-1" disabled={busyId === s.id}
                       onClick={() => void check(s)}>
@@ -389,7 +401,7 @@ export function AlertPanel({ scope }: { scope: 'server' | 'service' }) {
   )
 
   return (
-    <section className="nav-card-surface mt-4 min-w-0 px-4 py-3.5">
+    <section className={isServer ? 'min-w-0' : 'mt-4 min-w-0 border-t border-border pt-4'}>
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="flex-1 text-[15px] font-semibold">{isServer ? '服务器告警（全局）' : '服务告警（全局）'}</h2>
         <Label className="font-normal flex cursor-pointer items-center gap-2 text-[13.5px]">
@@ -398,7 +410,7 @@ export function AlertPanel({ scope }: { scope: 'server' | 'service' }) {
             onCheckedChange={(v) => setCfg({ ...cfg, ...(isServer ? { serverGlobalEnabled: v } : { serviceGlobalEnabled: v }) })} />
           {(isServer ? cfg.serverGlobalEnabled : cfg.serviceGlobalEnabled) ? '已开启' : '已关闭'}
         </Label>
-        <Link to="/profile#alert-channels" className="inline-flex min-h-9 items-center px-0.5 text-[13.5px] text-primary">
+        <Link to="/profile#alert-channels" onClick={() => window.scrollTo({ top: 0 })} className="inline-flex min-h-9 items-center px-0.5 text-[13.5px] text-primary">
           管理通知通道 →
         </Link>
       </div>
@@ -491,21 +503,65 @@ export function RetentionPanel({ embedded = false }: { embedded?: boolean } = {}
     } catch (err) { toast(errMsg(err), 'error') } finally { setSaving(false) }
   }
 
-  const field = (label: string, key: 'rawDays' | 'm5Days' | 'h1Days') => (
-    <Label className="font-normal inline-flex items-center gap-1.5 text-[13.5px] whitespace-nowrap text-muted-foreground">
-      {label}
-      <Input type="number" min={limits[key][0]} max={limits[key][1]} aria-label={`${label}保留天数`}
-        value={cfg[key]} onChange={(e) => setCfg({ ...cfg, [key]: Number(e.target.value) })}
-        className="h-[38px] w-[76px] flex-none text-center max-sm:w-[68px]" />
-      天
-    </Label>
+  /* 三档时间轴：越久越粗。圆点密度示意数据精细度 */
+  const stages = [
+    {
+      key: 'rawDays' as const, usageKey: 'raw', when: '最近', title: '精细数据',
+      range: `最近 ${cfg.rawDays} 天`, desc: '每个采样点都留着，看曲线最细。', dots: 24,
+    },
+    {
+      key: 'm5Days' as const, usageKey: 'm5', when: '之后', title: '5 分钟一个点',
+      range: `${cfg.rawDays} 天前 ~ ${cfg.m5Days} 天前`, desc: '自动压缩成 5 分钟平均值，省空间。', dots: 10,
+    },
+    {
+      key: 'h1Days' as const, usageKey: 'h1', when: '更久', title: '1 小时一个点',
+      range: `${cfg.m5Days} 天前 ~ ${cfg.h1Days} 天前`, desc: '再压缩成 1 小时平均值，只看长期趋势。', dots: 4,
+    },
+  ]
+  const stageCard = (s: (typeof stages)[number]) => {
+    const u = usage?.tables.find((t) => t.key === s.usageKey)
+    return (
+      <div key={s.key} className="min-w-0 flex-1 rounded-md border border-border bg-surface/60 p-3.5">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-muted-foreground">{s.when}</span>
+          <span className="flex items-center gap-[3px]" aria-hidden>
+            {Array.from({ length: s.dots }).map((_, i) => (
+              <span key={i} className="size-[5px] rounded-full bg-foreground/70" />
+            ))}
+          </span>
+        </div>
+        <div className="text-[15px] font-semibold">{s.title}</div>
+        <div className="mt-0.5 text-[12.5px] font-medium text-muted-foreground">{s.range}</div>
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">{s.desc}</p>
+        <Label className="mt-3 flex items-center gap-1.5 text-[13px] font-normal text-muted-foreground">
+          保留到
+          <Input type="number" min={limits[s.key][0]} max={limits[s.key][1]} aria-label={`${s.title}保留天数`}
+            value={cfg[s.key]} onChange={(e) => setCfg({ ...cfg, [s.key]: Number(e.target.value) })}
+            className="h-[36px] w-[72px] flex-none text-center" />
+          天前
+        </Label>
+        {u && (
+          <div className="mt-2.5 border-t border-border pt-2 text-[12.5px] text-muted-foreground">
+            现在占 <b className="text-foreground">{fmtBytes(u.bytesEst)}</b>
+            <span className="ml-1.5">（{u.rows.toLocaleString()} 行）</span>
+          </div>
+        )}
+      </div>
+    )
+  }
+  const arrow = (
+    <div className="flex flex-none flex-col items-center justify-center gap-0.5 px-0.5 text-muted-foreground max-sm:py-1" aria-hidden>
+      <ArrowRight className="size-4 max-sm:hidden" />
+      <ArrowDown className="size-4 sm:hidden" />
+      <span className="whitespace-nowrap text-[11px] max-sm:hidden">到期压缩</span>
+    </div>
   )
 
   return (
     <section className="min-w-0">
       {!embedded && <h2 className="mb-1 text-[15px] font-semibold">监控数据保留</h2>}
-      <p className="mb-2.5 text-[13.5px] text-muted-foreground">
-        监控数据不会永远存：原始指标到期先聚合成 5 分钟、再聚合成 1 小时，超期自动清理（每 10 分钟一轮）。
+      <p className="mb-3 text-[13.5px] leading-relaxed text-muted-foreground">
+        数据越久存得越粗：最近的看得细，久远的只留趋势，这样能存很久又不占地方。
       </p>
       {loading
         ? <p className="text-[13.5px] text-muted-foreground">加载中…</p>
@@ -513,27 +569,26 @@ export function RetentionPanel({ embedded = false }: { embedded?: boolean } = {}
           ? <p className="text-[13.5px] text-bad">{loadError}{' '}
               <Button variant="link" size="sm" className="h-auto px-1" onClick={load}>重试</Button>
             </p>
-          : <>
-            <form noValidate onSubmit={save} className="mb-2 flex flex-row flex-wrap items-center gap-x-3.5 gap-y-2">
-              {field('原始指标', 'rawDays')}
-              {field('5 分钟聚合', 'm5Days')}
-              {field('1 小时聚合', 'h1Days')}
-              <Button type="submit" disabled={saving}>
-                {saving && <Spinner />}{saving ? '保存中…' : '保存保留期'}
+          : <form noValidate onSubmit={save}>
+            <div className="flex items-stretch max-sm:flex-col">
+              {stageCard(stages[0])}{arrow}{stageCard(stages[1])}{arrow}{stageCard(stages[2])}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                <Trash2 className="size-3.5" aria-hidden />
+                超过 {cfg.h1Days} 天的数据自动删除（每 10 分钟清理一轮）
+              </span>
+              {usage && (
+                <span className="text-[12.5px] text-muted-foreground">
+                  你的 {usage.serverCount} 台服务器合计约{' '}
+                  <b className="text-foreground">{fmtBytes(usage.totalBytesEst)}</b>（估算）
+                </span>
+              )}
+              <Button type="submit" disabled={saving} className="ml-auto max-sm:ml-0">
+                {saving && <Spinner />}{saving ? '保存中…' : '保存'}
               </Button>
-            </form>
-            {usage && (
-              <p className="text-[13.5px] leading-[1.7] text-muted-foreground">
-                当前占用（估算，只算你的 {usage.serverCount} 台服务器）：
-                {usage.tables.map((t) => (
-                  <span key={t.key} className="mr-3 inline-block whitespace-nowrap">
-                    {t.label} {t.rows.toLocaleString()} 行 · 约 {fmtBytes(t.bytesEst)}
-                  </span>
-                ))}
-                <b className="whitespace-nowrap text-foreground">合计约 {fmtBytes(usage.totalBytesEst)}</b>
-              </p>
-            )}
-          </>}
+            </div>
+          </form>}
     </section>
   )
 }

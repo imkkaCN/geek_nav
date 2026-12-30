@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { intlLocale } from '@/utils/datetime'
 import { useParams } from 'react-router'
 import { motion } from 'motion/react'
-import { Activity, CheckCircle2, AlertTriangle, XCircle, HelpCircle, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { apiFetch } from '@/api/client'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -31,12 +31,6 @@ const barCls = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', unknown: 'bg-unkno
 const textCls = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', unknown: 'text-muted-foreground' } as const
 const gradeLabel = { ok: '正常', warn: '缓慢', bad: '不可用', unknown: '未检查' } as const
 
-const overallMeta = {
-  up: { Icon: CheckCircle2, cls: 'text-ok' },
-  partial: { Icon: AlertTriangle, cls: 'text-warn' },
-  down: { Icon: XCircle, cls: 'text-bad' },
-  unknown: { Icon: HelpCircle, cls: 'text-muted-foreground' },
-} as const
 
 export default function StatusPage() {
   const { slug } = useParams()
@@ -53,7 +47,6 @@ export default function StatusPage() {
     return () => window.clearInterval(id)
   }, [load])
 
-  const meta = data ? overallMeta[data.overall] : overallMeta.unknown
   // 分组：按后端排序（sortOrder）首次出现顺序；未分组排最后，全部未分组时不显示标题
   const groups: Array<{ name: string | null; services: PublicService[] }> = []
   for (const s of data?.services ?? []) {
@@ -65,10 +58,26 @@ export default function StatusPage() {
   groups.sort((a, b) => (a.name == null ? 1 : 0) - (b.name == null ? 1 : 0))
   const showGroupTitles = groups.some((g) => g.name != null)
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[880px] flex-col px-5 pt-10 pb-6 max-md:px-3.5 max-md:pt-6">
-      <h1 className="flex w-full items-center gap-2.5 text-[22px] leading-none font-bold">
-        <Activity size={22} aria-hidden className="shrink-0" />{data?.owner?.nickname ? `${data.owner.nickname} · 服务状态` : '服务状态'}
-      </h1>
+    <main className="mx-auto flex min-h-dvh w-full max-w-[1220px] flex-col px-5 pt-10 pb-6 max-md:px-3.5 max-md:pt-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2.5 text-[26px] leading-tight font-bold tracking-[-0.01em]">
+            {data?.owner?.nickname ? `${data.owner.nickname} 的服务状态` : '服务状态'}
+          </h1>
+          {data && (
+            <p className="mt-1 text-[13.5px] text-muted-foreground">
+              {data.total > 0 ? `${data.up}/${data.total} 正常 · ` : ''}
+              更新于 {new Date(data.updatedAt).toLocaleTimeString(intlLocale(), { hour12: false })} · 30 秒刷新
+            </p>
+          )}
+        </div>
+        {data && (
+          <span className="inline-flex items-center gap-2 rounded-md bg-foreground px-3.5 py-2 text-[13.5px] font-semibold text-background">
+            <i aria-hidden className={cn('size-2 rounded-full', barCls[data.overall === 'up' ? 'ok' : data.overall === 'partial' ? 'warn' : data.overall === 'down' ? 'bad' : 'unknown'])} />
+            {data.label}
+          </span>
+        )}
+      </header>
       {!data && !error && (
         <div className="mt-5 flex flex-col gap-2.5" aria-label="加载中">
           <Skeleton className="h-[72px] w-full" />
@@ -78,16 +87,6 @@ export default function StatusPage() {
       {error && !data && <p className="mt-5 text-[13.5px] text-bad">{error}</p>}
       {data && (
         <>
-          <Card className="mt-5 flex flex-col items-center gap-2 px-5 py-5 text-center">
-            <meta.Icon size={26} aria-hidden className={cn('shrink-0', meta.cls)} />
-            <div className="flex min-w-0 flex-col items-center">
-              <b className="block text-[17px]">{data.label}</b>
-              <span className="text-[12.5px] text-muted-foreground">
-                {data.total > 0 ? `${data.up}/${data.total} 个服务正常 · ` : ''}
-                更新于 {new Date(data.updatedAt).toLocaleTimeString(intlLocale(), { hour12: false })}
-              </span>
-            </div>
-          </Card>
           {data.services.length === 0 ? (
             <p className="mt-5 text-[13.5px] text-muted-foreground">
               暂无公开服务。登录后在「监控 → 服务监控」编辑服务，开启「公开到状态页」即可展示在这里。
@@ -98,7 +97,7 @@ export default function StatusPage() {
               {showGroupTitles && (
                 <h2 className="mb-2.5 text-[15px] font-semibold">{group.name ?? '未分组'}</h2>
               )}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="flex flex-col gap-2.5">
               {group.services.map((s, i) => {
                 const g = grade(s.status, s.latencyMs)
                 // 每小时一格、共 48 小时：全正常绿、部分失败橙、全失败红、无数据灰
@@ -118,10 +117,16 @@ export default function StatusPage() {
                         ? <img src={s.iconUrl} alt="" className="size-8 shrink-0 rounded-[8px] object-contain"
                             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
                         : <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-surface-2 text-[13px] font-bold">{s.name.slice(0, 1)}</span>}
-                      <b className="min-w-0 flex-1 truncate text-[14.5px]">{s.name}</b>
-                      <span className={cn('flex shrink-0 items-center gap-1.5 text-[13px] font-semibold', textCls[g])}>
-                        <i aria-hidden className={cn('size-2 rounded-full', barCls[g])} />
-                        {gradeLabel[g]}{s.latencyMs != null && s.status === 'up' ? ` · ${s.latencyMs}ms` : ''}
+                      <b className="min-w-0 truncate text-[14.5px]">{s.name}</b>
+                      <Badge variant="outline" className={cn('shrink-0 rounded-md', textCls[g])}>{gradeLabel[g]}</Badge>
+                      {s.sslDaysLeft != null && (
+                        <Badge variant="outline" className={cn('shrink-0 rounded-md', s.sslDaysLeft <= 7 ? 'text-bad' : s.sslDaysLeft <= 30 ? 'text-warn' : 'text-muted-foreground')}>
+                          SSL {s.sslDaysLeft} 天
+                        </Badge>
+                      )}
+                      <span className="ml-auto shrink-0 text-[12.5px] text-muted-foreground max-md:hidden">
+                        {upPct != null ? `可用率 ${upPct}% · ` : ''}{s.latencyMs != null && s.status === 'up' ? `${s.latencyMs}ms · ` : ''}
+                        {s.lastCheckedAt ? `检查于 ${new Date(s.lastCheckedAt).toLocaleTimeString(intlLocale(), { hour12: false })}` : ''}
                       </span>
                     </div>
                     <div className="flex items-end gap-[2px]" aria-label="最近 48 小时状态（每小时一格）">
@@ -144,14 +149,9 @@ export default function StatusPage() {
                     <div className="flex justify-between text-[11px] text-faint">
                       <span>48 小时前</span><span>现在</span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted-foreground md:hidden">
                       {upPct != null && <span>可用率 {upPct}%</span>}
-                      {s.sslDaysLeft != null && (
-                        <Badge variant="secondary"
-                          className={cn('rounded-md', s.sslDaysLeft <= 7 ? 'text-bad' : 'text-ok')}>
-                          证书有效期 {s.sslDaysLeft} 天
-                        </Badge>
-                      )}
+
                       {s.lastCheckedAt && (
                         <span>检查于 {new Date(s.lastCheckedAt).toLocaleTimeString(intlLocale(), { hour12: false })}</span>
                       )}

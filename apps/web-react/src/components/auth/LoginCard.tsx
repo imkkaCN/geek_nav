@@ -1,9 +1,11 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { Fingerprint } from 'lucide-react'
+import { Fingerprint, ShieldCheck } from 'lucide-react'
 import * as authApi from '@/api/auth'
+import { ApiError } from '@/api/client'
 import type { AuthUser } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import { hideAuthTransition, showAuthTransition } from '@/stores/transition'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
@@ -17,26 +19,39 @@ import { Hint } from '@/components/common/hint'
 import { SegControl } from '@/components/common/form'
 
 /**
- * 登录卡片（登录页与顶栏弹窗共用）：先输邮箱，下一步选密码或验证码；另有 Google / GitHub / Passkey。
- * 无账号可走邮箱+密码注册（无 SMTP/OAuth 也能建号）；验证码与 OAuth 未注册自动建号。
- * 配置了 OIDC 单点登录时不显示任何中间卡：打开即经全屏过渡遮罩直跳
- * IdP，忘记密码在 IdP 登录页操作。providers 首帧读缓存，无缓存时
- * 遮罩盖住加载态，确定本地后才淡出露出本地卡片。
- * 本地模式忘记密码走邮箱验证码重置（/auth/password/reset）。
- * initialMode='register' 时直接打开注册表单。
+ * 登录卡片（登录页与顶栏弹窗共用）：让用户选登录方式，不直接跳转。
+ * 配了统一账号登录（OIDC）时主按钮置顶「使用{显示名称}登录」，点了才跳；
+ * 下面「或使用本站账号」邮箱两步（密码/验证码）+ 注册；
+ * Google / GitHub / Passkey 一行小按钮。未配统一登录时邮箱升为主按钮。
+ * 登录方式开关首帧读服务端注入（settings store），点登录零请求零 loading，
+ * 打开后再后台刷新 providers 校准。开放注册关闭时隐藏注册入口。
+ * initialMode='register' 时直接打开注册表单（注册关闭时回登录）。
  */
-export default function LoginCard({ initialMode = 'login', onDone, className = '', redirect }: {
+export default function LoginCard({ initialMode = 'login', onDone, className = '', redirect, hideHeading = false }: {
   initialMode?: 'login' | 'register'
   onDone: () => void
   className?: string
   redirect?: string
+  /** 登录页已有页头标题时隐藏卡内「登录」标题，避免重复 */
+  hideHeading?: boolean
 }) {
   const setUser = useAuthStore((s) => s.setUser)
   const refresh = useAuthStore((s) => s.refresh)
-  // undefined=尚不知道是否 OIDC（无缓存且接口未回），null=接口失败（回退本地卡）
-  const [providers, setProviders] = useState<Awaited<ReturnType<typeof authApi.fetchProviders>> | undefined>(
-    () => authApi.readProvidersCache() ?? undefined)
-  const [view, setView] = useState<'login' | 'register' | 'reset'>(initialMode)
+  // 首帧用服务端注入的公开开关同步渲染（零请求），缓存/providers 接口后台校准
+  const preset = useSettingsStore.getState()
+  const [providers, setProviders] = useState<Awaited<ReturnType<typeof authApi.fetchProviders>>>(
+    () => authApi.readProvidersCache() ?? {
+      password: { configured: true }, username: false,
+      emailCode: { configured: preset.authEmailConfigured },
+      google: { configured: preset.authGoogleConfigured },
+      github: { configured: preset.authGithubConfigured },
+      passkey: { configured: true },
+      oidc: { configured: preset.authOidcConfigured, accountUrl: null, displayName: preset.authOidcName },
+      registerEnabled: preset.registerEnabled,
+    })
+  const registerEnabled = providers?.registerEnabled !== false
+  const [view, setView] = useState<'login' | 'register' | 'reset'>(
+    initialMode === 'register' && preset.registerEnabled ? 'register' : 'login')
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
@@ -59,31 +74,28 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
   const googleConfigured = providers?.google.configured === true
   const githubConfigured = providers?.github?.configured === true
   const oidcConfigured = providers?.oidc?.configured === true
+  const oidcName = providers?.oidc?.displayName?.trim() || preset.authOidcName || '统一账号'
 
   useEffect(() => {
-    // 接口失败且已有缓存时保留缓存卡片，不闪回本地卡
-    void authApi.fetchProviders().then((r) => setProviders((prev) => r ?? prev ?? null))
+    // 后台校准登录方式开关；接口失败保留首帧注入值，不闪变
+    void authApi.fetchProviders().then((r) => { if (r) setProviders(r) })
     return () => window.clearInterval(timer.current)
   }, [])
-
-  // 无缓存加载中：全屏遮罩盖住弹窗/登录页，确定后淡出；关弹窗时撤掉遮罩
-  const providersKnown = providers !== undefined
-  useEffect(() => {
-    if (!providersKnown) showAuthTransition('加载中…')
-    else if (!oidcConfigured) hideAuthTransition()
-  }, [providersKnown, oidcConfigured])
   useEffect(() => () => hideAuthTransition(), [])
 
-  // OIDC：打开即直跳 IdP，不出中间卡（入口处已拦截时这里是兜底，
-  // 如缓存过期/直达 /login）；遮罩盖住跳转，忘记密码在 IdP 页
-  const oidcJumped = useRef(false)
-  useEffect(() => {
-    if (!oidcConfigured || oidcJumped.current) return
-    oidcJumped.current = true
-    void authApi.startLogin(redirect)
-  }, [oidcConfigured, redirect])
-
-  const friendly = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试')
+  // 限流提示：后端带剩余次数/等待秒数时拼成人话（后端 message 已含则不重复）
+  const friendly = (e: unknown) => {
+    if (!(e instanceof Error)) return '操作失败，请重试'
+    if (e instanceof ApiError) {
+      if (e.status === 429 && e.retryAfterSec && !e.message.includes('分钟后再试') && !e.message.includes('秒后再试'))
+        return `操作过于频繁，请 ${Math.max(1, Math.ceil(e.retryAfterSec / 60))} 分钟后再试`
+      if (typeof e.remainingAttempts === 'number' && !e.message.includes('还可尝试') && !e.message.includes('尝试次数已用完'))
+        return e.remainingAttempts > 0
+          ? `${e.message}，还可尝试 ${e.remainingAttempts} 次`
+          : `${e.message}，尝试次数已用完${e.retryAfterSec ? `，请 ${Math.max(1, Math.ceil(e.retryAfterSec / 60))} 分钟后再试` : ''}`
+    }
+    return e.message
+  }
   async function done(user: AuthUser | null) {
     if (user) setUser(user)
     else await refresh()
@@ -162,7 +174,8 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
       }
     } catch (e) {
       const msg = friendly(e)
-      setNotice(msg.includes('NotAllowed') || msg.includes('cancel') ? '已取消 Passkey 验证' : msg)
+      setNotice(/not\s*allowed|timed?\s*out|cancel|abort/i.test(msg) && !msg.includes('已取消或超时')
+        ? 'Passkey 登录已取消或超时，请重试，或用邮箱登录' : msg)
     } finally { setBusy(false) }
   }
 
@@ -207,19 +220,19 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
       </span>
     </div>
   )
+  const googleIcon = (
+    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" /><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-3c-1.1.7-2.5 1.2-4 1.2a7.2 7.2 0 0 1-6.8-5H1.2v3.1A12 12 0 0 0 12 24Z" /><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1Z" /><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2A12 12 0 0 0 1.2 6.6l4 3.1c1-3 3.7-5 6.8-5Z" /></svg>
+  )
   const googleBtn = googleConfigured ? (
-    <Button asChild variant="outline" className="w-full">
+    <Button asChild variant="outline" className="min-w-0 flex-1">
       <a href={authApi.googleLoginUrl()} onClick={() => showAuthTransition('正在跳转登录…')}>
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" /><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-3c-1.1.7-2.5 1.2-4 1.2a7.2 7.2 0 0 1-6.8-5H1.2v3.1A12 12 0 0 0 12 24Z" /><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1Z" /><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2A12 12 0 0 0 1.2 6.6l4 3.1c1-3 3.7-5 6.8-5Z" /></svg>
-        使用 Google 登录
+        {googleIcon}Google
       </a>
     </Button>
   ) : (
-    <Hint label="服务端未配置 Google OAuth">
-      <span className="block w-full">
-        <Button variant="outline" className="w-full" disabled>
-          使用 Google 登录（未配置）
-        </Button>
+    <Hint label="服务端未配置 Google 登录（管理后台可配）">
+      <span className="block min-w-0 flex-1">
+        <Button variant="outline" className="w-full" disabled>{googleIcon}Google</Button>
       </span>
     </Hint>
   )
@@ -227,30 +240,18 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.68 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.68.41.36.77 1.05.77 2.12v3.14c0 .3.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
   )
   const githubBtn = githubConfigured ? (
-    <Button asChild variant="outline" className="w-full">
+    <Button asChild variant="outline" className="min-w-0 flex-1">
       <a href={authApi.githubLoginUrl()} onClick={() => showAuthTransition('正在跳转登录…')}>
-        {githubIcon}使用 GitHub 登录
+        {githubIcon}GitHub
       </a>
     </Button>
   ) : (
-    <Hint label="服务端未配置 GitHub OAuth">
-      <span className="block w-full">
-        <Button variant="outline" className="w-full" disabled>
-          {githubIcon}使用 GitHub 登录（未配置）
-        </Button>
+    <Hint label="服务端未配置 GitHub 登录（管理后台可配）">
+      <span className="block min-w-0 flex-1">
+        <Button variant="outline" className="w-full" disabled>{githubIcon}GitHub</Button>
       </span>
     </Hint>
   )
-
-  // 尚不知道是否 OIDC：遮罩已盖住全屏，这里只留占位高度，不闪任何卡片内容
-  if (providers === undefined) {
-    return <section aria-hidden className={`min-h-[320px] px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`} />
-  }
-
-  // OIDC：已在直跳 IdP，只留占位（遮罩盖住），不渲染中间卡
-  if (oidcConfigured) {
-    return <section aria-hidden className={`min-h-[320px] px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`} />
-  }
 
   // 邮箱+密码注册：无 SMTP/OAuth 时的建号入口，成功自动登录
   if (view === 'register') {
@@ -325,28 +326,48 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
 
   return (
     <section className={`flex flex-col gap-3.5 px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`}>
-      <h2 className="text-center text-[22px] font-semibold text-foreground">登录</h2>
-      <p className={`${subCls} text-center`}>登录已有账号，或注册新账号</p>
+      {!hideHeading && <h2 className="text-center text-[22px] font-semibold text-foreground">登录</h2>}
+      <p className={`${subCls} text-center`}>
+        {registerEnabled ? '登录已有账号，或注册新账号' : '登录已有账号'}
+      </p>
       {step === 1 ? (
         <>
+          {oidcConfigured && (
+            <>
+              <Button asChild className="h-11 w-full text-[15px]">
+                <a href={authApi.oidcLoginUrl(redirect)}
+                  onClick={() => showAuthTransition('正在跳转登录…')}>
+                  <ShieldCheck size={18} aria-hidden />使用{oidcName}登录
+                </a>
+              </Button>
+              <p className="-mt-1.5 text-center text-[12.5px] text-faint">
+                跳转{oidcName}，一次登录各站通用
+              </p>
+              {divider('或使用本站账号')}
+            </>
+          )}
           <div className={fieldCls}>
             <Label htmlFor="login-email">邮箱</Label>
-            <Input id="login-email" type="email" autoComplete="email" autoFocus placeholder="you@example.com"
+            <Input id="login-email" type="email" autoComplete="email" autoFocus={!oidcConfigured} placeholder="you@example.com"
               value={email} onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') nextStep() }} />
           </div>
-          <Button className="w-full" disabled={busy} onClick={nextStep}>下一步</Button>
-          <Button variant="outline" className="w-full" disabled={busy}
-            onClick={() => { setRegEmail(email.trim()); setNotice(''); setView('register') }}>
-            还没有账号？注册
-          </Button>
+          <Button variant={oidcConfigured ? 'secondary' : 'default'} className="w-full" disabled={busy} onClick={nextStep}>下一步</Button>
+          {registerEnabled && (
+            <Button variant="outline" className="w-full" disabled={busy}
+              onClick={() => { setRegEmail(email.trim()); setNotice(''); setView('register') }}>
+              还没有账号？注册
+            </Button>
+          )}
           {noticeBlock}
           {divider('或')}
-          {googleBtn}
-          {githubBtn}
-          <Button variant="outline" className="w-full" disabled={busy} onClick={() => void loginByPasskey()}>
-            <Fingerprint size={18} aria-hidden />使用 Passkey 登录
-          </Button>
+          <div className="flex gap-2">
+            {googleBtn}
+            {githubBtn}
+            <Button variant="outline" className="min-w-0 flex-1" disabled={busy} onClick={() => void loginByPasskey()}>
+              <Fingerprint size={17} aria-hidden />Passkey
+            </Button>
+          </div>
         </>
       ) : (
         <>
@@ -380,6 +401,16 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
                   onKeyDown={(e) => { if (e.key === 'Enter') void loginByPassword() }} />
               </div>
               <Button className="w-full" disabled={busy} onClick={() => void loginByPassword()}>登录</Button>
+              {oidcConfigured && (
+                <p className={`${subCls} text-center`}>
+                  用{oidcName}登录的账号，
+                  <a href={authApi.oidcLoginUrl(redirect, false, true)}
+                    onClick={() => showAuthTransition('正在跳转登录…')}
+                    className="font-semibold text-foreground underline underline-offset-4">
+                    去{oidcName}重置密码
+                  </a>
+                </p>
+              )}
             </>
           ) : (
             <>

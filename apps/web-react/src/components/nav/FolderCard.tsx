@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, EyeOff, Folder as FolderIcon, FolderPlus, Link2, Pencil, X } from 'lucide-react'
 import type { NavGroup, NavItem } from '@/api/types'
 import { useSettingsStore } from '@/stores/settings'
@@ -31,6 +31,10 @@ export interface FolderCardProps {
   /** 文件夹视图内新建子文件夹 / 在当前文件夹添加链接（编辑模式） */
   onAddSubfolder?: (folder: NavItem, group?: NavGroup) => void
   onAddLink?: (folder: NavItem, group?: NavGroup) => void
+  /** 挂载即打开弹框并定位到该子文件夹路径（搜索结果打开文件夹用）；undefined 不自动开 */
+  autoOpenPathIds?: string[]
+  /** 弹框关闭后回调（搜索侧卸载临时挂载的 FolderCard） */
+  onDialogClose?: () => void
 }
 
 const badgeBtn = 'size-[22px] bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3'
@@ -39,27 +43,106 @@ export default function FolderCard({
   item, group, editMode = false, manageable = false, dragState = '',
   manageableChildIds = new Set(),
   onEdit, onRemove, onHide, onEditChild, onRemoveChild, onHideChild, onEjectChild,
-  onAddSubfolder, onAddLink,
+  onAddSubfolder, onAddLink, autoOpenPathIds, onDialogClose,
 }: FolderCardProps) {
-  const layout = useSettingsStore((s) => s.layout)
-  const [open, setOpen] = useState(false)
+  const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
+  const [open, setOpen] = useState(!!autoOpenPathIds)
+  // 打开动画 A 重做（iOS 式从卡片放大）：
+  // 根源修复：① 关掉 animate-ui 自带翻转/模糊动画（transition 0），只留这一套 WAAPI，
+  // 不再双动画叠加（旧版打开偏位、关闭先缩回再播退出翻转 = 跳动）；
+  // ② 最终位置按布局尺寸+视口数学计算，不量被初始 transform 污染的 rect；
+  // ③ 缩放下限 0.52 + 内容延迟淡入，缩放中不看拉伸模糊的内容，只看玻璃壳长大。
+  const cardRectRef = useRef<DOMRect | null>(null)
+  const closingRef = useRef(false)
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const freshCardRect = () => {
+    // 搜索临时挂载的隐藏卡与首页真卡同 id：取第一个有尺寸的（真卡），都没有再用记录值
+    for (const el of document.querySelectorAll<HTMLElement>(`[data-card-id="${item.id}"]`)) {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0) return r
+    }
+    return cardRectRef.current
+  }
+  const flipTransform = (el: HTMLElement) => {
+    const c = freshCardRect()
+    if (!c || !c.width) return null
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    if (!w || !h) return null
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    const mobile = window.matchMedia('(max-width: 767px)').matches
+    // 最终中心：PC 居中；手机底部 sheet（bottom:0, left:50%）
+    const fx = vw / 2
+    const fy = mobile ? vh - h / 2 : vh / 2
+    const scale = Math.min(0.9, Math.max(0.52, c.width / w))
+    const dx = (c.left + c.width / 2) - fx
+    const dy = (c.top + c.height / 2) - fy
+    return `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${scale.toFixed(3)})`
+  }
+  const fadeParts = (el: HTMLElement, show: boolean) => {
+    const parts = el.querySelectorAll<HTMLElement>('[data-folder-dialog-body], [data-slot="dialog-close"]')
+    parts.forEach((part) => {
+      part.animate(
+        show
+          ? [{ opacity: 0 }, { opacity: 0, offset: 0.38 }, { opacity: 1 }]
+          : [{ opacity: 1 }, { opacity: 0 }],
+        { duration: show ? 300 : 130, easing: 'ease-out', fill: show ? 'backwards' : 'forwards' },
+      )
+    })
+  }
+  useLayoutEffect(() => {
+    if (!open || reducedMotion()) return
+    const el = document.querySelector<HTMLElement>('[data-folder-dialog]')
+    const from = el && flipTransform(el)
+    if (!el || !from) return
+    el.style.transformOrigin = 'center center'
+    el.style.willChange = 'transform, opacity'
+    fadeParts(el, true)
+    const anim = el.animate([
+      { transform: from, opacity: 0.55 },
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+    ], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
+    anim.finished.catch(() => {}).finally(() => { el.style.willChange = '' })
+    return () => anim.cancel()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  const closeWithFlip = () => {
+    const el = document.querySelector<HTMLElement>('[data-folder-dialog]')
+    const to = el && !reducedMotion() && flipTransform(el)
+    if (!el || !to || closingRef.current) { setOpen(false); setPathIds([]); onDialogClose?.(); return }
+    closingRef.current = true
+    el.style.transformOrigin = 'center center'
+    el.style.willChange = 'transform, opacity'
+    el.style.pointerEvents = 'none'
+    fadeParts(el, false)
+    const anim = el.animate([
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+      { transform: to, opacity: 0 },
+    ], { duration: 220, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' })
+    anim.finished.catch(() => {}).finally(() => {
+      closingRef.current = false
+      setOpen(false); setPathIds([]); onDialogClose?.()
+    })
+  }
   const user = useAuthStore((s) => s.user)
   // 公共资源：普通用户不可改删、只能个人隐藏；管理员可维护也可隐藏自己的视图
   const showHide = editMode && !!user && item.visibility === 'public'
   // 与单链接卡同尺寸：外层尺寸由网格行高决定（GroupSection auto-rows），卡片撑满
   const layoutCls = layout === 'compact'
-    ? 'h-full w-full gap-2.5 p-3'
+    ? 'h-full w-full gap-2.5 p-3 max-sm:px-[7px] max-sm:pt-2 max-sm:pb-2'
     : layout === 'list'
-      ? 'h-full w-full px-4 py-2.5 max-sm:flex-row max-sm:justify-start max-sm:px-3.5 max-sm:text-left'
-      : 'h-full w-full p-[13px] max-sm:px-[7px] max-sm:pt-3 max-sm:pb-2.5'
+      ? 'h-full w-full px-3.5 py-2 max-sm:flex-row max-sm:justify-start max-sm:px-3 max-sm:text-left'
+      : 'h-full w-full p-2 max-sm:px-[7px] max-sm:pt-2.5 max-sm:pb-2.5 max-sm:text-center'
+  // 宽松 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称居中（宽松/紧凑不显示数量，数量只在文件夹视图）；PC 预览撑满卡高
   const previewCls = layout === 'compact'
-    ? 'size-12 rounded-[13px] p-1 max-sm:size-[52px]'
+    ? 'size-14 rounded-[13px] p-1 max-sm:size-[52px]'
     : layout === 'list'
-      ? 'size-14 rounded-[15px] p-[5px] max-sm:size-11'
-      : 'size-14 rounded-[15px] p-[5px] max-sm:size-[60px] max-sm:rounded-2xl'
+      ? 'size-11 rounded-[12px] p-1 max-sm:size-10'
+      : 'size-[68px] rounded-[15px] p-[5px] max-sm:size-[76px] max-sm:gap-1 max-sm:rounded-[18px] max-sm:p-1.5'
 
   // 文件夹视图导航栈（存 id 路径，数据刷新后按 id 重新解析节点，不拿旧对象）
-  const [pathIds, setPathIds] = useState<string[]>([])
+  const [pathIds, setPathIds] = useState<string[]>(autoOpenPathIds ?? [])
   const resolvePath = (): NavItem[] => {
     const nodes: NavItem[] = [item]
     let cur = item
@@ -80,11 +163,11 @@ export default function FolderCard({
   return (
     <div className="h-full min-w-0" data-manageable={manageable ? 1 : 0}>
       <Button type="button" variant="ghost" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
-        onClick={() => { setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
+        onClick={(e) => { cardRectRef.current = e.currentTarget.getBoundingClientRect(); setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
         aria-label={`文件夹 ${item.title}，${totalLinks} 个链接，${totalSubs} 个子文件夹`}
-        className={`nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[11px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
-        {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐 */}
-        <span className={`grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
+        className={`folder-card nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[13px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[translate,transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] ${layout !== 'list' && !editMode ? 'folder-card-bare' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+        {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐；图标默认灰度、hover 恢复彩色 */}
+        <span className={`folder-preview grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
           {previewLinks.length || item.folders.length ? (
             Array.from({ length: 9 }, (_, i) => {
               const c = previewLinks[i]
@@ -99,14 +182,18 @@ export default function FolderCard({
             <span className="col-span-full row-span-full grid place-items-center text-[12.5px] text-faint">空</span>
           )}
         </span>
-        <span className={`flex min-w-0 flex-col gap-0.5 max-sm:w-full max-sm:items-center ${layout === 'list' ? 'max-sm:w-auto max-sm:items-start' : ''}`}>
-          <span className="flex min-w-0 items-center gap-1.5 max-sm:justify-center">
-            <span data-no-i18n className="truncate text-[15px] font-semibold max-sm:max-w-full max-sm:text-[13.5px]">
+        <span className={`flex min-w-0 flex-1 flex-col gap-0.5 max-sm:w-full ${layout === 'list' ? 'max-sm:w-auto' : ''}`}>
+          <span className={`flex w-full min-w-0 items-baseline gap-2 ${layout === 'list' ? '' : 'max-sm:justify-center'}`}>
+            <span data-no-i18n className={`min-w-0 flex-1 truncate font-semibold max-sm:text-[14px] ${layout === 'list' ? 'text-[14.5px]' : 'text-[15px] max-sm:flex-none'}`}>
               {item.title}
             </span>
+            {/* 数量只在列表视图显示；宽松/紧凑只留图标组+名称（文件夹视图的数量在 FolderListView） */}
+            {layout === 'list' && (
+              <span aria-hidden className="shrink-0 text-[13px] text-faint tabular-nums">{totalLinks}</span>
+            )}
           </span>
-          <span data-no-i18n className={`max-w-full truncate text-[13.5px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
-            {item.description || `${totalLinks} 个链接${totalSubs ? ` · ${totalSubs} 个文件夹` : ''}`}
+          <span data-no-i18n className={`max-w-full truncate text-muted-foreground ${layout === 'list' ? 'text-[12.5px]' : 'text-[13px] max-sm:hidden'}`}>
+            {item.description || (totalSubs ? `${totalSubs} 个子文件夹` : '文件夹')}
           </span>
         </span>
         {editMode && (manageable || showHide) && (
@@ -139,9 +226,10 @@ export default function FolderCard({
         )}
       </Button>
 
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPathIds([]) }}>
-        <DialogContent closeOnOutside className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
+      <Dialog open={open} onOpenChange={(o) => { if (o) setOpen(true); else closeWithFlip() }}>
+        <DialogContent closeOnOutside data-folder-dialog transition={{ duration: 0 }} exitTransition={{ duration: 0 }} className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
           aria-label={current.title}>
+          <div data-folder-dialog-body className="grid min-w-0 gap-4">
           {/* 面包屑：分组 / 根文件夹 / … / 当前文件夹，点任意一层返回 */}
           <nav aria-label="文件夹路径" className="flex min-w-0 flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
             {group && <span data-no-i18n className="truncate">{group.name}</span>}
@@ -189,7 +277,7 @@ export default function FolderCard({
                     <Button type="button" variant="ghost" data-subfolder-id={sub.id}
                       aria-label={`子文件夹 ${sub.title}，${subLinks} 个链接`}
                       onClick={() => setPathIds([...path.slice(1).map((n) => n.id), sub.id])}
-                      className="nav-card-surface flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-3 text-center font-normal whitespace-normal text-foreground hover:bg-transparent">
+                      className="nav-card-surface inner-tile flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius)] px-2 py-3 text-center font-normal whitespace-normal text-foreground">
                       <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-muted-foreground"><FolderIcon className="size-5" /></span>
                       <span data-no-i18n className="w-full truncate text-[13.5px] font-medium">{sub.title}</span>
                       <span className="text-[12px] text-faint">
@@ -235,6 +323,7 @@ export default function FolderCard({
                 : '进入编辑模式后可往里添加子文件夹或链接。'}
             </p>
           )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

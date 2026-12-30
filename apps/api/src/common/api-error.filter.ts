@@ -22,9 +22,15 @@ export class ApiErrorFilter implements ExceptionFilter {
     const status = exception instanceof HttpException
       ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const raw = exception instanceof HttpException ? exception.getResponse() : null;
+    const body = (typeof raw === 'object' && raw ? raw : {}) as
+      { message?: string | string[]; code?: string; remainingAttempts?: number; retryAfterSec?: number };
     const message = typeof raw === 'string' ? raw
-      : (raw as { message?: string | string[] })?.message ?? CODE_BY_STATUS[status]?.[1] ?? 'Error';
-    const [code, messageEn] = CODE_BY_STATUS[status] ?? ['ERROR', 'Error'];
-    res.status(status).json({ statusCode: status, code, message, messageEn });
+      : body.message ?? CODE_BY_STATUS[status]?.[1] ?? 'Error';
+    const [fallbackCode, messageEn] = CODE_BY_STATUS[status] ?? ['ERROR', 'Error'];
+    // 业务错误码（如 EMAIL_CODE_COOLDOWN）优先于状态码兜底码；限流字段透传前端拼提示
+    const code = body.code ?? fallbackCode;
+    res.status(status).json({ statusCode: status, code, message, messageEn,
+      ...(typeof body.remainingAttempts === 'number' ? { remainingAttempts: body.remainingAttempts } : {}),
+      ...(typeof body.retryAfterSec === 'number' ? { retryAfterSec: body.retryAfterSec } : {}) });
   }
 }

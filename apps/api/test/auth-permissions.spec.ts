@@ -39,7 +39,7 @@ function fakeRepo(rows: any[] = []) {
 const fakeRedis = () => {
   const m = new Map<string, string>();
   return { get: async (k: string) => m.get(k) ?? null, set: async (k: string, v: string) => { m.set(k, v); },
-    del: async (k: string) => { m.delete(k); }, incrWindow: async () => 1, ping: async () => 'ok' };
+    del: async (k: string) => { m.delete(k); }, incrWindow: async () => 1, incrWindowTtl: async (_k: string, w: number) => ({ count: 1, ttlSec: w }), ttlSec: async () => 0, ping: async () => 'ok' };
 };
 const cfg = { get: () => undefined } as any;
 

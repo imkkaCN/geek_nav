@@ -8,6 +8,7 @@ import { AppModule } from './app.module';
 import { uploadDir } from './common/uploads';
 import { buildCsp, injectAnalytics } from './common/csp';
 import { PersonalService } from './personal/personal.service';
+import { AuthConfigService } from './auth/auth-config.service';
 import { ApiErrorFilter } from './common/api-error.filter';
 
 /**
@@ -16,8 +17,8 @@ import { ApiErrorFilter } from './common/api-error.filter';
  * 终端 WebSocket /api/terminal/ws 同进程 upgrade 透传，无需 nginx 反代。
  * PUBLIC_DIR 不存在时（本地只跑 API 开发）跳过静态，行为与旧版一致。
  */
-// CSP：script-src 同源（首帧脚本为外部文件）；统计 env 配置后动态放行其 origin
-const CSP = buildCsp();
+// CSP：script-src 同源（首帧脚本为外部文件）；统计 env / 后台 OIDC origin 动态放行，
+// 每请求重建，管理员后台改配置后下个请求即生效（见下方中间件）。
 
 // 首帧预置：管理员配置的站名/icon/页脚等随 HTML 一起下发，前端 store 同步读取，
 // 不等 /api/site-meta 返回，避免先闪默认「GeekNav」再跳配置站名。
@@ -25,6 +26,10 @@ const SITE_META_KEYS = [
   'title', 'iconUrl', 'faviconUrl', 'footerName', 'footerIntro', 'footerLinks',
   'footerCopyright', 'hitokotoEnabled', 'hitokotoApi', 'icpBeian', 'policeBeian',
   'heroSubtitle', 'contactEmail', 'contactUrl',
+  // 登录方式公开开关（AuthConfigService.publicConfig 合并注入，首帧零请求；
+  // 只有布尔与显示名称，secret 永不注入）
+  'authOidcConfigured', 'authOidcName', 'authGoogleConfigured',
+  'authGithubConfigured', 'authEmailConfigured', 'registerEnabled',
 ];
 const PAGE_LABELS: Record<string, string> = {
   '/login': '登录', '/docker': 'Docker', '/monitor': '监控', '/prompts': '提示词',
@@ -58,6 +63,8 @@ function renderIndex(template: string, path: string, meta: Record<string, string
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const authConfig = app.get(AuthConfigService);
+  await authConfig.ensureLoaded().catch(() => undefined);
   app.setGlobalPrefix('api');
   // 经 CDN/反向代理回源部署时 TRUST_PROXY=1，否则限流按回源 IP 算（全站一个桶）
   if (process.env.TRUST_PROXY) app.getHttpAdapter().getInstance().set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : process.env.TRUST_PROXY);
@@ -69,7 +76,7 @@ async function bootstrap() {
     // 表现为「登录成功要手动刷新才出现收藏标签」。图标/头像等长缓存接口在
     // handler 里自行 setHeader 覆盖此默认值。
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', CSP);
+    res.setHeader('Content-Security-Policy', buildCsp(process.env, authConfig.cspOrigins()));
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -101,7 +108,8 @@ async function bootstrap() {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       try {
         const { meta } = await app.get(PersonalService).getMeta();
-        res.send(renderIndex(indexTemplate, req.path, meta));
+        await authConfig.ensureLoaded();
+        res.send(renderIndex(indexTemplate, req.path, { ...meta, ...authConfig.publicConfig() }));
       } catch {
         res.send(indexTemplate); // DB 异常不阻塞页面，前端还有本地缓存兜底
       }

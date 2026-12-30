@@ -2,7 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Button/Dialog/Badge/Alert 原语 + 按压/入场动效；
 // 本文件只做 ops 页共享小件，不引入 Cult 展示组件）
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bell, Check, Copy, LayoutGrid, List } from 'lucide-react'
+import { Bell, LayoutGrid, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -14,33 +14,20 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { motion, useReducedMotion } from 'motion/react'
 import { Card } from '@/components/ui/card'
 import { Spinner as UiSpinner } from '@/components/ui/spinner'
 import { Hint } from '@/components/common/hint'
+import { CopyButton } from '@/components/common/CopyButton'
 import { OPS_ENABLE_COMMAND } from '@/api/ops'
-import { toast } from '@/components/common/toast'
 import type { PageView } from '@/stores/settings'
 import { cn } from '@/lib/utils'
 
-/** 卡片/列表切换（shadcn ToggleGroup；选择持久化在 settings store prefs）
- * 滑块不用 animate-ui 的 surface 层（它按帧重绘 x/宽/圆角，切换中间仍闪直角），
- * 改自绘一颗 transform-only 滑块：宽高/圆角恒定（76×28、rounded-md 6px），
- * 只平移 x（0 ↔ 78 = 项宽 76 + gap 2），任何一帧都是完整圆角。
- * 两项等宽 + 字重恒定 semibold，整组宽度不跳；按钮背景全透明，
- * animate-ui surface 读到透明色不绘制，选中底色只由滑块承担。
- * 同心圆角：外框 = 内丸 6 + 边框 1 + 内边距 2 = 9px。 */
+/** 卡片/列表切换：滑块由 ToggleGroup 自绘（可拖动放大吸附），此处只给等宽两项 */
 export function ViewToggle({ value, onChange }: { value: PageView; onChange: (v: PageView) => void }) {
-  const reduce = useReducedMotion()
   return (
     <ToggleGroup type="single" value={value} aria-label="展示方式"
       onValueChange={(v) => { if (v) onChange(v as PageView) }}
       className="relative gap-0.5 rounded-[9px] border border-border bg-surface p-0.5">
-      <motion.span aria-hidden
-        className="pointer-events-none absolute top-0.5 left-0.5 h-7 w-[76px] rounded-md bg-foreground"
-        initial={false}
-        animate={{ x: value === 'list' ? 78 : 0 }}
-        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 42 }} />
       {([
         { v: 'card' as const, label: '卡片', Icon: LayoutGrid },
         { v: 'list' as const, label: '列表', Icon: List },
@@ -119,18 +106,6 @@ export function Spinner() {
 
 /** 写操作/终端被服务端禁用时的开启提示：整段命令 + 一键复制（对齐 Vue OpsEnableHint） */
 export function OpsEnableHint() {
-  const [copied, setCopied] = useState(false)
-  const [manual, setManual] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(OPS_ENABLE_COMMAND)
-      setCopied(true)
-      toast('开启命令已复制')
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setManual(true) // 剪贴板不可用：弹完整命令手动复制，不静默失败
-    }
-  }
   return (
     <div className="mt-1">
       <p>
@@ -143,26 +118,10 @@ export function OpsEnableHint() {
           {OPS_ENABLE_COMMAND}
         </pre>
         <Hint label="复制开启命令">
-          <Button type="button" size="sm" variant="outline" onClick={copy}
-            className="min-h-11 w-full shrink-0 sm:w-auto">
-            {copied ? <Check /> : <Copy />}{copied ? '已复制 ✓' : '复制命令'}
-          </Button>
+          <CopyButton size="sm" variant="outline" text={OPS_ENABLE_COMMAND} label="复制命令"
+            fallbackTitle="手动复制开启命令" className="min-h-11 w-full shrink-0 sm:w-auto" />
         </Hint>
       </div>
-      <Dialog open={manual} onOpenChange={setManual}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>手动复制开启命令</DialogTitle>
-            <DialogDescription>剪贴板不可用，请长按/选中下面整段命令复制。</DialogDescription>
-          </DialogHeader>
-          <pre className="rounded-[10px] border border-border bg-[#0a0b0e] px-3 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-[#d6d6de] select-all [overflow-wrap:anywhere]">
-            {OPS_ENABLE_COMMAND}
-          </pre>
-          <DialogFooter>
-            <Button onClick={() => setManual(false)}>关闭</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

@@ -105,7 +105,7 @@ describe('email code', () => {
     expect(second.user.role).toBe('user');
     expect(auth.providers()).toEqual({
       password: { configured: true }, username: false, emailCode: { configured: true }, google: { configured: false },
-      github: { configured: false }, oidc: { configured: false, accountUrl: null }, passkey: { configured: true },
+      github: { configured: false }, oidc: { configured: false, accountUrl: null, displayName: '统一账号' }, passkey: { configured: true }, registerEnabled: true,
     });
   });
 });

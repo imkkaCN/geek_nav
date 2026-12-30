@@ -70,5 +70,5 @@ export class AuthGuard implements CanActivate {
   }
 }
 export function publicUser(u: User) {
-  return { id: u.id, username: u.username ?? null, email: u.email ?? null, nickname: u.nickname, role: u.role, avatarUrl: u.avatarUrl, bio: u.bio ?? null, lastLoginAt: u.lastLoginAt ?? null, createdAt: u.createdAt };
+  return { id: u.id, username: u.username ?? null, email: u.email ?? null, nickname: u.nickname, role: u.role, avatarUrl: u.avatarUrl, bio: u.bio ?? null, lastLoginAt: u.lastLoginAt ?? null, createdAt: u.createdAt, hasPassword: !!u.passwordHash, hasGoogle: !!u.googleSub, hasGithub: !!u.githubId };
 }

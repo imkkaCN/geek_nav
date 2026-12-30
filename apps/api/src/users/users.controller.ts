@@ -24,7 +24,8 @@ class ProfileDto {
   @IsOptional() @IsString() @MaxLength(255) bio?: string;
 }
 class PasswordDto {
-  @IsString() @Length(1, 72) currentPassword: string;
+  /** 首次设置密码（Passkey/验证码建号无密码）可不填；已有密码时必填校验 */
+  @IsOptional() @IsString() @Length(1, 72) currentPassword?: string;
   @IsString() @Length(8, 72) newPassword: string;
   /** 确认新密码：必填且须与 newPassword 一致 */
   @IsString() @Length(8, 72) confirmPassword: string;
@@ -62,11 +63,10 @@ export class UsersController {
       me.username = username;
     }
     if (dto.email !== undefined) {
+      // 邮箱绑定/换绑必须验证码确认（POST /auth/email/bind），资料接口不许免验改邮箱
       const email = dto.email.trim().toLowerCase() || null;
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('邮箱格式不正确');
-      if (email && email !== me.email &&
-          await this.users.findOne({ where: { email } })) throw new ConflictException('邮箱已注册');
-      me.email = email;
+      if (email !== me.email)
+        throw new BadRequestException('绑定或更换邮箱请在资料页用验证码确认');
     }
     if (!me.username && !me.email) throw new BadRequestException('用户名与邮箱不能同时为空');
     if (dto.nickname !== undefined && dto.nickname.trim() !== me.nickname) this.assertLocalProfileEditable();
@@ -80,8 +80,9 @@ export class UsersController {
   @Post('me/password') @RequireAuth() @HttpCode(200)
   async changePassword(@CurrentUser() me: User, @Body() dto: PasswordDto) {
     if (dto.newPassword !== dto.confirmPassword) throw new BadRequestException('两次输入的新密码不一致');
-    // 双验：scrypt 旧密码也可改密，改后一律 bcrypt
-    if (!me.passwordHash || !(await verifyPassword(dto.currentPassword, me)))
+    // 双验：scrypt 旧密码也可改密，改后一律 bcrypt。
+    // 无密码账号（Passkey 建号等）凭已登录会话首次设置，不要求当前密码。
+    if (me.passwordHash && !(await verifyPassword(dto.currentPassword ?? '', me)))
       throw new BadRequestException('当前密码错误');
     me.passwordHash = await hashPasswordBcrypt(dto.newPassword);
     me.passwordAlgo = 'bcrypt';

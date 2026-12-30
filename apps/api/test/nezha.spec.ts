@@ -5,6 +5,7 @@
  * SSL 到期告警、迁移 SQL 幂等。
  */
 import { createServer, Server as HttpServer } from 'http';
+import { EventEmitter } from 'events';
 import { randomBytes } from 'crypto';
 import { NezhaService } from '../src/nezha/nezha.service';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../src/nezha/nezha.util';
 import { NezhaPhase1735700000000 } from '../src/database/migrations/1735700000000-NezhaPhase';
 import { MonitorAlertScopes1735800000000 } from '../src/database/migrations/1735800000000-MonitorAlertScopes';
+import { SslCheckDaily1738800000000 } from '../src/database/migrations/1738800000000-SslCheckDaily';
 import { fakeCfg, fakeRepo, other, user } from './fake-repo';
 
 const KEY = randomBytes(32).toString('base64');
@@ -181,6 +183,98 @@ describe('nezha 检查与 checker（本地 HTTP 服务）', () => {
 
     const tcpSvc = await svc.createService(user, { name: 'tcp', type: 'tcp', target: '127.0.0.1', port } as any);
     expect((await svc.checkService(user, tcpSvc.id)).lastStatus).toBe('up');
+  });
+
+  it('http 跳 https：读最终站点证书到期日落库并回 sslDaysLeft，到期告警同样生效', async () => {
+    webhookHits = [];
+    const { svc, repos } = setup();
+    await svc.createChannel(user, { name: 'hook', type: 'webhook', url: `http://127.0.0.1:${port}/hook` } as any);
+    const expiry = new Date(Date.now() + 3.5 * 86400000);
+    const certHosts: string[] = [];
+    (svc as any).certExpiry = async (host: string, p: number) => { certHosts.push(`${host}:${p}`); return expiry; };
+    const realFetch = global.fetch;
+    global.fetch = jest.fn(async (url: string) => (String(url).startsWith('http://example.com')
+      ? new Response(null, { status: 301, headers: { location: 'https://example.com/' } })
+      : new Response('ok', { status: 200 }))) as any;
+    try {
+      // 裸域名默认 http，301 跳 https 后应读 example.com:443 的证书
+      const created = await svc.createService(user, { name: 'site', type: 'http', target: 'example.com', intervalSec: 3600 } as any);
+      const checked: any = await svc.checkService(user, created.id);
+      expect(checked.lastStatus).toBe('up');
+      expect(certHosts).toEqual(['example.com:443']);
+      expect(new Date(checked.sslExpiresAt).getTime()).toBe(expiry.getTime());
+      expect(checked.sslDaysLeft).toBe(3);
+      // 24 小时内可用性照常查（仍 up），但不重复读证书、到期日用缓存
+      const again: any = await svc.checkService(user, created.id);
+      expect(again.lastStatus).toBe('up');
+      expect(certHosts).toEqual(['example.com:443']);
+      expect(new Date(again.sslExpiresAt).getTime()).toBe(expiry.getTime());
+      // 超过 24 小时才重读
+      repos.services.rows[0].sslCheckedAt = new Date(Date.now() - 25 * 3600_000);
+      await svc.checkService(user, created.id);
+      expect(certHosts).toEqual(['example.com:443', 'example.com:443']);
+    } finally { global.fetch = realFetch; }
+    await svc.tick(); // http 型剩余 3 天 <= 默认提前 7 天，发 SSL 到期告警
+    expect(webhookHits).toHaveLength(1);
+    expect(webhookHits[0].title).toContain('SSL 证书即将到期：site');
+  });
+
+  it('ssl 型：TLS 连通每次都查，证书到期日 24 小时内用缓存不重读', async () => {
+    const { svc, repos } = setup();
+    const cachedExpiry = new Date(Date.now() + 3.5 * 86400000);
+    const row: any = {
+      id: 77, userId: user.id, name: 'cert', iconUrl: null, type: 'ssl', target: 'example.com', port: 443,
+      intervalSec: 60, enabled: true, isPublic: false, groupName: null, sortOrder: 0,
+      lastStatus: 'unknown', lastLatencyMs: null, lastMessage: null, lastCheckedAt: null,
+      recentChecks: null, hourlyChecks: null, sslExpiresAt: cachedExpiry,
+      sslCheckedAt: new Date(), sslCheckedTarget: 'example.com:443',
+    };
+    repos.services.rows.push(row);
+    const freshExpiry = new Date(Date.now() + 30.5 * 86400000);
+    let connects = 0;
+    let lastSocket: any;
+    (svc as any).tlsSocket = () => {
+      connects++;
+      const socket: any = new EventEmitter();
+      socket.destroy = jest.fn();
+      socket.getPeerCertificate = jest.fn(() => ({ valid_to: freshExpiry.toUTCString() }));
+      lastSocket = socket;
+      queueMicrotask(() => socket.emit('secureConnect'));
+      return socket;
+    };
+
+    const cached: any = await svc.checkService(user, 77);
+    expect(connects).toBe(1); // 可用性（TLS 连通）照常查
+    expect(lastSocket.getPeerCertificate).not.toHaveBeenCalled(); // 证书不重读
+    expect(cached.lastStatus).toBe('up');
+    expect(cached.lastMessage).toContain('证书剩余 3 天');
+    expect(new Date(cached.sslExpiresAt).getTime()).toBe(cachedExpiry.getTime());
+
+    row.sslCheckedAt = new Date(Date.now() - 25 * 3600_000);
+    const refreshed: any = await svc.checkService(user, 77);
+    expect(connects).toBe(2);
+    expect(lastSocket.getPeerCertificate).toHaveBeenCalledTimes(1);
+    expect(refreshed.lastMessage).toContain('证书剩余 30 天');
+    expect(new Date(refreshed.sslExpiresAt).getTime()).toBe(Math.floor(freshExpiry.getTime() / 1000) * 1000); // valid_to 秒级精度
+    expect(Date.now() - new Date(row.sslCheckedAt).getTime()).toBeLessThan(60_000);
+  });
+
+  it('SslCheckDaily migration：幂等加 ssl_checked_at/ssl_checked_target 两列', async () => {
+    for (const existing of [false, true]) {
+      const sql: string[] = [];
+      const runner = {
+        query: async (q: string) => {
+          if (q.includes('information_schema')) return [{ c: existing ? 1 : 0 }];
+          sql.push(q); return [];
+        },
+      };
+      await new SslCheckDaily1738800000000().up(runner as any);
+      expect(sql).toHaveLength(existing ? 0 : 2);
+      if (!existing) {
+        expect(sql.join('\n')).toContain('ssl_checked_at DATETIME(6) NULL');
+        expect(sql.join('\n')).toContain('ssl_checked_target VARCHAR(512) NULL');
+      }
+    }
   });
 
   it('checker：到期检查 + down 告警去重（两轮只发一次 webhook）', async () => {

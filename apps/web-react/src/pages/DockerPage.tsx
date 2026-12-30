@@ -2,11 +2,14 @@
 // base: shadcn/ui + animate-ui motion（Tabs/Button/Badge/Checkbox 原语 + 卡片入场弹簧）
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { openLogin } from '@/stores/login'
 import { motion, useReducedMotion } from 'motion/react'
 import {
   ExternalLink, Info, Pencil, Play, RefreshCw, RotateCw, ScrollText, Square, Terminal as TerminalIcon, Upload,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
+import { demoContainers, demoServers, demoStacks } from '@/api/demo'
 import { useSettingsStore } from '@/stores/settings'
 import { serversApi } from '@/api/servers'
 import {
@@ -55,17 +58,33 @@ interface TabState {
 
 export default function DockerPage() {
   const user = useAuthStore((s) => s.user)
+  const tourDemo = useTourDemo()
   const checked = useAuthStore((s) => s.checked)
   const view = useSettingsStore((s) => s.dockerView)
   const terminalFeature = useSettingsStore((s) => s.features.terminal)
   const updateSettings = useSettingsStore((s) => s.update)
   const reduceMotion = useReducedMotion()
 
-  const [servers, setServers] = useState<ServerDto[]>([])
-  const [serverId, setServerId] = useState<number | null>(null)
+  // 引导访客演示：首帧同步预置演示服务器/容器/栈，不等 fetch、不闪骨架
+  const [guestDemo] = useState(isTourGuestDemo)
+  const demoCache = (): Record<string, TabState> => {
+    const mk = (rows: TabState['rows']): TabState => ({
+      rows, error: '', code: '', configured: true, writeEnabled: false,
+      mock: true, scanNote: '', scanDirs: [], capabilities: null,
+      agentOnline: true, agentDockerWrite: false, agentTerminal: false,
+    })
+    const seeded: Record<string, TabState> = {}
+    for (const s of demoServers) {
+      seeded[`${s.id}:containers`] = mk(demoContainers)
+      seeded[`${s.id}:composeStacks`] = mk(demoStacks)
+    }
+    return seeded
+  }
+  const [servers, setServers] = useState<ServerDto[]>(() => (guestDemo ? demoServers : []))
+  const [serverId, setServerId] = useState<number | null>(() => (guestDemo ? demoServers[0].id : null))
   const [tab, setTab] = useState<Tab>('containers')
-  const [loading, setLoading] = useState(true)
-  const [cache, setCache] = useState<Record<string, TabState>>({})
+  const [loading, setLoading] = useState(!guestDemo)
+  const [cache, setCache] = useState<Record<string, TabState>>(() => (guestDemo ? demoCache() : {}))
   const [tabLoading, setTabLoading] = useState(false)
   const [actionBusyKey, setActionBusyKey] = useState('')
   const busyRef = useRef('')
@@ -149,6 +168,7 @@ export default function DockerPage() {
   // 登录态变化（含首帧）：清缓存重拉
   const userId = user?.id
   useEffect(() => {
+    if (isTourGuestDemo()) return // 演示已预置，访客 fetch 只会清掉它
     let alive = true
     setCache({})
     cacheRef.current = {}
@@ -167,6 +187,51 @@ export default function DockerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId])
 
+  // 引导演示：未登录/无服务器时注入演示服务器与容器/栈，结束恢复真实状态
+  const demoSeeded = useRef(guestDemo)
+  useEffect(() => {
+    if (!tourDemo) {
+      if (demoSeeded.current) {
+        demoSeeded.current = false
+        useTourStore.getState().setDemoActive(false)
+        setServers([]); setServerId(null); setCache({}); cacheRef.current = {}
+        void loadServers(!!useAuthStore.getState().user).then((list) => {
+          if (list.length) setServerId(list[0].id)
+        })
+      }
+      return
+    }
+    if (demoSeeded.current && servers.length && !serverId) {
+      // 登录态异步加载可能把 serverId 清掉，演示期间补回
+      if (!cacheRef.current[`${demoServers[0].id}:containers`]) {
+        const mk2 = (rows: TabState['rows']): TabState => ({
+          rows, error: '', code: '', configured: true, writeEnabled: false,
+          mock: true, scanNote: '', scanDirs: [], capabilities: null, agentOnline: true,
+        })
+        const seeded: Record<string, TabState> = {}
+        for (const sv of demoServers) {
+          seeded[`${sv.id}:containers`] = mk2(demoContainers)
+          seeded[`${sv.id}:composeStacks`] = mk2(demoStacks)
+        }
+        setCache(seeded); cacheRef.current = seeded
+      }
+      setServerId(demoServers[0].id)
+      return
+    }
+    // 访客不等 loading 立即预置；已登录仍等真实列表确认为空才注入
+    if ((!user ? true : !loading) && !servers.length && !demoSeeded.current) {
+      demoSeeded.current = true
+      const seeded = demoCache()
+      setServers(demoServers)
+      setCache(seeded); cacheRef.current = seeded
+      setServerId(demoServers[0].id)
+      setLoading(false)
+      useTourStore.getState().setDemoActive(true)
+    }
+    if (demoSeeded.current) useTourStore.getState().setDemoActive(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourDemo, loading, servers.length, serverId])
+
   // 切服务器/页签：走缓存，未命中才拉；同时预加载另一页签供概览数字
   useEffect(() => {
     if (!serverId) return
@@ -176,14 +241,14 @@ export default function DockerPage() {
   // 15 秒自动刷新（页面可见且无写操作进行中）
   useEffect(() => {
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible' && serverIdRef.current && !busyRef.current)
+      if (document.visibilityState === 'visible' && serverIdRef.current && serverIdRef.current > 0 && !busyRef.current)
         void loadTab(serverIdRef.current, tabRef.current, true, true)
     }, 15000)
     return () => clearInterval(t)
   }, [loadTab])
 
   async function refreshTab() {
-    if (!serverId) return
+    if (!serverId || serverId < 0) return // 演示数据不打后端
     const state = await loadTab(serverId, tab, true)
     if (tab === 'composeStacks' && state && !state.error)
       toast(`已重扫，发现 ${state.rows.length} 个 Compose 栈`)
@@ -426,12 +491,16 @@ export default function DockerPage() {
       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 320, damping: 30, delay: Math.min(i, 12) * 0.03 }}
-      className={cn('nav-card-surface flex min-w-0 flex-col gap-2',
-        view === 'card' ? 'p-[11px]' : 'px-3.5 py-2.5')}>
-      <div className="flex min-w-0 items-center gap-[9px]">
+      className={cn('nav-card-surface flex min-w-0 gap-2',
+        view === 'card' ? 'flex-col p-[11px]' : 'flex-wrap items-center px-4 py-3 min-[900px]:flex-nowrap')}>
+      <div className={cn("flex min-w-0 items-center gap-[9px]", view === 'list' && "min-[900px]:w-[300px] min-[900px]:shrink-0")}>
         <StateDot kind={stateKind(r)} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
-          <strong className="truncate text-[15px]">{rowName(r)}</strong>
+          <strong className="truncate text-[15px]">{rowName(r)}
+              {isContainerRow(r) && /healthy|unhealthy|starting/i.test((r as ContainerRow).status ?? '') &&
+                <span className="ml-1.5 text-[12.5px] font-normal text-faint">
+                  {((r as ContainerRow).status ?? '').match(/healthy|unhealthy|starting/i)?.[0].toLowerCase()}</span>}
+            </strong>
           {rowSub(r) && <span className="truncate text-[12.5px] text-muted-foreground">{rowSub(r)}</span>}
         </div>
         {!isContainerRow(r) && !(r as ComposeStackRow).totalCount
@@ -474,7 +543,7 @@ export default function DockerPage() {
         </div>
       )}
       {tab === 'containers' ? (
-        <div className="flex min-w-0 items-center gap-[3px] overflow-hidden">
+        <div className={cn("flex min-w-0 items-center gap-[3px] overflow-hidden", view === 'list' && "w-full min-[900px]:ml-auto min-[900px]:w-[430px] min-[900px]:shrink-0")}>
           <Hint label={containerWriteTitle || undefined}>
             <span className="inline-flex min-w-0 flex-1">
               <Button size="sm" variant="outline"
@@ -523,7 +592,7 @@ export default function DockerPage() {
           </Hint>
         </div>
       ) : (
-        <div className="flex min-w-0 items-center gap-[3px] overflow-hidden">
+        <div className={cn("flex min-w-0 items-center gap-[3px] overflow-hidden", view === 'list' && "w-full min-[900px]:ml-auto min-[900px]:w-[430px] min-[900px]:shrink-0")}>
           <Button size="sm" variant="outline" className={cn(actionBtnCls, 'flex-none px-2.5')}
             onClick={() => setDetailTarget({ kind: 'stack', stack: r as ComposeStackRow })}><Info className="size-3.5 shrink-0" strokeWidth={2.25} />详情</Button>
           <Hint label={editTitle(r as ComposeStackRow)}><span className="inline-flex shrink-0">
@@ -555,16 +624,37 @@ export default function DockerPage() {
 
   return (
     <main className="page">
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-[17px] font-bold">Docker</h1>
-        <h2 className="sr-only">容器与 Compose 栈</h2>
-        <ViewToggle value={view} onChange={(v) => updateSettings({ dockerView: v })} />
+      <div className="mb-4 flex flex-wrap items-start gap-3">
+        <div className="min-w-[220px] flex-1">
+          <h1 className="text-[26px] leading-tight font-bold">Docker</h1>
+          <h2 className="sr-only">容器与 Compose 栈</h2>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">
+            {selectedServer
+              ? <>{selectedServer.name}{selectedServer.host && <> {selectedServer.host}</>}
+                  {isAgent && current && <> · Agent {current.agentOnline ? '在线' : '离线'}</>}
+                  {current?.mock && <> · 演示数据</>}</>
+              : '容器与 Compose 栈，启停、日志、终端与部署。'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewToggle value={view} onChange={(v) => updateSettings({ dockerView: v })} />
+          {servers.length > 0 && (<>
+            <Button size="sm" variant="outline" disabled={tabLoading} onClick={() => void refreshTab()}>
+              {tabLoading ? <Spinner /> : <RefreshCw className="size-3.5" />}
+              {tab === 'composeStacks' ? '刷新重扫' : '刷新'}
+            </Button>
+            <Hint label={createTitle}><span className="inline-flex shrink-0">
+              <Button size="sm" disabled={!canCompose || writeEnabled === false}
+                onClick={() => { setTab('composeStacks'); setEditorState({ mode: 'create' }) }}>＋ 新建栈</Button>
+            </span></Hint>
+          </>)}
+        </div>
       </div>
 
-      {!user && checked ? (
+      {!user && checked && !tourDemo ? (
         <StateBox title="登录后查看 Docker">
           <p className="text-muted-foreground">服务器是私有资产，仅本人可见。</p>
-          <Button asChild className="mt-2"><Link to="/login?redirect=/docker">去登录</Link></Button>
+          <Button className="mt-2" onClick={() => openLogin('/docker')}>去登录</Button>
         </StateBox>
       ) : loading ? (
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="加载中">
@@ -577,58 +667,37 @@ export default function DockerPage() {
         </StateBox>
       ) : (
         <>
-          <section aria-label="Docker 概览" className="nav-card-surface mb-3 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13.5px] text-foreground/75">
-              <span>服务器 <b className="text-foreground">{selectedServer?.name}</b>
-                {selectedServer?.host && <span className="text-foreground/60"> {selectedServer.host}</span>}</span>
-              <span>容器运行 <b className="text-foreground tabular-nums">
-                {runningCount ?? '—'}/{containersCache?.rows.length ?? '—'}</b></span>
-              <span>Compose 栈 <b className="text-foreground tabular-nums">{stacksCache?.rows.length ?? '—'}</b></span>
-              {!!abnormalCount && <span className="font-semibold text-bad">⚠ {abnormalCount} 个容器异常</span>}
-              {isAgent && current && (
-                <span className={current.agentOnline ? 'text-ok' : 'text-warn'}>
-                  Agent {current.agentOnline ? '在线' : '离线'}
+          <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="选择服务器">
+            {servers.map((sv) => (
+              <Button key={sv.id} size="sm" variant={sv.id === serverId ? 'default' : 'outline'}
+                aria-pressed={sv.id === serverId} onClick={() => setServerId(sv.id)}
+                className="h-8 rounded-md px-3 text-[13.5px]">
+                {sv.name}
+                <span className={cn('text-[12.5px]', sv.id === serverId ? 'opacity-80' : 'text-faint')}>
+                  {sv.host || (sv.connType === 'agent' ? '反连' : '')}
                 </span>
-              )}
-              {current?.mock && <span className="text-muted-foreground">演示数据</span>}
-            </div>
-          </section>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="选择服务器">
-              {servers.map((s) => (
-                <Button key={s.id} size="sm" variant={s.id === serverId ? 'default' : 'outline'}
-                  aria-pressed={s.id === serverId} onClick={() => setServerId(s.id)}
-                  className="h-8 rounded-md px-3 text-[13.5px]">
-                  {s.name}
-                  <span className={cn('text-[12.5px]', s.id === serverId ? 'opacity-80' : 'text-faint')}>
-                    {s.host || (s.connType === 'agent' ? '反连' : '')}
-                  </span>
-                </Button>
-              ))}
-            </div>
-            <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={tabLoading} onClick={() => void refreshTab()}>
-              {tabLoading ? <Spinner /> : <RefreshCw className="size-3.5" />}
-              {tab === 'composeStacks' ? '刷新重扫' : '刷新'}
+              </Button>
+            ))}
+            <Button asChild size="sm" variant="outline" className="h-8 rounded-md px-3 text-[13.5px]">
+              <Link to="/profile#servers">＋ 添加服务器</Link>
             </Button>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-              <TabsList aria-label="Docker 页签" className="h-9">
-                <TabsTrigger value="containers" className="rounded-md px-3.5">容器</TabsTrigger>
-                <TabsTrigger value="composeStacks" className="rounded-md px-3.5">Compose 栈</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <span className="flex-1" />
-            {tab === 'composeStacks' && (
-              <Hint label={createTitle}><span className="inline-flex shrink-0">
-                <Button size="sm" disabled={!canCompose || writeEnabled === false}
-                  onClick={() => setEditorState({ mode: 'create' })}>＋ 新建栈</Button>
-              </span></Hint>
-            )}
-          </div>
+          <section aria-label="Docker 概览" data-tour="docker" className="nav-card-surface mt-3 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px] text-muted-foreground">
+              <span>容器 <b className="text-[15px] text-foreground tabular-nums">{containersCache?.rows.length ?? '—'}</b>
+                {' '}运行 <b className="text-[15px] text-foreground tabular-nums">{runningCount ?? '—'}</b></span>
+              <span>Compose 栈 <b className="text-[15px] text-foreground tabular-nums">{stacksCache?.rows.length ?? '—'}</b></span>
+              {!!abnormalCount && <span className="font-semibold text-bad">{abnormalCount} 个容器异常</span>}
+              <span className="flex-1" />
+              <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+                <TabsList aria-label="Docker 页签" className="h-9">
+                  <TabsTrigger value="containers" className="rounded-md px-3.5">容器</TabsTrigger>
+                  <TabsTrigger value="composeStacks" className="rounded-md px-3.5">Compose 栈</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+          </section>
 
           {writeEnabled === false && current && !current.error && (
             <NoticeBanner title="写操作已禁用。"><OpsEnableHint /></NoticeBanner>

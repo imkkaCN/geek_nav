@@ -3,6 +3,10 @@ import { apiFetch, jsonBody } from './client'
 /** 第六阶段个人数据：prefs/pins/recent/clicks/site-meta/wallpaper（登录隔离）。 */
 export interface UserPrefs {
   wallpaper: 'none' | 'aurora' | 'grid' | 'sunset' | 'ocean' | 'custom'
+    | 'rays' | 'waves' | 'peaks'
+    | 'retro-mustard' | 'retro-gray' | 'retro-cream' | 'retro-blue'
+    | 'retro-red' | 'retro-purple' | 'retro-green' | 'retro-orange'
+    | `solid-${string}`
   wallpaperUrl: string | null
   layout: 'cozy' | 'compact' | 'list'
   dockerView: 'card' | 'list'
@@ -17,6 +21,10 @@ export interface UserPrefs {
   linkMode: 'lan' | 'wan'
   searchEngine: string
   collapsedGroupIds: number[]
+  showSearch: boolean
+  autoHideHeader: boolean
+  showAiAccess: boolean
+  liquidGlass: boolean
 }
 export async function fetchPrefs(): Promise<UserPrefs> {
   const { prefs } = await apiFetch<{ prefs: UserPrefs }>('/users/me/prefs')

@@ -30,6 +30,9 @@ export interface AuthUser {
   avatarUrl: string | null
   bio: string | null
   createdAt: string
+  hasPassword?: boolean
+  hasGoogle?: boolean
+  hasGithub?: boolean
 }
 
 export interface AuthProviders {
@@ -39,7 +42,8 @@ export interface AuthProviders {
   google: { configured: boolean }
   github: { configured: boolean }
   passkey: { configured: boolean }
-  oidc?: { configured: boolean; accountUrl?: string | null }
+  oidc?: { configured: boolean; accountUrl?: string | null; displayName?: string }
+  registerEnabled?: boolean
 }
 
 /** ---- nav wire DTO（api 原样） ---- */
@@ -175,6 +179,9 @@ export interface TodoDto extends OwnedContent {
   description: string | null
   done: boolean
   dueAt: string | null
+  /** 到期提醒提前分钟数：null 不提醒，0 到期时，10/60/1440 提前 */
+  remindBeforeMin: number | null
+  remindedAt: string | null
   priority: 'low' | 'normal' | 'high'
 }
 

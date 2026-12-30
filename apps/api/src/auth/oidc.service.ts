@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'crypto';
 import { RedisService } from '../redis/redis.service';
 import { apiError, notConfigured } from '../common/errors';
 import { User } from '../entities';
+import { AuthConfigService } from './auth-config.service';
 
 export interface OidcProfile { sub: string; email: string; name?: string; picture?: string }
 export interface OidcTokens { accessToken: string; refreshToken?: string; idToken?: string; expiresAt?: number }
@@ -40,9 +41,20 @@ export class OidcService {
   private refreshing = new Map<string, Promise<OidcTokens | null>>();
   private readonly logger = new Logger(OidcService.name);
   constructor(private redis: RedisService, private cfg: ConfigService,
-    @InjectRepository(User) private users: Repository<User>) {}
+    @InjectRepository(User) private users: Repository<User>,
+    @Optional() private authConfig?: AuthConfigService) {}
 
-  private issuer() { return (this.cfg.get<string>('OIDC_ISSUER') || '').replace(/\/$/, ''); }
+  private conf(key: 'oidcIssuer' | 'oidcClientId' | 'oidcClientSecret', env: string) {
+    return this.authConfig ? this.authConfig.get(key) : (this.cfg.get<string>(env) || '');
+  }
+  private issuer() { return this.conf('oidcIssuer', 'OIDC_ISSUER').replace(/\/$/, ''); }
+  private clientId() { return this.conf('oidcClientId', 'OIDC_CLIENT_ID'); }
+  private clientSecret() { return this.conf('oidcClientSecret', 'OIDC_CLIENT_SECRET'); }
+  /** 回调：env 显式配了用 env，否则按当前访问域名自动拼 */
+  private redirectUri(origin?: string) {
+    return (this.cfg.get<string>('OIDC_REDIRECT_URI') || '').trim()
+      || (origin ? `${origin}/api/auth/oidc/callback` : '');
+  }
   /** IdP 站点根（Logto: issuer=https://auth.example/oidc → https://auth.example） */
   private origin() {
     try { return new URL(this.issuer()).origin; } catch { return null; }
@@ -53,18 +65,15 @@ export class OidcService {
     return origin ? `${origin}/account` : null;
   }
   get configured() {
-    return !!(this.issuer() && this.cfg.get<string>('OIDC_CLIENT_ID')
-      && this.cfg.get<string>('OIDC_CLIENT_SECRET') && this.cfg.get<string>('OIDC_REDIRECT_URI'));
+    return this.authConfig ? this.authConfig.oidcConfigured
+      : !!(this.issuer() && this.clientId() && this.clientSecret());
   }
   private requireConfigured() {
-    if (!this.configured) {
-      const missing = ['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_REDIRECT_URI']
-        .filter((k) => !this.cfg.get<string>(k));
-      throw notConfigured('OIDC_NOT_CONFIGURED', `单点登录未配置（缺 ${missing.join('/')}）`);
-    }
+    if (!this.configured)
+      throw notConfigured('OIDC_NOT_CONFIGURED', '统一账号登录未配置或未启用（管理后台「站点设置」可配）');
   }
 
-  async authorizeUrl(redirect?: string, stepUp = false, forgotPassword = false): Promise<string> {
+  async authorizeUrl(redirect?: string, stepUp = false, forgotPassword = false, origin?: string): Promise<string> {
     this.requireConfigured();
     const state = randomBytes(24).toString('hex');
     const nonce = randomBytes(24).toString('hex');
@@ -74,8 +83,8 @@ export class OidcService {
     const safeRedirect = redirect && /^\/(?![/\\])/.test(redirect) ? redirect : undefined;
     await this.redis.set(`oidc-state:${state}`, JSON.stringify({ nonce, verifier, redirect: safeRedirect }), 600);
     const params = new URLSearchParams({
-      client_id: this.cfg.get<string>('OIDC_CLIENT_ID')!,
-      redirect_uri: this.cfg.get<string>('OIDC_REDIRECT_URI')!,
+      client_id: this.clientId(),
+      redirect_uri: this.redirectUri(origin),
       response_type: 'code',
       scope: 'openid email profile offline_access identities',
       state, nonce,
@@ -102,8 +111,8 @@ export class OidcService {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
-          client_id: this.cfg.get<string>('OIDC_CLIENT_ID')!,
-          client_secret: this.cfg.get<string>('OIDC_CLIENT_SECRET')!,
+          client_id: this.clientId(),
+          client_secret: this.clientSecret(),
           ...form,
         }),
       });
@@ -121,7 +130,7 @@ export class OidcService {
     } catch { return null; }
   }
 
-  async handleCallback(code: string | undefined, state: string | undefined):
+  async handleCallback(code: string | undefined, state: string | undefined, origin?: string):
     Promise<{ profile: OidcProfile; redirect?: string; tokens: OidcTokens }> {
     this.requireConfigured();
     if (!code || !state) throw apiError(HttpStatus.BAD_REQUEST, 'OIDC_CALLBACK_INVALID', '单点登录回调参数缺失');
@@ -130,7 +139,7 @@ export class OidcService {
     const { verifier, redirect } = JSON.parse(raw) as { nonce: string; verifier: string; redirect?: string };
     const tokens = await this.tokenRequest({
       code,
-      redirect_uri: this.cfg.get<string>('OIDC_REDIRECT_URI')!,
+      redirect_uri: this.redirectUri(origin),
       grant_type: 'authorization_code',
       code_verifier: verifier,
     });
@@ -168,15 +177,15 @@ export class OidcService {
    * 未配置 OIDC 返回 null，前端回首页即可。旧会话没存 id_token 时先
    * refresh 一次补拿，拿不到也照样跳（IdP 可能多一步确认）。
    */
-  async endSessionUrl(userId: number, sessionHash?: string): Promise<string | null> {
+  async endSessionUrl(userId: number, sessionHash?: string, origin?: string): Promise<string | null> {
     if (!this.configured) return null;
     let tokens = await this.loadTokens(userId, sessionHash);
     if (tokens && !tokens.idToken && tokens.refreshToken)
       tokens = (await this.refreshTokens(userId, tokens, sessionHash)) ?? tokens;
     let postLogout = '/';
-    try { postLogout = `${new URL(this.cfg.get<string>('OIDC_REDIRECT_URI')!).origin}/`; } catch { /* 配置异常回首页 */ }
+    try { postLogout = `${new URL(this.redirectUri(origin)).origin}/`; } catch { /* 配置异常回首页 */ }
     const params = new URLSearchParams({
-      client_id: this.cfg.get<string>('OIDC_CLIENT_ID')!,
+      client_id: this.clientId(),
       post_logout_redirect_uri: postLogout,
     });
     if (tokens?.idToken) params.set('id_token_hint', tokens.idToken);

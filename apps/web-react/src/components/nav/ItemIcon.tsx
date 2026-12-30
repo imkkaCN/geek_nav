@@ -37,7 +37,7 @@ export default function ItemIcon({ title, icon, url, size = 44, fill = false }: 
     ? 'absolute inset-0 h-full w-full min-h-0 min-w-0 rounded-[5px]'
     : size < 34
       ? 'shrink-0 rounded-md'
-      : 'shrink-0 rounded-[13px] max-sm:!size-10 max-sm:rounded-xl'
+      : 'shrink-0 rounded-[13px] max-sm:!size-12 max-sm:rounded-xl'
   const src = candidates[idx]
   if (src) {
     return (
@@ -51,7 +51,7 @@ export default function ItemIcon({ title, icon, url, size = 44, fill = false }: 
   return (
     <span aria-hidden className={`${cls} grid place-items-center font-bold text-white`}
       style={fill
-        ? { background: color, fontSize: 9 }
+        ? { background: color, fontSize: 11 }
         : { width: size, height: size, background: color, fontSize: size * 0.42 }}>
       {initial}
     </span>

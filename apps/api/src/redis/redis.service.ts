@@ -53,17 +53,35 @@ export class RedisService implements OnModuleDestroy {
   async del(k: string) { this.mem.delete(k); try { if (this.client?.status === 'ready') await this.client.del(k); } catch {} }
   /** 固定窗口限流计数，返回窗口内次数 */
   async incrWindow(k: string, windowSec: number): Promise<number> {
+    return (await this.incrWindowTtl(k, windowSec)).count;
+  }
+  /** 同 incrWindow，另返回窗口剩余秒数（限流提示「请 X 分钟后再试」用） */
+  async incrWindowTtl(k: string, windowSec: number): Promise<{ count: number; ttlSec: number }> {
     try {
       if (this.client?.status === 'ready') {
         const n = await this.client.incr(k);
         if (n === 1) await this.client.expire(k, windowSec);
-        return n;
+        let ttl = await this.client.ttl(k);
+        if (ttl < 0) { await this.client.expire(k, windowSec); ttl = windowSec; }
+        return { count: n, ttlSec: ttl };
       }
     } catch {}
     const cur = parseInt(this.memGet(k) ?? '0', 10) + 1;
     const old = this.mem.get(k);
-    this.mem.set(k, { v: String(cur), exp: old && old.exp > Date.now() ? old.exp : Date.now() + windowSec * 1000 });
-    return cur;
+    const exp = old && old.exp > Date.now() ? old.exp : Date.now() + windowSec * 1000;
+    this.mem.set(k, { v: String(cur), exp });
+    return { count: cur, ttlSec: Math.max(0, Math.ceil((exp - Date.now()) / 1000)) };
+  }
+  /** 键剩余秒数（不存在/无过期返回 0），冷却提示用 */
+  async ttlSec(k: string): Promise<number> {
+    try {
+      if (this.client?.status === 'ready') {
+        const ttl = await this.client.ttl(k);
+        if (ttl > 0) return ttl;
+      }
+    } catch {}
+    const e = this.mem.get(k);
+    return e && e.exp > Date.now() ? Math.ceil((e.exp - Date.now()) / 1000) : 0;
   }
   private memLists = new Map<string, string[]>();
   /** 指标近期序列：LPUSH + LTRIM 封顶 + 过期；内存降级同语义（新→旧）。 */

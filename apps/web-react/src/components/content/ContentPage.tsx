@@ -1,9 +1,12 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Checkbox/Badge/Skeleton/Dialog 原语）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { openLogin } from '@/stores/login'
 import { ChevronDown, Download, Eye, Import, Plus, RefreshCw, Search } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
+import { demoContent } from '@/api/demo'
 import { notesApi, promptsApi, skillImportApi, skillsApi, todosApi } from '@/api/content'
 import { API_BASE } from '@/api/client'
 import { SkillImportDialog, SkillUpdateDialog } from './SkillImport'
@@ -16,6 +19,7 @@ import { toast } from '@/components/common/toast'
 import { CopyButton } from '@/components/common/CopyButton'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { AppSelect, CheckRow, Chip, Field, FieldRow, SegControl, textareaClass } from '@/components/common/form'
+import { CategoryCombobox, TagsInput } from '@/components/common/CategoryTagsInput'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Hint } from '@/components/common/hint'
@@ -37,12 +41,13 @@ interface Row {
   name?: string | null; sourceUrl?: string | null; licenseUrl?: string | null
   importCommit?: string | null; version?: string | null
   pinned?: boolean; remindAt?: string | null
-  done?: boolean; dueAt?: string | null; priority?: 'low' | 'normal' | 'high'
+  done?: boolean; dueAt?: string | null; remindBeforeMin?: number | null
+  priority?: 'low' | 'normal' | 'high'
   updatedAt?: string
 }
 const META: Record<ContentKind, { title: string; desc: string; noun: string; hiddenType: string }> = {
   prompts: { title: '提示词', desc: '常用 AI 提示词收藏、分类与一键复制。', noun: '提示词', hiddenType: 'prompt' },
-  skills: { title: 'Skill', desc: 'Muse 技能清单、说明与来源。', noun: 'Skill', hiddenType: 'skill' },
+  skills: { title: 'Skill', desc: '技能清单、说明与来源。', noun: 'Skill', hiddenType: 'skill' },
   notes: { title: '知识库', desc: '分类、标签与 Markdown 条目。', noun: '条目', hiddenType: 'note' },
   todos: { title: '待办', desc: '待办事项、优先级与截止时间。', noun: '待办', hiddenType: 'todo' },
 }
@@ -51,15 +56,27 @@ const APIS = { prompts: promptsApi, skills: skillsApi, notes: notesApi, todos: t
 const CAT_COLLAPSE_N = 8
 const priorityLabel = (p?: string) =>
   ({ high: '高优先级', normal: '普通', low: '低优先级' } as Record<string, string>)[p || 'normal']
+/** 待办到期提醒选项：值即提前分钟数，'none' 不提醒（走告警通道发送） */
+const REMIND_OPTIONS = [
+  { value: 'none', label: '不提醒' },
+  { value: '0', label: '到期时提醒' },
+  { value: '10', label: '提前 10 分钟' },
+  { value: '60', label: '提前 1 小时' },
+  { value: '1440', label: '提前 1 天' },
+]
+const remindLabel = (min?: number | null) =>
+  REMIND_OPTIONS.find((o) => o.value === String(min))?.label
 
 interface FormState {
   title: string; content: string; description: string; category: string; tags: string
   sourceUrl: string; version: string; pinned: boolean; remindAt: string
-  done: boolean; dueAt: string; priority: 'low' | 'normal' | 'high'; visibility: Visibility
+  done: boolean; dueAt: string; remindBeforeMin: string
+  priority: 'low' | 'normal' | 'high'; visibility: Visibility
 }
 const emptyForm = (): FormState => ({
   title: '', content: '', description: '', category: '', tags: '', sourceUrl: '', version: '',
-  pinned: false, remindAt: '', done: false, dueAt: '', priority: 'normal', visibility: 'private',
+  pinned: false, remindAt: '', done: false, dueAt: '', remindBeforeMin: 'none',
+  priority: 'normal', visibility: 'private',
 })
 const toLocalInput = (iso?: string | null) => (iso ? iso.slice(0, 16) : '')
 
@@ -73,12 +90,17 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const user = useAuthStore((s) => s.user)
   const isLoggedIn = useIsLoggedIn()
+  const tourDemo = useTourDemo()
   const isAdmin = useIsAdmin()
   const api = APIS[kind]
   const meta = META[kind]
 
-  const [rows, setRows] = useState<Row[]>([])
-  const [loading, setLoading] = useState(true)
+  // 引导访客演示：首帧同步预置演示行；后台静默拉真实公共数据，
+  // 有真实数据就替换（演示只是垫底，不盖真实内容）
+  const [guestDemo] = useState(() => isTourGuestDemo() && kind !== 'notes')
+  const [rows, setRows] = useState<Row[]>(() =>
+    guestDemo ? (demoContent[kind as keyof typeof demoContent] as Row[]) : [])
+  const [loading, setLoading] = useState(!guestDemo)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine' | 'public'>('all')
@@ -99,13 +121,40 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
     try { localStorage.setItem(`content-view-${kind}`, v) } catch { /* 忽略 */ }
   }
 
+  const demoSeeded = useRef(guestDemo)
   const load = useCallback(async () => {
-    setLoading(true); setError('')
-    try { setRows((await api.list()) as Row[]) }
-    catch (e) { setError(errMsg(e, '加载失败，请稍后重试')) }
-    finally { setLoading(false) }
+    const seeded = demoSeeded.current
+    if (!seeded) { setLoading(true); setError('') }
+    try {
+      const list = (await api.list()) as Row[]
+      if (seeded && !list.length) return // 真实为空，保留演示
+      if (seeded) { demoSeeded.current = false; useTourStore.getState().setDemoActive(false) }
+      setRows(list)
+    } catch (e) { if (!seeded) setError(errMsg(e, '加载失败，请稍后重试')) }
+    finally { if (!seeded) setLoading(false) }
   }, [api])
   useEffect(() => { void load() }, [load, user?.id])
+  // 引导演示：无真实数据（未登录/空/加载失败）时注入演示行，结束恢复
+  useEffect(() => {
+    if (!tourDemo) {
+      if (demoSeeded.current) {
+        demoSeeded.current = false
+        useTourStore.getState().setDemoActive(false)
+        setRows([]); void load()
+      }
+      return
+    }
+    // 访客不等 loading 立即预置；已登录仍等真实列表确认为空才注入
+    if ((!user ? true : !loading) && !rows.length && kind !== 'notes' && !demoSeeded.current) {
+      demoSeeded.current = true
+      setRows(demoContent[kind] as Row[])
+      setError('')
+      setLoading(false)
+      useTourStore.getState().setDemoActive(true)
+    }
+    if (demoSeeded.current) useTourStore.getState().setDemoActive(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourDemo, loading, rows.length, kind])
 
   const isMine = useCallback((r: Row) => isMineRow(r, user), [user])
   const manageable = useCallback((r: Row) => canManage(r, user), [user])
@@ -186,7 +235,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
       title: r.title, content: r.content || '', description: r.description || '',
       category: r.category || '', tags: r.tags || '', sourceUrl: r.sourceUrl || '', version: r.version || '',
       pinned: !!r.pinned, remindAt: toLocalInput(r.remindAt),
-      done: !!r.done, dueAt: toLocalInput(r.dueAt), priority: r.priority || 'normal',
+      done: !!r.done, dueAt: toLocalInput(r.dueAt),
+      remindBeforeMin: r.remindBeforeMin == null ? 'none' : String(r.remindBeforeMin),
+      priority: r.priority || 'normal',
       visibility: r.visibility,
     })
     setFormError(''); setSkillFiles([]); setShowForm(true)
@@ -243,7 +294,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
     })
     if (kind === 'todos') Object.assign(payload, {
       description: f.description.trim(), done: f.done, priority: f.priority,
-      dueAt: f.dueAt ? new Date(f.dueAt).toISOString() : undefined,
+      dueAt: f.dueAt ? new Date(f.dueAt).toISOString() : null,
+      // 没设截止时间提醒无从触发，一并清掉
+      remindBeforeMin: f.dueAt && f.remindBeforeMin !== 'none' ? Number(f.remindBeforeMin) : null,
     })
     await guard(async () => {
       if (editing) await api.update(editing.id, payload)
@@ -332,12 +385,13 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
 
   return (
     <main className="page">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
+      <div data-tour="content" className="flex flex-wrap items-start justify-between gap-3.5">
         <div>
-          <h1 className="text-[17px] font-bold tracking-[-0.01em]">{meta.title}</h1>
-          <p className="mt-0.5 max-w-[640px] text-[13.5px] text-muted-foreground">{meta.desc}</p>
+          <h1 className="text-[26px] leading-tight font-bold tracking-[-0.01em]">{meta.title}</h1>
+          <p className="mt-1.5 max-w-[640px] text-[13.5px] text-muted-foreground">{meta.desc}</p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ViewToggle value={view} onChange={changeView} />
           {isLoggedIn && hiddenRows.length > 0 && (
             <Button variant="outline" onClick={() => setShowHidden(true)}>
               已隐藏 {hiddenRows.length}
@@ -355,11 +409,16 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
           )}
           {isLoggedIn
             ? <Button onClick={openCreate}><Plus />新建{meta.noun}</Button>
-            : <Button asChild><Link to={`/login?redirect=/${kind}`}>登录后新建</Link></Button>}
+            : <Button onClick={() => openLogin(`/${kind}`)}>登录后新建</Button>}
         </div>
       </div>
 
-      <div className="mt-[11px] flex flex-wrap items-center gap-[7px]">
+      <Label className="font-normal relative mt-5 block max-w-[520px]">
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[17px] -translate-y-1/2 text-faint" />
+        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder={`搜索${meta.title}…`} aria-label="搜索" className="h-11 rounded-md pl-10" />
+      </Label>
+      <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="范围筛选">
           <Chip active={scope === 'all'} count={scopeCounts.all} onClick={() => setScope('all')}>全部</Chip>
           {isLoggedIn && (
@@ -367,34 +426,27 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
           )}
           <Chip active={scope === 'public'} count={scopeCounts.public} onClick={() => setScope('public')}>公共</Chip>
         </div>
-        <span className="flex-1" />
-        <ViewToggle value={view} onChange={changeView} />
-        <Label className="font-normal relative max-w-[380px] flex-[1_1_220px] max-sm:max-w-none max-sm:flex-basis-full">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[17px] -translate-y-1/2 text-faint" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder={`搜索${meta.noun}…`} aria-label="搜索" className="rounded-full pl-10" />
-        </Label>
+        {(categoryCounts.length > 1 || category !== '全部') && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="分类筛选">
+            <Chip active={category === '全部'} onClick={() => setCategory('全部')}>全部分类</Chip>
+            {visibleCats.map(([c, n]) => (
+              <Chip key={c} active={category === c} count={n} onClick={() => setCategory(c)}>{c}</Chip>
+            ))}
+            {catCollapsible && (
+              <Button type="button" variant="outline" size="sm" aria-expanded={catExpanded}
+                data-cat-toggle
+                className="min-h-8 rounded-md bg-surface px-3.5 text-[13.5px] font-normal whitespace-nowrap text-muted-foreground hover:text-foreground"
+                onClick={() => setCatExpanded((v) => !v)}>
+                {catExpanded ? '收起分类' : `展开其余 ${hiddenCatCount} 个分类`}
+                <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', catExpanded && 'rotate-180')} />
+              </Button>
+            )}
+          </div>
+        )}
       </div>
-      {(categoryCounts.length > 1 || category !== '全部') && (
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="分类筛选">
-          <Chip active={category === '全部'} onClick={() => setCategory('全部')}>全部分类</Chip>
-          {visibleCats.map(([c, n]) => (
-            <Chip key={c} active={category === c} count={n} onClick={() => setCategory(c)}>{c}</Chip>
-          ))}
-          {catCollapsible && (
-            <Button type="button" variant="outline" size="sm" aria-expanded={catExpanded}
-              data-cat-toggle
-              className="min-h-8 rounded-md bg-surface px-3.5 text-[13.5px] font-normal whitespace-nowrap text-muted-foreground hover:text-foreground"
-              onClick={() => setCatExpanded((v) => !v)}>
-              {catExpanded ? '收起分类' : `展开其余 ${hiddenCatCount} 个分类`}
-              <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', catExpanded && 'rotate-180')} />
-            </Button>
-          )}
-        </div>
-      )}
 
       {loading ? (
-        <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1" aria-busy="true">
+        <div className="mt-4 grid gap-3.5 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="min-h-[150px] rounded-[var(--radius)] bg-surface" />
           ))}
@@ -423,9 +475,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
           </StateBox>
         </div>
       ) : (
-        <div className={view === 'list'
-          ? 'mt-3.5 flex flex-col gap-2'
-          : 'mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1'}>
+        <div className={view === 'list' || kind === 'todos'
+          ? 'mt-4 flex flex-col gap-2.5'
+          : 'mt-4 grid gap-3.5 md:grid-cols-2 lg:grid-cols-3'}>
           {visible.map((r) => (
             <article key={r.id} data-view={view}
               title={kind === 'todos' ? '点击展开查看' : `点击查看${meta.noun}详情`}
@@ -433,8 +485,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                 if (kind === 'todos') setExpandedTodoId((cur) => (cur === r.id ? null : r.id))
                 else navigate(`/${kind}/${r.id}`)
               }}
-              className={cn('nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-[7px] p-3.5 transition-colors hover:border-border-strong',
-                view === 'list' && 'gap-2 p-3 sm:flex-row sm:items-center sm:gap-3')}>
+              className={cn('nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-2 p-4 transition-colors hover:border-border-strong',
+                kind !== 'todos' && view === 'card' && 'min-h-[172px]',
+                view === 'list' && kind !== 'todos' && 'gap-2 p-3.5 sm:flex-row sm:items-center sm:gap-3')}>
               <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
               <div className="flex items-start gap-2.5">
                 {kind === 'todos' && (
@@ -462,16 +515,30 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                     'border-foreground/40 bg-surface-2 text-foreground')}>
                   {r.visibility === 'public' ? '公共' : '我的'}
                 </Badge>
+                <span className="flex shrink-0 gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  {isLoggedIn && r.visibility === 'public' && (
+                    <Hint label="只影响自己">
+                      <Button variant="outline" size="sm" onClick={() => askHide(r)}>隐藏</Button>
+                    </Hint>
+                  )}
+                  {manageable(r) && (
+                    <Button variant="outline" size="sm" onClick={() => openEdit(r)}>编辑</Button>
+                  )}
+                  {manageable(r) && (
+                    <Button variant="destructive" size="sm" onClick={() => askDelete(r)}>删除</Button>
+                  )}
+                </span>
               </div>
               {bodyOf(r) && !(kind === 'todos' && expandedTodoId === r.id) && (
                 <p className={cn('text-[13.5px] whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]',
-                  view === 'list' ? 'line-clamp-2' : 'line-clamp-5')}>
+                  'line-clamp-2')}>
                   {bodyOf(r)}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-1.5">
                 {categoriesOf(r).map((c) => (
-                  <Badge key={c} variant="outline">{c}</Badge>
+                  <Badge key={c} variant="outline"
+                    className={cn(kind === 'todos' && r.priority === 'high' && 'border-bad/50 text-bad')}>{c}</Badge>
                 ))}
                 {kind === 'skills' && r.version && <Badge variant="outline">v{r.version}</Badge>}
                 {kind === 'notes' && r.remindAt && (
@@ -479,6 +546,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                 )}
                 {kind === 'todos' && r.dueAt && (
                   <Badge variant="outline">截止 {fmtDateTimeShort(r.dueAt)}</Badge>
+                )}
+                {kind === 'todos' && !r.done && r.dueAt && remindLabel(r.remindBeforeMin) && (
+                  <Badge variant="outline">{remindLabel(r.remindBeforeMin)}</Badge>
                 )}
                 {kind === 'skills' && r.sourceUrl && (
                   <a href={r.sourceUrl} target="_blank" rel="noopener"
@@ -545,6 +615,7 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                     <Eye />查看
                   </Button>
                 )}
+                {kind !== 'todos' && <span className="flex-1" />}
                 {kind !== 'todos' && (
                   <CopyButton variant="outline" size="sm" label="复制"
                     text={r.content || r.description || r.title} okMsg="已复制"
@@ -572,20 +643,7 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                     </Button>
                   </>
                 )}
-                <span className="flex-1" />
-                {isLoggedIn && r.visibility === 'public' && (
-                  <Hint label="只影响自己">
-                    <Button variant="outline" size="sm" onClick={() => askHide(r)}>
-                      隐藏
-                    </Button>
-                  </Hint>
-                )}
-                {manageable(r) && (
-                  <Button variant="outline" size="sm" onClick={() => openEdit(r)}>编辑</Button>
-                )}
-                {manageable(r) && (
-                  <Button variant="destructive" size="sm" onClick={() => askDelete(r)}>删除</Button>
-                )}
+
               </div>
             </article>
           ))}
@@ -613,18 +671,14 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
               <>
                 <FieldRow>
                   <Field label="分类">
-                    <Input value={form.category} maxLength={64} placeholder="如：写作 / 编程"
-                      list="prompt-category-options"
-                      onChange={(e) => patch({ category: e.target.value })} />
-                    <datalist id="prompt-category-options">
-                      {[...new Set(rows.map((r) => r.category?.trim()).filter(Boolean))].map((c) => (
-                        <option key={c} value={c} />
-                      ))}
-                    </datalist>
+                    <CategoryCombobox value={form.category} placeholder="选择或输入新分类"
+                      options={rows.map((r) => r.category || '')}
+                      onChange={(v) => patch({ category: v })} />
                   </Field>
                   <Field label="标签">
-                    <Input value={form.tags} maxLength={255} placeholder="逗号分隔"
-                      onChange={(e) => patch({ tags: e.target.value })} />
+                    <TagsInput value={form.tags} placeholder="输入后回车添加"
+                      suggestions={rows.map((r) => r.tags || '')}
+                      onChange={(v) => patch({ tags: v })} />
                   </Field>
                 </FieldRow>
                 <Field label="提示词内容 *">
@@ -650,8 +704,9 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                   </Field>
                 </FieldRow>
                 <Field label="标签">
-                  <Input value={form.tags} maxLength={255} placeholder="逗号分隔"
-                    onChange={(e) => patch({ tags: e.target.value })} />
+                  <TagsInput value={form.tags} placeholder="输入后回车添加"
+                    suggestions={rows.map((r) => r.tags || '')}
+                    onChange={(v) => patch({ tags: v })} />
                 </Field>
                 <Field label="Skill 内容 *">
                   <Textarea rows={9} value={form.content} placeholder="SKILL.md 内容或说明…"
@@ -700,6 +755,13 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
                       onChange={(v) => patch({ dueAt: v })} />
                   </Field>
                 </FieldRow>
+                <Field label="到期提醒" hint={form.dueAt
+                  ? '到时间经告警通道发送（个人中心配置），只发一次。'
+                  : '先设截止时间才能提醒。'}>
+                  <AppSelect value={form.remindBeforeMin} ariaLabel="到期提醒"
+                    onChange={(v) => patch({ remindBeforeMin: v })}
+                    options={REMIND_OPTIONS} />
+                </Field>
                 <CheckRow checked={form.done} onChange={(v) => patch({ done: v })}>已完成</CheckRow>
               </>
             )}

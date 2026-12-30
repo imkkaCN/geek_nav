@@ -49,6 +49,9 @@ export class ServiceMonitor {
   /** ssl 型：证书到期时间（检查时落库，前端算剩余天数） */
   @Column({ name: 'recent_checks', type: 'text', nullable: true, comment: '最近30次检查JSON([{ts,status,latencyMs}],信号灯圆点)' }) recentChecks: string | null;
   @Column({ name: 'ssl_expires_at', type: 'datetime', precision: 6, nullable: true, comment: 'SSL证书到期时间' }) sslExpiresAt: Date | null;
+  /** 证书到期日缓存：同一服务 24 小时内不重复读证书（可用性检查不受影响） */
+  @Column({ name: 'ssl_checked_at', type: 'datetime', precision: 6, nullable: true, comment: 'SSL证书最近检查时间(24小时内不重复读)' }) sslCheckedAt: Date | null;
+  @Column({ name: 'ssl_checked_target', type: 'varchar', length: 512, nullable: true, comment: 'SSL证书检查目标(host:port)' }) sslCheckedTarget: string | null;
   /** 每小时聚合（状态页信号条）：[{hour,up,down,latencySum,latencyCount}]，保留最近 72 小时 */
   @Column({ name: 'hourly_checks', type: 'text', nullable: true, comment: '每小时检查聚合JSON([{hour,up,down,latencySum,latencyCount}],状态页信号条)' }) hourlyChecks: string | null;
   @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;

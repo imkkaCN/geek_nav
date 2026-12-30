@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- 浅色主题：深图形 + 细白描边，彩色/深色壁纸上不糊 -->
+<g fill="#ffffff" stroke="#ffffff" stroke-linejoin="round">
+<path d="M360 123 A169 169 0 1 0 425 262" fill="none" stroke-width="62"/>
+<path d="M138 374 L392 120" fill="none" stroke-width="64"/>
+<polygon points="320,84 432,84 432,196 386,130" stroke-width="20"/>
+<polygon points="332,257 446,257 446,299 288,299" stroke-width="20"/>
+</g>
+<g fill="#14161a" stroke="#14161a">
+<path d="M360 123 A169 169 0 1 0 425 262" fill="none" stroke-width="42"/>
+<path d="M138 374 L392 120" fill="none" stroke-width="44"/>
+<polygon points="320,84 432,84 432,196 386,130" stroke="none"/>
+<polygon points="332,257 446,257 446,299 288,299" stroke="none"/>
+</g></svg>

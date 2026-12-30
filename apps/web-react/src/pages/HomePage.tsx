@@ -1,13 +1,16 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Check, ListTree, EyeOff, FolderPlus, LayoutGrid, Link2, Pin } from 'lucide-react'
+import { openLogin } from '@/stores/login'
+import { Check, EyeOff, FolderPlus, Link2, Pin } from 'lucide-react'
 import {
   DragDropProvider, KeyboardSensor, PointerSensor,
   type DragEndEvent, type DragMoveEvent, type DragStartEvent,
 } from '@dnd-kit/react'
 import { AutoScroller, PointerActivationConstraints, type Sensors } from '@dnd-kit/dom'
 import { useNavStore } from '@/stores/nav'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
+import { mockGroups } from '@/api/mock'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
 import * as navApi from '@/api/nav'
@@ -17,6 +20,7 @@ import type { NavGroup, NavItem } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
 import { collectFolderLinks, countFolderLinks, countSubFolders, findFolder, flattenFolders } from '@/utils/folder-tree'
 import { toast } from '@/components/common/toast'
+import { tryCopyText } from '@/components/common/CopyButton'
 import { Button } from '@/components/ui/button'
 import { Hint } from '@/components/common/hint'
 import {
@@ -32,7 +36,6 @@ import NavEditModal, { type NavEditPayload } from '@/components/nav/NavEditModal
 import SortableWrap from '@/components/nav/SortableWrap'
 import NavContextMenu, { NavMenuContext, type MovePos, type NavMenuActions } from '@/components/nav/NavContextMenu'
 import WeatherIcon, { weatherKind } from '@/components/nav/WeatherIcon'
-import SiteLogo from '@/components/common/SiteLogo'
 import { LOCALES, useLocale, useT } from '@/lib/i18n'
 import { cacheWeatherLocation, resolveWeatherLocation } from '@/lib/weather-location'
 
@@ -50,6 +53,7 @@ const numericId = (item: NavItem) => Number(item.id.replace(/^folder-/, ''))
 
 export default function HomePage() {
   const nav = useNavStore()
+  const tourDemo = useTourDemo()
   const user = useAuthStore((s) => s.user)
   const isLoggedIn = useIsLoggedIn()
   const settings = useSettingsStore()
@@ -57,24 +61,23 @@ export default function HomePage() {
   const t = useT()
   const locale = useLocale()
   const [now, setNow] = useState(new Date())
+  // v2：天气加载中/不可用都不显示，不再暴露「暂不可用」
   const [weather, setWeather] = useState<{ text: string; code: number | null }>(
-    { text: '天气加载中…', code: null })
+    { text: '', code: null })
   const [editState, setEditState] = useState<EditState | null>(null)
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null)
   const [busy, setBusy] = useState(false)
   const [dropTargetId, setDropTargetId] = useState('')
 
-  const greeting = useMemo(() => {
+  // v2 Hero 一行：问候+昵称作标题，副标题降为同行小字；开关逻辑不变、分别可隐藏
+  const heroText = useMemo(() => {
     const h = now.getHours()
     const g = t(h < 6 ? 'greetingLate' : h < 9 ? 'greetingMorning' : h < 12 ? 'greetingForenoon' : h < 14 ? 'greetingNoon' : h < 18 ? 'greetingAfternoon' : 'greetingEvening')
     const name = (user?.nickname || user?.username || '').trim()
-    const sub = settings.heroSubtitle || t('heroSub')
-    // 问候语/副标题可分别在设置里隐藏；都关则整行不显示
     const greet = settings.homeHero.greeting
       ? (name ? `${g}${locale === 'zh' ? '，' : ', '}${name}` : g) : ''
-    const subtitle = settings.homeHero.subtitle ? sub : ''
-    if (greet && subtitle) return `${greet}${locale === 'zh' ? '。' : '. '}${subtitle}`
-    return greet || subtitle
+    const subtitle = settings.homeHero.subtitle ? (settings.heroSubtitle || t('heroSub')) : ''
+    return { greet, subtitle }
   }, [now, t, locale, settings.heroSubtitle, settings.homeHero, user])
   const [hitokoto, setHitokoto] = useState<{ text: string; from: string } | null>(null)
   useEffect(() => {
@@ -152,7 +155,7 @@ export default function HomePage() {
           }
         }
         setWeather({ text: `${w.city} ${w.text} ${w.temp}°C（${w.min}~${w.max}°C）`, code: w.code ?? null })
-      } catch { setWeather({ text: '天气暂不可用', code: null }) }
+      } catch { setWeather({ text: '', code: null }) }
     })()
     void useNavStore.getState().load().then(() => {
       void useNavStore.getState().refreshStatus(useSettingsStore.getState().linkMode)
@@ -160,6 +163,35 @@ export default function HomePage() {
     return () => window.clearInterval(timer)
   }, [])
   useEffect(() => { void loadPersonal() }, [user?.id, loadPersonal])
+  const demoSeeded = useRef(false)
+  useEffect(() => {
+    if (!tourDemo) {
+      if (demoSeeded.current) {
+        demoSeeded.current = false
+        useTourStore.getState().setDemoActive(false)
+        void useNavStore.getState().load(true) // 退出演示恢复真实数据
+      }
+      return
+    }
+    // 访客不等 nav 加载完：分组为空就立即预置演示；真实公共分组
+    // 后到会覆盖演示（见下），演示只是垫底不盖真实内容
+    if (isTourGuestDemo() && !nav.groups.length && !demoSeeded.current) {
+      demoSeeded.current = true
+      useNavStore.setState({ groups: mockGroups, error: '', loaded: true, loading: false })
+      useTourStore.getState().setDemoActive(true)
+      return
+    }
+    if (demoSeeded.current && nav.groups.length && nav.groups !== mockGroups) {
+      demoSeeded.current = false
+      useTourStore.getState().setDemoActive(false)
+      return
+    }
+    if (!nav.loading && (nav.error || !nav.groups.length) && !demoSeeded.current) {
+      demoSeeded.current = true
+      useNavStore.setState({ groups: mockGroups, error: '', loaded: true })
+      useTourStore.getState().setDemoActive(true)
+    }
+  }, [tourDemo, nav.loading, nav.error, nav.groups])
   /* ---------- 已隐藏公共导航（恢复入口） ---------- */
   type HiddenNavRow = { id: number; targetType: string; targetId: number; name?: string | null }
   const [hiddenNav, setHiddenNav] = useState<HiddenNavRow[]>([])
@@ -314,7 +346,7 @@ export default function HomePage() {
     }, '文件夹内顺序已保存')
   }
   function enterEdit() {
-    if (!isLoggedIn) { toast('登录后可编辑导航', 'error'); navigate('/login?redirect=/'); return }
+    if (!isLoggedIn) { toast('登录后可编辑导航', 'error'); openLogin('/'); return }
     nav.setEditMode(true)
   }
 
@@ -496,24 +528,16 @@ export default function HomePage() {
       toast(`已移动「${src.item.title}」`)
     })
   }
-  async function menuCopyLink(item: NavItem) {
-    const href = itemHref(item)
-    try {
-      await navigator.clipboard.writeText(href)
-      toast('链接已复制')
-    } catch {
-      const ta = document.createElement('textarea')
-      ta.value = href; ta.style.position = 'fixed'; ta.style.opacity = '0'
-      document.body.appendChild(ta); ta.select()
-      const ok = document.execCommand('copy')
-      ta.remove()
-      toast(ok ? '链接已复制' : '复制失败，请手动复制', ok ? undefined : 'error')
-    }
+  async function menuCopyLink(item: NavItem): Promise<boolean> {
+    // 成功反馈在右键菜单项内动画显示，不弹 Toast；失败才提示
+    const ok = await tryCopyText(itemHref(item))
+    if (!ok) toast('复制失败，请手动复制', 'error')
+    return ok
   }
   const navMenuActions: NavMenuActions = {
     user, groups: nav.groups, pinnedIds, editMode: nav.editMode,
     openItem: (item) => window.open(itemHref(item), '_blank', 'noopener'),
-    copyLink: (item) => void menuCopyLink(item),
+    copyLink: menuCopyLink,
     togglePin: (item) => void togglePin(item),
     editItem: (item) => setEditState({ kind: item.type === 'folder' ? 'folder' : 'item', item }),
     editGroup: (group) => setEditState({ kind: 'group', group }),
@@ -1070,101 +1094,137 @@ export default function HomePage() {
       void personalApi.recordClick(itemId).then(loadPersonal).catch(() => undefined)
   }
 
+  const demoPersonal = tourDemo && !pinnedItems.length && !recentItems.length && !frequentItems.length
+    ? [...itemById.values()].slice(0, 6) : []
   const personalSections = [
-    { key: 'pins', label: t('pinned'), items: pinnedItems },
-    { key: 'recent', label: t('recent'), items: recentItems },
-    { key: 'frequent', label: t('frequent'), items: frequentItems },
+    { key: 'pins', label: t('pinned'), items: pinnedItems.length ? pinnedItems : demoPersonal.slice(0, 2) },
+    { key: 'recent', label: t('recent'), items: recentItems.length ? recentItems : demoPersonal.slice(2, 4) },
+    { key: 'frequent', label: t('frequent'), items: frequentItems.length ? frequentItems : demoPersonal.slice(4, 6) },
   ].filter((s) => s.items.length && settings.homeSections[s.key as keyof typeof settings.homeSections])
+
+  // 布局切换四档统一 homeView：宽松/紧凑/列表/文件夹（设置里不再有第二个入口）
+  const layoutToggle = (
+    <ToggleGroup type="single" value={settings.homeView} aria-label="书签视图"
+      onValueChange={(v) => {
+        if (v === 'grid' || v === 'compact' || v === 'list' || v === 'folder')
+          settings.update({ homeView: v })
+      }}
+      className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[2px]">
+      {([['grid', '宽松'], ['compact', '紧凑'], ['list', '列表'], ['folder', '文件夹']] as const).map(([v, label]) => (
+        <ToggleGroupItem key={v} value={v} aria-label={`${label}视图`}
+          className="h-7 min-h-7 flex-none rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background max-sm:px-2">
+          {label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+  // v2：已隐藏/编辑/布局切换进首个分组行右侧；文件夹视图/编辑模式/无分组时退回独立工具栏行
+  const headerTools = (
+    <div className="flex shrink-0 flex-nowrap items-center gap-2">
+      {!nav.editMode && isLoggedIn && hiddenNav.length > 0 && (
+        <Button size="sm" variant="outline" className="max-sm:hidden" onClick={() => setShowHiddenNav(true)}>
+          <EyeOff />已隐藏 {hiddenNav.length}
+        </Button>
+      )}
+      {!nav.editMode && (isLoggedIn || tourDemo) && (
+        <Button size="sm" variant="outline" data-tour="edit" onClick={enterEdit}>编辑</Button>
+      )}
+      {layoutToggle}
+    </div>
+  )
+  const toolsInGroupRow = settings.homeView !== 'folder' && !nav.editMode
+    && nav.loaded && !nav.error && displayGroups.length > 0
 
   return (
     <NavMenuContext.Provider value={navMenuActions}>
     <main className="page"
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}>
-      {/* Hero 无框呈现（用户 2026-12-25：大卡片不要框框） */}
-      <section aria-label="GeekNav" className="mx-auto max-w-[860px]">
-        <div className="relative z-[45] px-4 pt-5 pb-4 text-center sm:px-8">
-          <div className="mx-auto grid size-[76px] place-items-center rounded-lg border border-border bg-surface max-sm:size-[66px]">
-            <SiteLogo className="size-[58px] object-contain max-sm:size-[50px]" />
-          </div>
-          <h1 className="mt-2.5 text-[32px] tracking-[-.03em] max-sm:text-[30px]">
-            {settings.siteTitle || 'GeekNav'}
-          </h1>
-          {greeting && <p className="mt-2 text-[15px] text-muted-foreground">{greeting}</p>}
+      {/* v2 Hero 一行：问候+昵称左，时间/日期/天气紧随，一言右侧截断（手机并入第二行）；
+          去掉重复大 logo+大标题，搜索为视觉焦点 */}
+      <section aria-label="GeekNav" className="relative z-[45] pt-3">
+        <div data-tour="hero" className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+          {(heroText.greet || heroText.subtitle) && (
+            <h1 className="text-[24px] font-semibold tracking-[-.02em] max-sm:text-[21px]">
+              {heroText.greet || heroText.subtitle}
+            </h1>
+          )}
+          {settings.showClockWeather && (
+            <div className="flex flex-nowrap items-center gap-1.5 text-[13px] whitespace-nowrap text-muted-foreground">
+              <span className="tabular-nums">{clockText}</span>
+              <span aria-hidden="true" className="text-faint">·</span>
+              <span>{dateText}</span>
+              {weather.text && (
+                <>
+                  <span aria-hidden="true" className="text-faint">·</span>
+                  <WeatherIcon kind={weatherKind(weather.code, now.getHours())} size={19} />
+                  <span>{weather.text}</span>
+                </>
+              )}
+            </div>
+          )}
+          {heroText.greet && heroText.subtitle && (
+            <span className="text-[13px] text-faint max-lg:hidden">{heroText.subtitle}</span>
+          )}
           {hitokoto && (
-            <p data-hitokoto data-no-i18n className="mx-auto mt-5 mb-5 max-w-[640px] text-[13.5px] leading-relaxed text-faint">
+            <p data-hitokoto data-no-i18n
+              className="ml-auto max-w-[420px] truncate text-[13px] text-faint max-md:order-4 max-md:ml-0 max-md:w-full max-md:max-w-full">
               {hitokoto.text}{hitokoto.from ? <span> —— {hitokoto.from}</span> : null}
             </p>
           )}
-          <SearchBox />
-          {settings.showClockWeather && (
-            <div className="mt-4 flex flex-nowrap items-center justify-center gap-2 text-[13.5px] whitespace-nowrap text-muted-foreground max-sm:gap-1.5 max-sm:text-[12.5px]">
-              <b className="text-[17px] text-foreground tabular-nums max-sm:text-[17px]">{clockText}</b>
-              <span>{dateText}</span>
-              <span aria-hidden="true" className="text-faint">·</span>
-              <WeatherIcon kind={weatherKind(weather.code, now.getHours())} size={24} />
-              <span>{weather.text}</span>
-            </div>
-          )}
         </div>
+        {settings.showSearch && <SearchBox />}
       </section>
 
-      {isLoggedIn && personalSections.map((sec) => (
-        <section key={sec.key} className="mt-4">
-          <h2 className="mb-2.5 text-[15px]">{sec.label}</h2>
-          <div className="flex flex-wrap gap-2">
-            {sec.items.map((item) => {
-              const ownerGroup = nav.groups.find((g) => g.items.some((i) => i.id === item.id))
-              const chip = (
-              <span key={item.id}
-                className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface py-1 pr-1.5 pl-3.5 text-[13.5px]">
-                <a href={itemHref(item)} target="_blank" rel="noopener" data-personal-id={item.id}
-                  className="hit-44 inline-flex min-h-8 items-center">{item.title}</a>
-                <Hint label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}>
-                  <Button type="button" variant="ghost" size="icon-sm"
-                    aria-label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
-                    className={`hit-44 size-8 hover:bg-transparent ${pinnedIds.has(item.id) ? 'text-brand hover:text-brand' : 'text-faint'}`}
-                    onClick={() => void togglePin(item)}>
-                    <Pin size={13} strokeWidth={2.2} fill={pinnedIds.has(item.id) ? 'currentColor' : 'none'} />
-                  </Button>
-                </Hint>
+      {/* v2：置顶/最近/最常合并一行 chip（带小标签），数据与开关逻辑不动；手机横滑 */}
+      {(isLoggedIn || tourDemo) && personalSections.length > 0 && (
+        <section aria-label="常用入口" data-tour="personal"
+          className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+          {personalSections.map((sec) => (
+            <span key={sec.key} className="contents">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] text-faint">
+                {sec.key === 'pins' && <Pin size={12} fill="currentColor" />}{sec.label}
               </span>
-              )
-              return ownerGroup
-                ? <NavContextMenu key={item.id} target={{ kind: 'card', item, group: ownerGroup }}>{chip}</NavContextMenu>
-                : chip
-            })}
-          </div>
+              {sec.items.map((item) => {
+                const ownerGroup = nav.groups.find((g) => g.items.some((i) => i.id === item.id))
+                const chip = (
+                <span key={item.id}
+                  className="personal-chip inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-surface py-0.5 pr-1 pl-3 text-[13px]">
+                  {item.status === 'online' && <span aria-hidden className="mr-0.5 size-1.5 rounded-full bg-ok" />}
+                  {item.status === 'offline' && <span aria-hidden className="mr-0.5 size-1.5 rounded-full bg-bad" />}
+                  <a href={itemHref(item)} target="_blank" rel="noopener" data-personal-id={item.id}
+                    className="hit-44 inline-flex min-h-8 items-center whitespace-nowrap">{item.title}</a>
+                  <Hint label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}>
+                    <Button type="button" variant="ghost" size="icon-sm"
+                      aria-label={pinnedIds.has(item.id) ? '取消置顶' : '置顶'}
+                      className={`hit-44 size-7 hover:bg-transparent ${pinnedIds.has(item.id) ? 'text-brand hover:text-brand' : 'text-faint'}`}
+                      onClick={() => void togglePin(item)}>
+                      <Pin size={12} strokeWidth={2.2} fill={pinnedIds.has(item.id) ? 'currentColor' : 'none'} />
+                    </Button>
+                  </Hint>
+                </span>
+                )
+                return ownerGroup
+                  ? <NavContextMenu key={item.id} target={{ kind: 'card', item, group: ownerGroup }}>{chip}</NavContextMenu>
+                  : chip
+              })}
+            </span>
+          ))}
         </section>
-      ))}
+      )}
 
-      {/* 工具栏定高占位：编辑切换零跳变，空时也不塌 */}
-      <div className="mt-1.5 flex h-[38px] flex-nowrap items-center gap-2.5 overflow-hidden">
-        {!nav.editMode && isLoggedIn && (
-          <>
-            <Button size="sm" variant="outline" onClick={enterEdit}>编辑</Button>
-            {hiddenNav.length > 0 && (
-              <Button size="sm" variant="outline" onClick={() => setShowHiddenNav(true)}>
-                <EyeOff />已隐藏 {hiddenNav.length}
-              </Button>
-            )}
-            <span className="text-[13.5px] text-muted-foreground max-sm:hidden">长按卡片也可进入编辑</span>
-          </>
-        )}
-        <span className="flex-1" />
-        <ToggleGroup type="single" value={settings.homeView} aria-label="书签视图"
-          onValueChange={(v) => { if (v === 'grid' || v === 'folder') settings.update({ homeView: v }) }}
-          className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[2px]">
-          <ToggleGroupItem value="grid" aria-label="宫格视图"
-            className="h-7 min-h-7 flex-none gap-1 rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-surface-2 data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-[state=on]:hover:bg-surface-2 data-[state=on]:hover:text-foreground">
-            <LayoutGrid className="size-3.5" />宫格
-          </ToggleGroupItem>
-          <ToggleGroupItem value="folder" aria-label="文件夹视图"
-            className="h-7 min-h-7 flex-none gap-1 rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-surface-2 data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-[state=on]:hover:bg-surface-2 data-[state=on]:hover:text-foreground">
-            <ListTree className="size-3.5" />文件夹
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
+      {/* 工具栏：非文件夹视图时进首个分组行右侧，其余情况独立一行右对齐。
+          独立行上边距必须与 GroupSection 首个分组的 mt-[30px]/max-sm:mt-4 一致，
+          否则切文件夹/编辑模式时布局切换控件会上下跳 */}
+      {!toolsInGroupRow && (
+        <div className="mt-[30px] flex h-[38px] flex-nowrap items-center gap-2.5 max-sm:mt-4">
+          {!nav.editMode && isLoggedIn && (
+            <span className="text-[13px] text-muted-foreground max-sm:hidden">长按卡片也可进入编辑</span>
+          )}
+          <span className="flex-1" />
+          {headerTools}
+        </div>
+      )}
 
       {nav.loading && !nav.loaded ? (
         <SkeletonGrid />
@@ -1183,12 +1243,12 @@ export default function HomePage() {
           {isLoggedIn ? (
             <Button className="mt-1.5" onClick={() => setEditState({ kind: 'group' })}>{t('addGroup')}</Button>
           ) : (
-            <Button asChild className="mt-1.5"><Link to="/login?redirect=/">去登录</Link></Button>
+            <Button className="mt-1.5" onClick={() => openLogin('/')}>去登录</Button>
           )}
         </div>
       ) : (
         <NavContextMenu target={{ kind: 'blank-page' }}>
-        <div>
+        <div data-tour="groups">
         {settings.homeView === 'folder' ? (
           <FolderListView groups={displayGroups} editMode={nav.editMode} pinnedIds={pinnedIds}
             onTogglePin={(item) => void togglePin(item)}
@@ -1218,6 +1278,7 @@ export default function HomePage() {
               disabledDrag={!nav.editMode || !canManage(g, user)}>
               {(handleRef) => (
                 <GroupSection group={g} editMode={nav.editMode} handleRef={handleRef}
+                  headerExtra={gi === 0 && toolsInGroupRow ? headerTools : undefined}
                   dropTargetId={dropTargetId} pinnedIds={pinnedIds}
                   onTogglePin={(item) => void togglePin(item)}
                   onEdit={(item) => setEditState({ kind: item.type === 'folder' ? 'folder' : 'item', item })}

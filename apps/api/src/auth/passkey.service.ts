@@ -175,6 +175,21 @@ export class PasskeyService {
   async remove(userId: number, id: number) {
     const row = await this.creds.findOne({ where: { id, userId } });
     if (!row) throw apiError(HttpStatus.NOT_FOUND, 'PASSKEY_NOT_FOUND', 'Passkey 不存在');
+    // 唯一登录方式保护：删掉最后一个 Passkey 后若无其他方式，账号将无法登录。
+    // 邮箱（验证码/OIDC 按邮箱映射）、用户名+密码、Google/GitHub 均算替代方式；
+    // 只有密码但无邮箱/用户名无法定位账号，不算。
+    const [user, mine] = await Promise.all([
+      this.users.findOne({ where: { id: userId } }),
+      this.creds.find({ where: { userId } }),
+    ]);
+    const hasAlternative = mine.length > 1
+      || !!user?.email
+      || (!!user?.passwordHash && !!user?.username)
+      || !!user?.googleSub
+      || !!user?.githubId;
+    if (!hasAlternative)
+      throw apiError(HttpStatus.CONFLICT, 'PASSKEY_SOLE_LOGIN_METHOD',
+        '这是当前账号唯一的登录方式，删除后将无法登录。请先绑定邮箱（绑定后也可设置密码），再删除 Passkey');
     await this.creds.remove(row);
     return { ok: true };
   }

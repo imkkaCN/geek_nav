@@ -2,18 +2,23 @@
 // 知识库（原备忘升级）：左侧分类树 + 右侧条目列表，详情页 Markdown 全文阅读。
 // 条目一律私有（后端强制），编辑器不提供公共切换；存量公共条目可转私有。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { openLogin } from '@/stores/login'
 import {
   ArrowLeft, ChevronRight, Eye, Folder, FolderOpen, Menu, Pencil, Pin, Plus, Search, Trash2,
 } from 'lucide-react'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
+import { demoNoteCats, demoNotes } from '@/api/demo'
 import { knowledgeApi, notesApi } from '@/api/content'
+import { uploadNavIcon } from '@/api/nav'
 import type { NoteCategoryDto, NoteDto } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
 import { fmtDateTimeShort } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
 import { CopyButton } from '@/components/common/CopyButton'
 import { AppSelect, CheckRow, Chip, Field, FieldRow, SegControl, textareaClass } from '@/components/common/form'
+import { TagsInput } from '@/components/common/CategoryTagsInput'
 import { DateTimePicker } from '@/components/common/DateTimePicker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,7 +26,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { ConfirmDialog, OpsDialog, StateBox } from '@/components/ops/shared'
+import { ConfirmDialog, OpsDialog, StateBox, ViewToggle } from '@/components/ops/shared'
+import type { PageView } from '@/stores/settings'
 import Markdown from './Markdown'
 import { cn } from '@/lib/utils'
 
@@ -139,9 +145,30 @@ const emptyForm = (categoryId: CatSel): NoteForm => ({
   pinned: false, remindAt: '',
 })
 
-function NoteEditor({ initial, cats, busy, onClose, onSave }: {
+/** 上传接口上限 2MB：超限的静态图先在前端等比压缩（最长边 1920，WebP/JPEG），GIF 不压。 */
+async function fitUploadLimit(file: File): Promise<File> {
+  const LIMIT = 2 * 1024 * 1024
+  if (file.size <= LIMIT || file.type === 'image/gif') return file
+  const bmp = await createImageBitmap(file)
+  try {
+    for (const [maxSide, quality] of [[1920, 0.85], [1600, 0.75], [1280, 0.65]] as const) {
+      const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(bmp.width * scale))
+      canvas.height = Math.max(1, Math.round(bmp.height * scale))
+      canvas.getContext('2d')?.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', quality))
+      if (blob && blob.size <= LIMIT)
+        return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' })
+    }
+  } finally { bmp.close() }
+  return file
+}
+
+function NoteEditor({ initial, cats, busy, onClose, onSave, tagSuggestions = [] }: {
   initial: NoteForm
   cats: NoteCategoryDto[]
+  tagSuggestions?: string[]
   busy: boolean
   onClose: () => void
   onSave: (f: NoteForm) => Promise<void>
@@ -149,7 +176,56 @@ function NoteEditor({ initial, cats, busy, onClose, onSave }: {
   const [form, setForm] = useState(initial)
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(0)
+  const [dragOver, setDragOver] = useState(false)
+  const taRef = useRef<HTMLTextAreaElement>(null)
   const patch = (p: Partial<NoteForm>) => setForm((f) => ({ ...f, ...p }))
+  const [historyTags, setHistoryTags] = useState<string[]>([])
+  useEffect(() => {
+    let alive = true
+    knowledgeApi.listNotes({})
+      .then((list) => { if (alive) setHistoryTags(list.map((n) => n.tags || '')) })
+      .catch(() => { /* 演示/未登录时无历史标签，不阻塞编辑 */ })
+    return () => { alive = false }
+  }, [])
+
+  /** 在光标处插入文本（无光标位置时追加到末尾），插入后光标落到文本之后。 */
+  function insertAtCursor(text: string) {
+    const ta = taRef.current
+    setForm((f) => {
+      const start = ta?.selectionStart ?? f.content.length
+      const end = ta?.selectionEnd ?? f.content.length
+      const before = f.content.slice(0, start)
+      const after = f.content.slice(end)
+      const sep = before && !before.endsWith('\n') ? '\n' : ''
+      const next = `${before}${sep}${text}\n${after}`
+      const pos = before.length + sep.length + text.length + 1
+      requestAnimationFrame(() => { ta?.focus(); ta?.setSelectionRange(pos, pos) })
+      return { ...f, content: next }
+    })
+  }
+
+  /** 粘贴/拖拽的图片：先插占位、走现有上传接口、成功换成 Markdown 图片，失败撤占位并提示。 */
+  async function handleImageFiles(files: File[]) {
+    const images = files.filter((f) => f.type.startsWith('image/'))
+    if (!images.length) return
+    for (const file of images) {
+      const token = `uploading-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const placeholder = `![图片上传中…](${token})`
+      insertAtCursor(placeholder)
+      setUploading((n) => n + 1)
+      try {
+        const { url } = await uploadNavIcon(await fitUploadLimit(file))
+        const alt = (file.name.replace(/\.[^.]+$/, '') || '图片').replace(/[[\]()]/g, '')
+        setForm((f) => ({ ...f, content: f.content.replace(placeholder, `![${alt}](${url})`) }))
+      } catch (e) {
+        setForm((f) => ({ ...f, content: f.content.replace(`${placeholder}\n`, '').replace(placeholder, '') }))
+        toast(errMsg(e, '图片上传失败'), 'error')
+      } finally {
+        setUploading((n) => n - 1)
+      }
+    }
+  }
   const catOptions = [
     { value: '', label: '未分类' },
     ...flattenCats(cats).map(({ cat, depth }) => ({
@@ -168,7 +244,9 @@ function NoteEditor({ initial, cats, busy, onClose, onSave }: {
         <>
           <span className="flex-1" />
           <Button variant="outline" disabled={busy} onClick={onClose}>取消</Button>
-          <Button disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</Button>
+          <Button disabled={busy || uploading > 0} onClick={save}>
+            {busy ? '保存中…' : uploading > 0 ? '图片上传中…' : '保存'}
+          </Button>
         </>
       )}>
       <form noValidate className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void save() }}>
@@ -182,8 +260,9 @@ function NoteEditor({ initial, cats, busy, onClose, onSave }: {
               onChange={(v) => patch({ categoryId: v })} />
           </Field>
           <Field label="标签">
-            <Input value={form.tags} maxLength={255} placeholder="逗号分隔，如 watchtower,代理"
-              onChange={(e) => patch({ tags: e.target.value })} />
+            <TagsInput value={form.tags} placeholder="输入后回车添加"
+              suggestions={[...tagSuggestions, ...historyTags]}
+              onChange={(v) => patch({ tags: v })} />
           </Field>
         </FieldRow>
         <div className="flex flex-col gap-1.5">
@@ -193,8 +272,28 @@ function NoteEditor({ initial, cats, busy, onClose, onSave }: {
               options={[{ value: 'edit', label: '编辑' }, { value: 'preview', label: '预览' }]} />
           </div>
           {mode === 'edit' ? (
-            <Textarea rows={14} value={form.content} placeholder={'# 标题\n\n支持 Markdown：代码块、表格、任务列表…'}
-              className={cn(textareaClass, 'font-mono')} onChange={(e) => patch({ content: e.target.value })} />
+            <>
+              <Textarea ref={taRef} rows={14} value={form.content}
+                placeholder={'# 标题\n\n支持 Markdown：代码块、表格、任务列表…\n图片可直接粘贴或拖进来，自动上传插入'}
+                className={cn(textareaClass, 'font-mono', dragOver && 'border-ring ring-[3px] ring-ring/50')}
+                onChange={(e) => patch({ content: e.target.value })}
+                onPaste={(e) => {
+                  const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
+                  if (files.length) { e.preventDefault(); void handleImageFiles(files) }
+                }}
+                onDragOver={(e) => {
+                  if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true) }
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'))
+                  setDragOver(false)
+                  if (files.length) { e.preventDefault(); void handleImageFiles(files) }
+                }} />
+              <p className="text-[12.5px] text-faint">
+                {uploading > 0 ? `正在上传 ${uploading} 张图片…` : '粘贴或拖拽图片到编辑框，自动上传并插入 Markdown 图片'}
+              </p>
+            </>
           ) : (
             <div className="min-h-[300px] rounded-[12px] border border-border bg-surface px-4 py-3">
               {form.content.trim()
@@ -383,15 +482,25 @@ export default function KnowledgeBase() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const isLoggedIn = useIsLoggedIn()
-  const [notes, setNotes] = useState<NoteDto[]>([])
-  const [cats, setCats] = useState<NoteCategoryDto[]>([])
-  const [loading, setLoading] = useState(true)
+  const tourDemo = useTourDemo()
+  // 引导访客演示：首帧同步预置；后台静默拉真实数据，有则替换
+  const [guestDemo] = useState(isTourGuestDemo)
+  const [notes, setNotes] = useState<NoteDto[]>(() => (guestDemo ? demoNotes : []))
+  const [cats, setCats] = useState<NoteCategoryDto[]>(() => (guestDemo ? demoNoteCats : []))
+  const [loading, setLoading] = useState(!guestDemo)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
   const [selected, setSelected] = useState<CatSel>('all')
   const [tag, setTag] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [view, setView] = useState<PageView>(() => {
+    try { return localStorage.getItem('content-view-notes') === 'list' ? 'list' : 'card' } catch { return 'card' }
+  })
+  const changeView = (v: PageView) => {
+    setView(v)
+    try { localStorage.setItem('content-view-notes', v) } catch { /* 忽略 */ }
+  }
   const [busy, setBusy] = useState(false)
   const [editor, setEditor] = useState<{ note: NoteDto | null; form: NoteForm } | null>(null)
   const [catEditor, setCatEditor] = useState<{ cat: NoteCategoryDto | null; name: string; parentId: string } | null>(null)
@@ -402,23 +511,49 @@ export default function KnowledgeBase() {
     return () => clearTimeout(t)
   }, [query])
 
+  const demoSeeded = useRef(guestDemo)
   const loadCats = useCallback(async () => {
+    if (demoSeeded.current) return
     if (!isLoggedIn) { setCats([]); return }
     setCats(await knowledgeApi.listCategories().catch(() => []))
   }, [isLoggedIn])
   const load = useCallback(async () => {
-    setLoading(true); setError('')
+    const seeded = demoSeeded.current
+    if (!seeded) { setLoading(true); setError('') }
     try {
-      setNotes(await knowledgeApi.listNotes({
+      const list = await knowledgeApi.listNotes({
         q: debouncedQ || undefined,
         categoryId: selected === 'all' ? undefined : selected,
         tag: tag || undefined,
-      }))
-    } catch (e) { setError(errMsg(e, '加载失败，请稍后重试')) }
-    finally { setLoading(false) }
+      })
+      if (seeded && !list.length && !debouncedQ && !tag && selected === 'all') return
+      if (seeded) { demoSeeded.current = false; useTourStore.getState().setDemoActive(false) }
+      setNotes(list)
+    } catch (e) { if (!seeded) setError(errMsg(e, '加载失败，请稍后重试')) }
+    finally { if (!seeded) setLoading(false) }
   }, [debouncedQ, selected, tag])
   useEffect(() => { void loadCats() }, [loadCats, user?.id])
   useEffect(() => { void load() }, [load, user?.id])
+  // 引导演示：无真实条目时注入演示分类与条目，结束恢复
+  useEffect(() => {
+    if (!tourDemo) {
+      if (demoSeeded.current) {
+        demoSeeded.current = false
+        useTourStore.getState().setDemoActive(false)
+        setNotes([]); setCats([]); void load(); void loadCats()
+      }
+      return
+    }
+    // 访客不等 loading 立即预置；已登录仍等真实列表确认为空才注入
+    if ((!user ? true : !loading) && !notes.length && !query && !tag && selected === 'all' && !demoSeeded.current) {
+      demoSeeded.current = true
+      setNotes(demoNotes); setCats(demoNoteCats); setError('')
+      setLoading(false)
+      useTourStore.getState().setDemoActive(true)
+    }
+    if (demoSeeded.current) useTourStore.getState().setDemoActive(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourDemo, loading, notes.length])
 
   const allTags = useMemo(() => {
     const set = new Set<string>()
@@ -457,14 +592,15 @@ export default function KnowledgeBase() {
 
   return (
     <main className="page">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
+      <div data-tour="notes" className="flex flex-wrap items-start justify-between gap-3.5">
         <div>
-          <h1 className="text-[17px] font-bold tracking-[-0.01em]">知识库</h1>
-          <p className="mt-0.5 max-w-[640px] text-[13.5px] text-muted-foreground">
+          <h1 className="text-[26px] leading-tight font-bold tracking-[-0.01em]">知识库</h1>
+          <p className="mt-1.5 max-w-[640px] text-[13.5px] text-muted-foreground">
             分类、标签与 Markdown 条目，沉淀基础设施、部署运维与故障手册。条目一律私有。
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ViewToggle value={view} onChange={changeView} />
           <Button variant="outline" className="md:hidden" onClick={() => setDrawerOpen(true)}>
             <Menu />分类
           </Button>
@@ -478,7 +614,7 @@ export default function KnowledgeBase() {
               </Button>
             </>
           ) : (
-            <Button asChild><Link to="/login?redirect=/notes">登录后新建</Link></Button>
+            <Button onClick={() => openLogin('/notes')}>登录后新建</Button>
           )}
         </div>
       </div>
@@ -499,7 +635,7 @@ export default function KnowledgeBase() {
             <label className="relative max-w-[420px] flex-[1_1_220px] max-sm:max-w-none">
               <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[17px] -translate-y-1/2 text-faint" />
               <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索知识库…" aria-label="搜索知识库" className="rounded-md pl-10" />
+                placeholder="搜索知识库…" aria-label="搜索知识库" className="h-11 rounded-md pl-10" />
             </label>
             <span className="text-[13px] text-muted-foreground">{notes.length} 条</span>
           </div>
@@ -513,7 +649,7 @@ export default function KnowledgeBase() {
           )}
 
           {loading ? (
-            <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1" aria-busy="true">
+            <div className="mt-4 grid gap-3.5 md:grid-cols-2" aria-busy="true">
               {Array.from({ length: 6 }, (_, i) => (
                 <Skeleton key={i} className="min-h-[140px] rounded-[var(--radius)] bg-surface" />
               ))}
@@ -544,11 +680,14 @@ export default function KnowledgeBase() {
               </StateBox>
             </div>
           ) : (
-            <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1">
+            <div className={view === 'list'
+              ? 'mt-4 flex flex-col gap-2.5'
+              : 'mt-4 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3'}>
               {notes.map((n) => (
                 <article key={n.id} title="点击查看条目详情"
                   onClick={() => navigate(`/notes/${n.id}`)}
-                  className="nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-[7px] p-3.5 transition-colors hover:border-border-strong">
+                  className={cn('nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-2 p-4 transition-colors hover:border-border-strong',
+                    view === 'card' && 'min-h-[168px]')}>
                   <div className="flex items-start gap-2">
                     <button type="button" onClick={() => navigate(`/notes/${n.id}`)}
                       className="min-w-0 flex-1 text-left">
@@ -559,7 +698,7 @@ export default function KnowledgeBase() {
                     {n.pinned && <Pin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="置顶" />}
                   </div>
                   {n.excerpt && (
-                    <p className="line-clamp-4 text-[13.5px] text-muted-foreground [overflow-wrap:anywhere]">{n.excerpt}</p>
+                    <p className="line-clamp-2 text-[13.5px] text-muted-foreground [overflow-wrap:anywhere]">{n.excerpt}</p>
                   )}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="outline">{catPath(cats, n.categoryId)}</Badge>
@@ -570,11 +709,12 @@ export default function KnowledgeBase() {
                       </button>
                     ))}
                     {n.visibility === 'public' && <Badge variant="outline">公共（旧备忘）</Badge>}
+                    {n.remindAt && <Badge variant="outline">提醒 {fmtDateTimeShort(n.remindAt)}</Badge>}
                   </div>
                   <div onClick={(e) => e.stopPropagation()}
                     className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-[12.5px] text-faint">
                     <Button variant="outline" size="sm" onClick={() => navigate(`/notes/${n.id}`)}>
-                      <Eye />查看
+                      <Eye />打开
                     </Button>
                     <span>更新 {fmtDateTimeShort(n.updatedAt)}</span>
                     {n.lastVerifiedAt && <span>验证 {fmtDateTimeShort(n.lastVerifiedAt)}</span>}
@@ -614,7 +754,7 @@ export default function KnowledgeBase() {
       </div>
 
       {editor && (
-        <NoteEditor initial={editor.form} cats={cats} busy={busy}
+        <NoteEditor initial={editor.form} cats={cats} busy={busy} tagSuggestions={allTags}
           onClose={() => setEditor(null)}
           onSave={async (f) => {
             await guard(async () => {

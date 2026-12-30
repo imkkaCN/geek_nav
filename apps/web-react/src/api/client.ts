@@ -5,10 +5,17 @@ export const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1'
 export class ApiError extends Error {
   status: number
   code?: string
-  constructor(status: number, message: string, code?: string) {
+  /** 限流剩余可尝试次数（后端限流错误透传） */
+  remainingAttempts?: number
+  /** 限流等待秒数 */
+  retryAfterSec?: number
+  constructor(status: number, message: string, code?: string,
+    extra?: { remainingAttempts?: number; retryAfterSec?: number }) {
     super(message)
     this.status = status
     this.code = code
+    this.remainingAttempts = extra?.remainingAttempts
+    this.retryAfterSec = extra?.retryAfterSec
   }
 }
 
@@ -29,12 +36,13 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw new ApiError(0, '无法连接服务器，请检查后端是否已启动')
   }
   const data = (await res.json().catch(() => null)) as
-    { message?: string | string[]; code?: string } | null
+    { message?: string | string[]; code?: string; remainingAttempts?: number; retryAfterSec?: number } | null
   if (!res.ok) {
     const message = Array.isArray(data?.message)
       ? data.message.join('；')
       : data?.message || `请求失败（${res.status}）`
-    throw new ApiError(res.status, message, data?.code)
+    throw new ApiError(res.status, message, data?.code,
+      { remainingAttempts: data?.remainingAttempts, retryAfterSec: data?.retryAfterSec })
   }
   return data as T
 }

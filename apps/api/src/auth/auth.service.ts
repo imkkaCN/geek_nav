@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,6 +13,8 @@ import { GithubProfile, GithubService } from './github.service';
 import { OidcProfile, OidcService } from './oidc.service';
 import { hashPasswordBcrypt, verifyAndUpgrade } from './password';
 import { LoginDto, RegisterDto } from './dto';
+import { AuthConfigService } from './auth-config.service';
+import { apiError } from '../common/errors';
 
 // 密码：bcryptjs cost 12 现行 + scrypt 旧哈希双验（登录成功自动升级），见 password.ts。
 const SESSION_TTL = 7 * 24 * 3600;
@@ -27,7 +29,8 @@ export class AuthService {
     @Optional() private emailCode?: EmailCodeService,
     @Optional() private google?: GoogleService,
     @Optional() private github?: GithubService,
-    @Optional() private oidc?: OidcService) {}
+    @Optional() private oidc?: OidcService,
+    @Optional() private authConfig?: AuthConfigService) {}
 
   /** 前端据此禁用未配置的登录方式并提示，不点进去才吃 503 */
   providers() {
@@ -38,13 +41,37 @@ export class AuthService {
       google: { configured: !!this.google?.configured },
       github: { configured: !!this.github?.configured },
       passkey: { configured: true }, // WebAuthn 无密钥配置，RP 从请求域名推导
-      oidc: { configured: !!this.oidc?.configured, accountUrl: this.oidc?.accountUrl ?? null }, // 单点登录开关：配齐 OIDC_* 才启用，默认本地登录
+      oidc: { configured: !!this.oidc?.configured, accountUrl: this.oidc?.accountUrl ?? null,
+        displayName: this.authConfig?.oidcDisplayName ?? '统一账号' },
+      registerEnabled: this.authConfig?.registerEnabled ?? true,
     };
   }
 
+  /** 固定窗口限流（默认 10 分钟 10 次）：返回剩余次数与窗口剩余秒数，
+   *  供失败提示「还可尝试 N 次」；超限直接 429 带等待分钟数。 */
   private async rateLimit(key: string, limit = 10, windowSec = 600) {
-    const n = await this.redis.incrWindow(`rl:${key}`, windowSec);
-    if (n > limit) throw new HttpException('操作过于频繁，请稍后再试', HttpStatus.TOO_MANY_REQUESTS);
+    const { count, ttlSec } = await this.redis.incrWindowTtl(`rl:${key}`, windowSec);
+    if (count > limit)
+      throw apiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED',
+        `操作过于频繁，请 ${Math.max(1, Math.ceil(ttlSec / 60))} 分钟后再试`,
+        { remainingAttempts: 0, retryAfterSec: ttlSec });
+    return { remainingAttempts: limit - count, retryAfterSec: ttlSec };
+  }
+  /** 给限流后发生的失败补剩余次数提示（已有提示/429/503 不重复补） */
+  private withRateHint<T>(rl: { remainingAttempts: number; retryAfterSec: number }, fn: () => Promise<T>): Promise<T> {
+    return fn().catch((e) => {
+      if (e instanceof HttpException && ![429, 503].includes(e.getStatus())) {
+        const raw = e.getResponse();
+        const msg = typeof raw === 'string' ? raw : (raw as { message?: string })?.message;
+        if (msg && !msg.includes('还可尝试') && !msg.includes('尝试次数已用完'))
+          throw apiError(e.getStatus(), 'RATE_HINT',
+            rl.remainingAttempts > 0
+              ? `${msg}，还可尝试 ${rl.remainingAttempts} 次`
+              : `${msg}，尝试次数已用完，请 ${Math.max(1, Math.ceil(rl.retryAfterSec / 60))} 分钟后再试`,
+            { remainingAttempts: rl.remainingAttempts, retryAfterSec: rl.retryAfterSec });
+      }
+      throw e;
+    });
   }
   async createSession(userId: number): Promise<string> {
     const token = randomBytes(32).toString('hex');
@@ -74,9 +101,19 @@ export class AuthService {
     return { user: publicUser(saved), token: await this.createSession(saved.id) };
   }
 
+  /** 开放注册开关（后台站点设置，默认开）：关时本站注册拒绝；
+   *  统一账号/Google/GitHub 自动建号不受影响（外部 IdP 已把关）。首用户放行防锁死。 */
+  private async assertRegisterOpen() {
+    if (this.authConfig && !this.authConfig.registerEnabled
+      && (await this.users.count()) > 0)
+      throw apiError(HttpStatus.FORBIDDEN, 'REGISTER_DISABLED', '本站已关闭注册，请使用已有账号登录');
+  }
+
   async register(dto: RegisterDto, currentUser: User | null, ip: string) {
     if (currentUser) throw new BadRequestException('已登录，不能重复注册');
-    await this.rateLimit(`register:${ip}`);
+    await this.assertRegisterOpen();
+    const rl = await this.rateLimit(`register:${ip}`);
+    return this.withRateHint(rl, async () => {
     const email = dto.email?.toLowerCase().trim() || null;
     const username = dto.username?.trim() || null;
     if (!email && !username) throw new BadRequestException('邮箱与用户名至少填一个');
@@ -94,19 +131,26 @@ export class AuthService {
       passwordHash: await hashPasswordBcrypt(dto.password), passwordAlgo: 'bcrypt',
     });
     return { user: publicUser(user), token: await this.createSession(user.id) };
+    });
   }
 
   /** account/email 二选一：含 @ 按邮箱，否则按 username（无邮箱用户入口）。 */
   async login(dto: LoginDto, ip: string) {
     const account = (dto.account ?? dto.email ?? '').trim();
     if (!account) throw new BadRequestException('请输入邮箱或用户名');
-    await this.rateLimit(`login:${ip}:${account.toLowerCase()}`);
+    const rl = await this.rateLimit(`login:${ip}:${account.toLowerCase()}`);
     const user = account.includes('@')
       ? await this.users.findOne({ where: { email: account.toLowerCase() } })
       : await this.users.findOne({ where: { username: account } });
-    if (!user?.passwordHash) throw new UnauthorizedException('账号或密码错误');
+    // 账号不存在与密码错误同文案防枚举，只补剩余次数
+    const badCredential = () => apiError(HttpStatus.UNAUTHORIZED, 'INVALID_CREDENTIALS',
+      rl.remainingAttempts > 0
+        ? `账号或密码错误，还可尝试 ${rl.remainingAttempts} 次`
+        : `账号或密码错误，尝试次数已用完，请 ${Math.max(1, Math.ceil(rl.retryAfterSec / 60))} 分钟后再试`,
+      { remainingAttempts: rl.remainingAttempts, retryAfterSec: rl.retryAfterSec });
+    if (!user?.passwordHash) throw badCredential();
     const { ok, upgraded } = await verifyAndUpgrade(dto.password, user);
-    if (!ok) throw new UnauthorizedException('账号或密码错误');
+    if (!ok) throw badCredential();
     return this.finishLogin(user, upgraded);
   }
 
@@ -120,7 +164,8 @@ export class AuthService {
     password: string, confirmPassword: string, ip: string) {
     const email = emailRaw.toLowerCase().trim();
     if (password !== confirmPassword) throw new BadRequestException('两次输入的密码不一致');
-    await this.rateLimit(`password-reset:${ip}:${email}`);
+    const rl = await this.rateLimit(`password-reset:${ip}:${email}`);
+    return this.withRateHint(rl, async () => {
     await this.emailCode!.verify(email, code);
     const user = await this.users.findOne({ where: { email } });
     if (!user) throw new BadRequestException('验证码不正确或账号不存在');
@@ -128,16 +173,36 @@ export class AuthService {
     user.passwordAlgo = 'bcrypt';
     await this.users.save(user);
     return { ok: true as const };
+    });
   }
 
   /** 邮箱验证码登录：未注册自动建号（无密码，后续可在个人中心设置） */
   async loginByEmailCode(emailRaw: string, code: string, ip: string) {
     const email = emailRaw.toLowerCase().trim();
-    await this.rateLimit(`email-login:${ip}:${email}`);
+    const rl = await this.rateLimit(`email-login:${ip}:${email}`);
+    return this.withRateHint(rl, async () => {
     await this.emailCode!.verify(email, code);
-    const user = (await this.users.findOne({ where: { email } }))
-      ?? await this.createUser({ email, nickname: email.split('@')[0], passwordHash: null });
+    let user = await this.users.findOne({ where: { email } });
+    if (!user) {
+      await this.assertRegisterOpen(); // 验证码自动建号也算本站注册
+      user = await this.createUser({ email, nickname: email.split('@')[0], passwordHash: null });
+    }
     return this.finishLogin(user);
+    });
+  }
+
+  /** 本地账号绑定/换绑邮箱（Passkey 无邮箱建号等）：验证码确认后写入，
+   *  邮箱已被其他账号占用则拒绝；同邮箱重复绑定视为成功。 */
+  async bindEmail(user: User, emailRaw: string, code: string, ip: string) {
+    const email = emailRaw.toLowerCase().trim();
+    const rl = await this.rateLimit(`email-bind:${ip}:${user.id}`);
+    return this.withRateHint(rl, async () => {
+      await this.emailCode!.verify(email, code);
+      const taken = await this.users.findOne({ where: { email } });
+      if (taken && taken.id !== user.id) throw new ConflictException('邮箱已注册');
+      user.email = email;
+      return { user: publicUser(await this.users.save(user)) };
+    });
   }
 
   /** Google 登录：先按 google_sub、再按已验证邮箱关联，最后自动建号 */
@@ -208,6 +273,7 @@ export class AuthService {
 
   /** Passkey 无感建号：访客创建 Passkey 验证通过后自动建号 */
   async createPasskeyUser(): Promise<User> {
+    await this.assertRegisterOpen(); // 访客 Passkey 建号也算本站注册
     return this.createUser({ nickname: 'GeekNav 用户', passwordHash: null });
   }
 
