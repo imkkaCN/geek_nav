@@ -17,6 +17,7 @@ import { AuditService } from './audit.service';
 import { FeaturesService } from '../users/features.service';
 import { CONTAINER_ID_RE, NO_SHELL_MESSAGE, TerminalService } from './terminal.service';
 import { AgentHubService } from './agent-hub.service';
+import { AuthConfigService } from '../auth/auth-config.service';
 
 /**
  * Docker / Compose / 终端（第三阶段）：
@@ -39,7 +40,10 @@ export class OpsService {
     private features?: FeaturesService,
     @Optional() private terminal?: TerminalService,
     @Optional() private agentHub?: AgentHubService,
+    @Optional() private authConfig?: AuthConfigService,
   ) {}
+  private writeOn() { return (this.authConfig ? this.authConfig.opsWriteEnabled : this.cfg.get<string>('OPS_WRITE_ENABLED') === 'true') || isMockMode(this.cfg); }
+  private terminalOn() { return this.authConfig ? this.authConfig.opsTerminalEnabled : this.cfg.get<string>('OPS_TERMINAL_ENABLED') === 'true'; }
 
   private async resolveServer(user: User, serverId?: number): Promise<Server | null> {
     if (serverId != null) return this.servers.getOwned(user, serverId);
@@ -74,13 +78,13 @@ export class OpsService {
     const agentRead = isAgent && !!(server as any).agentDockerRead;
     const agentWrite = isAgent && !!(server as any).agentDockerWrite;
     const agentTerm = isAgent && !!(server as any).agentTerminal;
-    const globalWrite = this.agentHub ? this.agentHub.globalWriteEnabled() : isWriteEnabled(this.cfg);
-    const globalTerminal = this.cfg.get<string>('OPS_TERMINAL_ENABLED') === 'true';
+    const globalWrite = this.agentHub ? this.agentHub.globalWriteEnabled() : this.writeOn();
+    const globalTerminal = this.terminalOn();
     return {
       configured: true, mock: isMockMode(this.cfg) && !isAgent,
       // 前端据此禁用写按钮+友好提示（服务端仍强制门控，见 assertWriteGate 与 hub 逐命令校验）；
       // Agent 型写按钮 = 全局写开关 + docker_write 能力都开才可用
-      writeEnabled: isAgent ? (globalWrite && agentWrite) : isWriteEnabled(this.cfg),
+      writeEnabled: isAgent ? (globalWrite && agentWrite) : this.writeOn(),
       readOnly: isAgent && !agentWrite,
       readOnlyReason: isAgent && !agentWrite ? 'agent-docker-write-disabled' : null,
       agentOnline: isAgent ? (this.agentHub?.isOnline(server.id) ?? false) : null,
@@ -267,11 +271,11 @@ export class OpsService {
       await this.audit.record({ userId: user.id, action, targetType, targetId, serverId, result: 'denied', detail: 'CONFIRM_REQUIRED', ip });
       throw new BadRequestException({ code: 'CONFIRM_REQUIRED', message: '写操作需要 confirm:true 二次确认' });
     }
-    if (!isWriteEnabled(this.cfg)) {
-      await this.audit.record({ userId: user.id, action, targetType, targetId, serverId, result: 'disabled', detail: 'OPS_WRITE_ENABLED 未开启', ip });
+    if (!this.writeOn()) {
+      await this.audit.record({ userId: user.id, action, targetType, targetId, serverId, result: 'disabled', detail: '运维写操作未开启', ip });
       throw new ForbiddenException({
         code: 'OPS_WRITE_DISABLED',
-        message: '写操作默认禁用（服务端 OPS_WRITE_ENABLED=true 或 staging mock 模式才开启）',
+        message: '写操作默认禁用：管理员在「管理后台 → 站点设置 → 运维功能」开启',
       });
     }
   }
@@ -684,12 +688,12 @@ export class OpsService {
   async terminalSession(user: User, serverId: number, containerId?: string) {
     const server = await this.servers.getOwned(user, serverId); // 非本人 404
     const featureOn = this.features ? (await this.features.getForUser(user.id)).terminal : false;
-    const envOn = this.cfg.get<string>('OPS_TERMINAL_ENABLED') === 'true';
+    const envOn = this.terminalOn();
     const isAgent = server.connType === 'agent';
     // Agent 型全局写开关以 env 为准（mock 不冒充）；其余沿用 isWriteEnabled（含 mock）
     const writeOn = isAgent
       ? (this.agentHub ? this.agentHub.globalWriteEnabled() : this.cfg.get<string>('OPS_WRITE_ENABLED') === 'true')
-      : isWriteEnabled(this.cfg);
+      : this.writeOn();
     const agentTermOn = !isAgent || !!(server as any).agentTerminal;
     let enabled = featureOn && envOn && writeOn && dockerEnabled(server) && agentTermOn;
     let reason = enabled ? null
@@ -713,7 +717,7 @@ export class OpsService {
         message: reason === 'NO_SHELL' ? NO_SHELL_MESSAGE
           : reason === 'AGENT_TERMINAL_DISABLED'
             ? '该服务器未开启 Agent 终端能力（默认关）：在个人中心编辑该服务器，打开「终端」后再试'
-            : '容器终端默认禁用（需功能开关 terminal + OPS_TERMINAL_ENABLED=true + 写操作开启）',
+            : '容器终端默认禁用（需功能开关 terminal + 管理员开启终端与写操作）',
       } : {}),
     };
   }

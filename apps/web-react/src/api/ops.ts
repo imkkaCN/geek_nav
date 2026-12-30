@@ -175,20 +175,12 @@ export const opsApi = {
   audit: (limit = 50) => apiFetch<{ logs: AuditLog[] }>(`/ops/audit?limit=${limit}`),
 }
 
-/**
- * 写操作+终端开启命令（在部署目录整段粘贴执行一条）：
- * 把两行开关写进栈 .env（先删旧行防重复/旧 false 残留）并重启单容器。
- * 禁用提示里原样展示 + 一键复制，不只甩变量名。
- */
-export const OPS_ENABLE_COMMAND =
-  "cd /opt/stacks/geeknav && sed -i '/^OPS_WRITE_ENABLED=/d;/^OPS_TERMINAL_ENABLED=/d' .env" +
-  " && printf 'OPS_WRITE_ENABLED=true\\nOPS_TERMINAL_ENABLED=true\\n' >> .env && docker compose up -d"
 
 /** 后端门控错误码 → 友好中文（UI 统一展示，不把英文码甩给用户） */
 export function opsFriendlyError(code: string | undefined, fallback: string): string {
   switch (code) {
-    case 'OPS_WRITE_DISABLED': return '写操作已被服务端禁用（默认关闭）。开启命令见 Docker 页横幅，可一键复制到部署机执行。'
-    case 'TERMINAL_DISABLED': return '终端已被服务端禁用（默认关闭）。开启命令见本页横幅，可一键复制到部署机执行。'
+    case 'OPS_WRITE_DISABLED': return '写操作已禁用（默认关闭）。管理员在「管理后台 → 站点设置 → 运维功能」开启。'
+    case 'TERMINAL_DISABLED': return '终端已禁用（默认关闭）。管理员在「管理后台 → 站点设置 → 运维功能」开启。'
     case 'NO_SHELL': return '该容器无 shell（镜像里没有 sh/bash/ash/zsh，如 scratch 精简镜像），无法打开终端。可改看「日志」。'
     case 'FEATURE_DISABLED': return '该功能在你的功能开关里是关闭的，请先在右上角齿轮菜单里打开。'
     case 'CONFIRM_REQUIRED': return '写操作需要二次确认，请重试并确认。'

@@ -30,6 +30,7 @@ import { useSettingsStore } from '@/stores/settings'
 export function SiteSettings() {
   const [form, setForm] = useState({ title: '', iconUrl: '', faviconUrl: '', footerName: '', footerIntro: '', footerLinks: '', footerCopyright: '', hitokotoApi: '', icpBeian: '', policeBeian: '', heroSubtitle: '', contactEmail: '', contactUrl: '' })
   const [hitokotoOn, setHitokotoOn] = useState(true)
+  const [ops, setOps] = useState({ opsWriteEnabled: false, opsTerminalEnabled: false })
   const [saving, setSaving] = useState(false)
   useEffect(() => {
     void fetchSiteMeta().then((m) => {
@@ -42,6 +43,7 @@ export function SiteSettings() {
       })
       setHitokotoOn(m.hitokotoEnabled !== '0' && m.hitokotoEnabled !== 'false')
     })
+    void authConfigApi.get().then((v) => setOps({ opsWriteEnabled: !!v.enabled.opsWriteEnabled, opsTerminalEnabled: !!v.enabled.opsTerminalEnabled })).catch(() => undefined)
   }, [])
   const field = (key: keyof typeof form, label: string, placeholder: string, wide = false) => (
     <div className={cn('flex min-w-0 flex-col gap-1.5', wide && 'sm:col-span-2')}>
@@ -81,6 +83,7 @@ export function SiteSettings() {
     try {
       for (const [k, v] of Object.entries(form)) await updateSiteMeta(k, v.trim())
       await updateSiteMeta('hitokotoEnabled', hitokotoOn ? '1' : '0')
+      await authConfigApi.save({ ...ops })
       await useSettingsStore.getState().loadSiteMeta()
       toast('站点设置已保存')
     } catch (e) { toast(errMsg(e, '保存失败'), 'error') } finally { setSaving(false) }
@@ -126,6 +129,23 @@ export function SiteSettings() {
               placeholder={'每行一条：名称|https://example.com'}
               onChange={(e) => setForm({ ...form, footerLinks: e.target.value })} />
           </div>
+        </div>
+      </div>
+      <div className="nav-card-surface flex flex-col gap-4 p-5 max-md:p-4">
+        <h2 className="text-[16px] font-semibold">运维功能</h2>
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex flex-col gap-0.5">
+            <Label htmlFor="ops-write">Docker 写操作</Label>
+            <span className="text-[12.5px] text-muted-foreground">容器启停/重启、Compose 编辑与部署。默认关闭，开启后仍需每台服务器单独授权。</span>
+          </span>
+          <Switch id="ops-write" checked={ops.opsWriteEnabled} onCheckedChange={(v) => setOps({ ...ops, opsWriteEnabled: v })} />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex flex-col gap-0.5">
+            <Label htmlFor="ops-terminal">终端</Label>
+            <span className="text-[12.5px] text-muted-foreground">容器/宿主终端。默认关闭，需同时开启写操作与每台服务器的终端能力。</span>
+          </span>
+          <Switch id="ops-terminal" checked={ops.opsTerminalEnabled} onCheckedChange={(v) => setOps({ ...ops, opsTerminalEnabled: v })} />
         </div>
       </div>
       <div className="flex justify-end">

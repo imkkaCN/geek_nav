@@ -1,0 +1,68 @@
+#!/bin/bash
+export PATH=/var/apps/nodejs_v22/target/bin:$PATH
+APP_DIR="${TRIM_APPDEST:-$(dirname "$0")/../app}"
+DATA_DIR="${TRIM_PKGVAR:-$APP_DIR/../var}"
+PID_FILE="$DATA_DIR/geeknav.pid"
+GW_PID_FILE="$DATA_DIR/gateway.pid"
+SOCKET_PATH="$APP_DIR/app.sock"
+LOG_FILE="$DATA_DIR/geeknav.log"
+mkdir -p "$DATA_DIR/uploads"
+is_running() { [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; }
+case "$1" in
+  start)
+    is_running && exit 0
+    # 密钥持久化到数据目录
+    for kv in "MASTER_KEY:.master-key" "EMAIL_CODE_SECRET:.email-code-secret"; do
+      name=${kv%%:*}; file=${kv##*:}
+      if [ ! -s "$DATA_DIR/$file" ]; then head -c 32 /dev/urandom | base64 | tr -d '\n' > "$DATA_DIR/$file"; chmod 600 "$DATA_DIR/$file"; fi
+      export "$name=$(cat "$DATA_DIR/$file")"
+    done
+    # 安装向导管理员账号（install_callback 存的临时文件）：导出给后端首启建号，
+    # 健康检查通过后删除；启动失败保留，下次启动重试。已有账号时后端不覆盖密码。
+    if [ -s "$DATA_DIR/.admin-email" ] && [ -s "$DATA_DIR/.admin-password" ]; then
+      ADMIN_EMAIL="$(cat "$DATA_DIR/.admin-email")"
+      ADMIN_PASSWORD="$(cat "$DATA_DIR/.admin-password")"
+      export ADMIN_EMAIL ADMIN_PASSWORD
+    fi
+    # 访问端口：安装向导填的值存 .port，默认 2027；直连 NAS_IP:端口 与 Agent 共用
+    PORT_NUM=2027
+    if [ -s "$DATA_DIR/.port" ]; then
+      _p="$(tr -dc '0-9' < "$DATA_DIR/.port")"
+      [ -n "$_p" ] && [ "$_p" -ge 1024 ] && [ "$_p" -le 65535 ] && PORT_NUM="$_p"
+    fi
+    # 开放注册初始值：向导开关存 .register-enabled，默认关；后台改过后以 DB 为准
+    REGISTER_ENABLED=0
+    [ -s "$DATA_DIR/.register-enabled" ] && [ "$(cat "$DATA_DIR/.register-enabled")" = "1" ] && REGISTER_ENABLED=1
+    export REGISTER_ENABLED
+    # 直连地址：Agent/Skill 命令默认走 NAS_IP:向导端口，不用飞牛网关域名；
+    # 外网域名在界面里可选。探测不到内网 IP 时不注入，前端回退当前域名。
+    LAN_IP="$(node -e "const os=require('os');const ips=Object.values(os.networkInterfaces()).flat().filter(i=>i&&i.family==='IPv4'&&!i.internal).map(i=>i.address);const score=a=>a.startsWith('192.168.')?0:a.startsWith('10.')?1:/^172\.(1[6-9]|2\d|3[01])\./.test(a)?2:3;ips.sort((a,b)=>score(a)-score(b));if(ips[0])process.stdout.write(ips[0])" 2>/dev/null)"
+    DIRECT_ENV=""
+    if [ -n "$LAN_IP" ]; then
+      DIRECT_ENV="GEEKNAV_DIRECT_BASE_URL=http://$LAN_IP:$PORT_NUM AGENT_LAN_URL=ws://$LAN_IP:$PORT_NUM"
+    fi
+    cd "$APP_DIR/server" || exit 1
+    env $DIRECT_ENV NODE_ENV=production PORT="$PORT_NUM" PUBLIC_DIR="$APP_DIR/server/public" \
+    DATA_DIR="$DATA_DIR" UPLOAD_DIR="$DATA_DIR/uploads" DISABLE_REDIS=true FRAME_ANCESTORS=self TZ=Asia/Shanghai \
+    nohup node dist/main.js >> "$LOG_FILE" 2>&1 &
+    echo $! > "$PID_FILE"
+    unset ADMIN_EMAIL ADMIN_PASSWORD
+    SOCKET_PATH="$SOCKET_PATH" GEEKNAV_PORT="$PORT_NUM" nohup node gateway.js >> "$LOG_FILE" 2>&1 &
+    echo $! > "$GW_PID_FILE"
+    for i in $(seq 1 30); do
+      if P="$PORT_NUM" node -e "fetch('http://127.0.0.1:'+process.env.P+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
+        rm -f "$DATA_DIR/.admin-email" "$DATA_DIR/.admin-password"; exit 0
+      fi
+      is_running || { echo "GeekNav 启动失败，看 $LOG_FILE" > "${TRIM_TEMP_LOGFILE:-/dev/null}"; exit 1; }
+      sleep 1
+    done
+    exit 0
+    ;;
+  stop)
+    [ -f "$GW_PID_FILE" ] && kill "$(cat "$GW_PID_FILE")" 2>/dev/null; rm -f "$GW_PID_FILE" "$SOCKET_PATH"
+    if is_running; then kill "$(cat "$PID_FILE")" 2>/dev/null; for i in $(seq 1 10); do is_running || break; sleep 1; done; kill -9 "$(cat "$PID_FILE")" 2>/dev/null; fi
+    rm -f "$PID_FILE"; exit 0
+    ;;
+  status) is_running && exit 0; exit 3 ;;
+  *) echo "Unknown command: $1" > "${TRIM_TEMP_LOGFILE:-/dev/null}"; exit 1 ;;
+esac

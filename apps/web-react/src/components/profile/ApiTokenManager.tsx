@@ -17,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { ConfirmDialog, OpsDialog, Spinner } from '@/components/ops/shared'
 import ApiDocs, { API_RESOURCE_LABELS, buildAiInstruction, buildSkillInstallInstruction } from '@/components/profile/ApiDocs'
+import { fetchDirectBaseUrl } from '@/lib/direct-base'
 
 const RESOURCES = Object.keys(API_RESOURCE_LABELS)
 const ALL_SCOPES = RESOURCES.flatMap((r) => [`${r}:read`, `${r}:write`])
@@ -38,6 +39,9 @@ function expiryLabel(t: ApiTokenDto): string {
 }
 
 export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boolean }) {
+  const [directBase, setDirectBase] = useState<string | null>(null)
+  useEffect(() => { void fetchDirectBaseUrl().then(setDirectBase) }, [])
+  const copyOrigin = directBase || window.location.origin
   const [tokens, setTokens] = useState<ApiTokenDto[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -203,11 +207,11 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
             <CopyButton variant="outline" label="复制令牌" text={created.token} okMsg="令牌已复制"
               fallbackTitle="复制 API 令牌" />
             <CopyButton variant="outline" label="复制 API 文档（含令牌）"
-              getText={() => buildAiInstruction(window.location.origin, created.token, created.scopes)}
+              getText={() => buildAiInstruction(copyOrigin, created.token, created.scopes)}
               okMsg="完整文档已复制（含令牌），粘贴给 AI 工具就能直接用"
               fallbackTitle="复制 API 文档" />
             <CopyButton variant="outline" label="复制一句话装 Skill（含令牌）"
-              getText={() => buildSkillInstallInstruction(window.location.origin, created.token)}
+              getText={() => buildSkillInstallInstruction(copyOrigin, created.token)}
               okMsg="已复制（含令牌），粘贴给 AI 它就能自己装好 Skill"
               fallbackTitle="复制一句话给 AI" />
           </div>

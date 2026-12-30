@@ -43,7 +43,8 @@ export function buildCsp(env: NodeJS.ProcessEnv = process.env, extraOrigins: str
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    // 默认禁止嵌入；fnOS 等同源 iframe 桌面设 FRAME_ANCESTORS=self 放行
+    `frame-ancestors ${env.FRAME_ANCESTORS === 'self' ? "'self'" : "'none'"}`,
   ].join('; ');
 }
 

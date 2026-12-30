@@ -77,7 +77,7 @@ async function bootstrap() {
     // handler 里自行 setHeader 覆盖此默认值。
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Security-Policy', buildCsp(process.env, authConfig.cspOrigins()));
-    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Frame-Options', process.env.FRAME_ANCESTORS === 'self' ? 'SAMEORIGIN' : 'DENY');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), payment=(), geolocation=(self)');
