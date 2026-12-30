@@ -1,6 +1,7 @@
 'use client'
 import { useLayoutEffect, useRef, useState } from 'react'
 import LiquidGlass from 'liquid-glass-react'
+import { useSettingsStore } from '@/stores/settings'
 
 /**
  * liquid-glass-react 背景折射层（MIT）：塞进玻璃面内部作背景层，
@@ -29,6 +30,7 @@ export default function LiquidGlassLayer({ cornerRadius = 16, displacementScale 
   blurAmount?: number
   aberrationIntensity?: number
 }) {
+  const glassOn = useSettingsStore((s) => s.liquidGlass)
   const hostRef = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
   const [sizeKey, setSizeKey] = useState(0)
@@ -69,7 +71,7 @@ export default function LiquidGlassLayer({ cornerRadius = 16, displacementScale 
     }
   }, [])
 
-  if (!liquidLibEnabled) return null
+  if (!liquidLibEnabled || !glassOn) return null
   return (
     <div ref={hostRef} aria-hidden className="liquid-lib-layer"
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>

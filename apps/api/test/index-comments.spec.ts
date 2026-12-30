@@ -110,7 +110,7 @@ describe('IndexAndComments migration', () => {
       expect(src).toContain('1736000000000-IndexAndComments');
       expect(src.indexOf('MonitorRetention1735900000000]')).toBe(-1);
       // 后续迁移接在本迁移之后，顺序不变（…AlertBindings → AgentDockerByCapability）
-      expect(src.indexOf('MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000, FolderParent1737600000000, KnowledgeBase1737700000000, ApiTokenScopes1737800000000, SnapshotsIdempotency1737900000000, SkillImportSource1738000000000, AiAssistant1738100000000, SkillFiles1738200000000, AuthConfig1738300000000, HideSearchMenu1738400000000, ShowAiAccess1738500000000]'))
+      expect(src.indexOf('MonitorRetention1735900000000, IndexAndComments1736000000000, AgentReverse1736100000000, AgentReverse21736200000000, AgentEnableSync1736300000000, AlertBindings1736400000000, GlobalAlertSwitch1736500000000, ServiceRecentChecks1736600000000, FolderDescription1736700000000, ServiceIcon1736800000000, CollapsedGroups1736900000000, AuthProviders1737000000000, AgentDockerByCapability1737100000000, ServicePublic1737200000000, ServiceHourlyChecks1737300000000, ServiceGroupSort1737400000000, UserStatusSlug1737500000000, FolderParent1737600000000, KnowledgeBase1737700000000, ApiTokenScopes1737800000000, SnapshotsIdempotency1737900000000, SkillImportSource1738000000000, AiAssistant1738100000000, SkillFiles1738200000000, AuthConfig1738300000000, HideSearchMenu1738400000000, ShowAiAccess1738500000000, LiquidGlass1738600000000]'))
         .toBeGreaterThan(-1);
     }
   });
@@ -134,7 +134,7 @@ describe('迁移定义与实体元数据逐列对账', () => {
       'servers.agent_docker_write', 'servers.agent_terminal',
       'alert_configs.server_global_enabled', 'alert_configs.service_global_enabled',
       'service_monitors.recent_checks', 'service_monitors.icon_url', 'service_monitors.is_public', 'service_monitors.hourly_checks', 'service_monitors.group_name', 'service_monitors.sort_order',
-      'folders.description', 'folders.parent_id', 'user_prefs.collapsed_group_ids', 'user_prefs.show_search', 'user_prefs.auto_hide_header', 'user_prefs.show_ai_access', 'users.github_id', 'users.status_slug',
+      'folders.description', 'folders.parent_id', 'user_prefs.collapsed_group_ids', 'user_prefs.show_search', 'user_prefs.auto_hide_header', 'user_prefs.show_ai_access', 'user_prefs.liquid_glass', 'users.github_id', 'users.status_slug',
       'notes.category_id', 'notes.tags', 'notes.last_verified_at', 'notes.source_path',
       'skills.license_url', 'skills.import_hash', 'skills.import_commit', 'skills.import_package_hash', // SkillImportSource/SkillFiles
     ]);
