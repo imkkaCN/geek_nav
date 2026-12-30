@@ -24,10 +24,14 @@ A self-hosted navigation panel where AI manages your collections — bookmarks, 
 - 🛟 **Undo AI mistakes**: automatic pre-write snapshots with one-click restore; idempotent imports never duplicate on retry; tokens only touch the five collection types, never servers
 - 🧩 **Five collections, one site**: bookmarks / prompts / Skills / todos / knowledge base, detail views, unified search
 - 📦 **Skills as packages**: import from GitHub with scripts source included, browse the file tree, check updates with diffs, sync locally installed Skills in one command
-- 🧭 Groups + nested folders, grid/folder views, drag to sort, bulk bookmark import
+- 🧭 Groups + nested folders, relaxed/compact/list/folder views, drag to sort, bulk bookmark import
 - 🐳 Server & Docker monitoring: status, logs, terminal, alerts, public status page; agent installs with one command
 - 🔐 Multi-user private isolation; local sign-in / Google / GitHub / Passkey / OIDC SSO
 - 🍉 Black-and-white UI, dark/light, mobile-ready, 9 UI languages
+- 🫧 **Liquid-glass UI**: refractive glass + animated wallpapers (aurora / retro pixels / rays / waves / peaks / solid color / your own upload), glass can be switched off to save power; Nav-only / Nav + content / Full mode presets and a first-run tour
+- ⏰ **Nothing slips**: todo due reminders (lead time configurable, sent once via alert channels); service monitors show SSL certificate days left, checked once a day with expiry alerts
+- 📱 **Installable PWA**: "Install app" in settings, add to home screen for a full-screen app
+- 🛠️ **Split admin panels**: Site / Sign-in / Mail / Users / Audit; OIDC, Google/GitHub, mail sending and open registration are configured in the admin UI and take effect on save — no env vars
 
 ## 🖼️ Preview
 
@@ -35,9 +39,9 @@ A self-hosted navigation panel where AI manages your collections — bookmarks, 
 | --- | --- | --- |
 | ![GeekNav dark](../assets/home-dark.png) | ![GeekNav light](../assets/home-light.png) | ![GeekNav mobile](../assets/home-mobile.png) |
 
-| AI access | Skill package source |
+| AI access | Skill collection |
 | --- | --- |
-| ![AI access](../assets/ai-dialog.png) | ![Skill file tree](../assets/skill-files.png) |
+| ![AI access](../assets/ai-dialog.png) | ![Skill collection](../assets/skill-files.png) |
 
 | Server monitoring |
 | --- |

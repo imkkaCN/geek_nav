@@ -24,10 +24,14 @@
 - 🛟 **整理错了能恢复**：批量写入前自动存快照，一键恢复；幂等导入断网重试不重复；令牌只能碰五类收藏，服务器相关永远不开放
 - 🧩 **五类收藏一个站**：书签 / 提示词 / Skill / 待办 / 知识库，点开看详情，搜索一起出结果
 - 📦 **Skill 整包收藏**：GitHub 链接导入含 scripts 源码，文件树看代码，检查更新看差异，本地已装一键同步
-- 🧭 分组 + 多层嵌套文件夹，宫格/文件夹视图切换，拖拽排序，浏览器书签批量导入
+- 🧭 分组 + 多层嵌套文件夹，宽松/紧凑/列表/文件夹四档视图切换，拖拽排序，浏览器书签批量导入
 - 🐳 服务器与 Docker 监控：状态、日志、终端、告警、公开状态页，Agent 反连一条命令安装
 - 🔐 多用户私有隔离，本地登录 / Google / GitHub / Passkey / OIDC 单点登录
 - 🍉 黑白极简界面，深/浅色，移动端适配，9 种界面语言
+- 🫧 **液态玻璃 UI**：折射玻璃 + 动态壁纸（极光/复古像素/流光/波浪/山峦/纯色/自定义上传），设置里可一键关玻璃省电；纯享导航 / 导航+内容 / 全功能三档模式预设，首次打开有功能引导
+- ⏰ **提醒不漏**：待办到期通知（提前量可选，走告警通道只发一次）；服务监控显示 SSL 证书剩余天数，一天查一次、临期告警
+- 📱 **可安装为应用（PWA）**：设置里「安装应用」，手机添加到主屏幕全屏打开
+- 🛠️ **管理员后台拆分**：站点 / 登录 / 邮件 / 用户 / 审计分开管；统一账号（OIDC）、Google/GitHub、发信、开放注册都在后台填，保存即生效，不用改环境变量
 
 ## 🖼️ 预览截图
 
@@ -35,9 +39,9 @@
 | --- | --- | --- |
 | ![GeekNav dark](docs/assets/home-dark.png) | ![GeekNav light](docs/assets/home-light.png) | ![GeekNav mobile](docs/assets/home-mobile.png) |
 
-| AI 接入 | Skill 整包源码 |
+| AI 接入 | Skill 收藏 |
 | --- | --- |
-| ![AI 接入](docs/assets/ai-dialog.png) | ![Skill 文件树](docs/assets/skill-files.png) |
+| ![AI 接入](docs/assets/ai-dialog.png) | ![Skill 收藏](docs/assets/skill-files.png) |
 
 | 服务器监控 |
 | --- |
@@ -88,7 +92,7 @@ docker run -d --name geeknav --restart unless-stopped \
 ## 🔐 鉴权
 
 - 点登录先弹选择框：统一账号（OIDC）/ 本站邮箱密码或验证码 / Google / GitHub / Passkey，首次登录自动建号，不直接跳转
-- 统一账号、Google/GitHub、发信（SMTP/Resend）、开放注册都在 **管理后台 → 站点设置** 里填，保存即生效，不用改环境变量；回调地址后台自动拼好，复制到身份服务登记即可
+- 统一账号、Google/GitHub、开放注册在 **个人中心 → 管理员 → 登录配置** 里填，发信（SMTP/Resend）在 **邮件配置** 里填，保存即生效，不用改环境变量；回调地址后台自动拼好，复制到身份服务登记即可
 - 首个管理员自动生成并打印到日志（也可用 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 指定）
 
 详见[部署文档](docs/deployment.md)。
@@ -105,10 +109,10 @@ docker run -d --name geeknav --restart unless-stopped \
 
 ## 🗺️ 路线图（计划中）
 
-v0.5.0 之后想做的 feature，**不承诺具体时间与顺序**，欢迎在 Issue 里讨论优先级。完整说明见 [ROADMAP.md](ROADMAP.md)。
+v0.6.0 之后想做的 feature，**不承诺具体时间与顺序**，欢迎在 Issue 里讨论优先级。完整说明见 [ROADMAP.md](ROADMAP.md)。
 
 - AI 整理预览确认 diff：批量整理前先看移动/重命名/删除清单，确认再落库
-- 浏览器扩展一键收藏 + 移动端 PWA 分享，AI 自动归类
+- 浏览器扩展一键收藏 + 移动端 PWA 分享（PWA 安装已支持），AI 自动归类
 - 远程 MCP：支持 MCP 的 AI 工具原生调用五类收藏
 - 语义搜索 / 问答：自然语言提问，引用原文出处
 - 死链检测：定期检查书签可达性，标记失效并给建议

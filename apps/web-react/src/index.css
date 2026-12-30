@@ -2244,3 +2244,25 @@ html[data-glass='off'] .drag-seg[data-dragging] [data-seg-pill] {
     transform: none;
   }
 }
+
+/* 页面内页头（法律/状态等 main.page 里的 header）不是顶栏：
+ * 全站 header 玻璃规则只应作用于顶栏，页头不要边框/底色/模糊 */
+html[data-theme] body main.page > header {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 个人中心菜单手机端是顶部横条，不要外层卡片框（玻璃注入层一并隐藏） */
+@media (max-width: 767px) {
+  aside[data-tour='profile'] {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  aside[data-tour='profile'] > .liquid-lib-host { display: none !important; }
+}
