@@ -83,10 +83,10 @@ export default function GroupSection(props: GroupSectionProps) {
   const childIds = (item: NavItem) => new Set(collectFolderLinks(item).filter(manageable).map((c) => c.id))
   // auto-rows 固定行高：单链接卡与文件夹卡严格同宽同高
   const gridCls = layout === 'compact'
-    ? 'auto-rows-[88px] grid-cols-[repeat(auto-fill,minmax(190px,1fr))] max-sm:auto-rows-[92px] max-sm:grid-cols-4 max-sm:gap-2'
+    ? 'auto-rows-[88px] grid-cols-[repeat(auto-fill,minmax(190px,1fr))] max-sm:auto-rows-[96px] max-sm:grid-cols-4 max-sm:gap-2'
     : layout === 'list'
       ? 'auto-rows-[84px] grid-cols-1 gap-2 max-sm:auto-rows-16'
-      : 'auto-rows-[84px] grid-cols-[repeat(auto-fill,minmax(236px,1fr))] max-sm:auto-rows-[138px] max-sm:grid-cols-3 max-sm:gap-2'
+      : 'auto-rows-[84px] grid-cols-[repeat(auto-fill,minmax(236px,1fr))] max-sm:auto-rows-[126px] max-sm:grid-cols-3 max-sm:gap-2'
 
   return (
     <section className="mt-[30px] scroll-mt-[104px] max-sm:mt-4">

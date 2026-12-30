@@ -52,7 +52,7 @@ export default function FolderCard({
     : layout === 'list'
       ? 'h-full w-full px-4 py-2.5 max-sm:flex-row max-sm:justify-start max-sm:px-3.5 max-sm:text-left'
       : 'h-full w-full p-2 max-sm:px-[7px] max-sm:pt-2.5 max-sm:pb-2.5 max-sm:text-center'
-  // 宽松 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称+数量居中；PC 预览撑满卡高
+  // 宽松 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称居中（宽松/紧凑不显示数量，数量只在文件夹视图）；PC 预览撑满卡高
   const previewCls = layout === 'compact'
     ? 'size-14 rounded-[13px] p-1 max-sm:size-[52px]'
     : layout === 'list'
@@ -105,12 +105,11 @@ export default function FolderCard({
             <span data-no-i18n className={`min-w-0 flex-1 truncate text-[15px] font-semibold max-sm:text-[14px] ${layout === 'list' ? '' : 'max-sm:flex-none'}`}>
               {item.title}
             </span>
-            {/* v2：数量右对齐填满卡片空白 */}
-            <span aria-hidden className={`shrink-0 text-[13px] text-faint tabular-nums ${layout === 'list' ? '' : 'max-sm:hidden'}`}>{totalLinks}</span>
+            {/* 数量只在列表视图显示；宽松/紧凑只留图标组+名称（文件夹视图的数量在 FolderListView） */}
+            {layout === 'list' && (
+              <span aria-hidden className="shrink-0 text-[13px] text-faint tabular-nums">{totalLinks}</span>
+            )}
           </span>
-          {layout !== 'list' && (
-            <span aria-hidden className="hidden text-[12px] text-faint tabular-nums max-sm:block">{totalLinks} 个站点</span>
-          )}
           <span data-no-i18n className={`max-w-full truncate text-[13px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
             {item.description || (totalSubs ? `${totalSubs} 个子文件夹` : '文件夹')}
           </span>
