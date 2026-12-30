@@ -146,7 +146,7 @@ describe('迁移定义与实体元数据逐列对账', () => {
       // KnowledgeBase 改名：备忘 -> 知识库条目
       'notes.title': '条目标题',
       'notes.content': '条目正文(Markdown)',
-      'user_prefs.wallpaper': '壁纸类型(none/aurora/grid/sunset/ocean/custom/rays/waves/peaks/retro-<color>)',
+      'user_prefs.wallpaper': '壁纸类型(none/aurora/grid/sunset/ocean/custom/rays/waves/peaks/retro-<color>/solid-<rrggbb>)',
     };
     const LATER_TABLES = new Set(['alert_bindings', 'passkey_credentials', 'note_categories', 'api_tokens', 'api_snapshots', 'idempotency_records', 'ai_model_configs', 'ai_pending_actions', 'skill_files', 'auth_config', 'site_secrets']);
     let colCount = 0;

@@ -160,8 +160,8 @@ let customFavicon = ''
 function applyFavicon(dark: boolean) {
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link) }
-  // 管理员设了 favicon 用管理员的；空=默认 logo 随主题黑/白版
-  link.href = customFavicon || (dark ? '/logo-dark.png?v=geeknav3' : '/logo-light.png?v=geeknav3')
+  // 管理员设了 favicon 用管理员的；空=默认 favicon 随主题双色版（圆角底+图形，避免纯黑/白在浏览器标签消失）
+  link.href = customFavicon || (dark ? '/favicon-dark.svg?v=dual1' : '/favicon-light.svg?v=dual1')
 }
 function applyTheme(theme: ThemeMode) {
   const dark = theme === 'dark' ||
@@ -174,13 +174,20 @@ function applyTheme(theme: ThemeMode) {
 }
 function applyWallpaper(wallpaper: WallpaperKind, wallpaperUrl: string | null) {
   // 复古像素：值 retro-<color> 拆成 data-wallpaper=retro + data-retro-color
-  if (wallpaper.startsWith('retro-')) {
+  if (wallpaper.startsWith('solid-')) {
+    document.documentElement.dataset.wallpaper = 'solid'
+    delete document.documentElement.dataset.retroColor
+    const hex = wallpaper.slice(6)
+    if (/^[0-9a-f]{6}$/i.test(hex))
+      document.documentElement.style.setProperty('--solid-color', `#${hex}`)
+  } else if (wallpaper.startsWith('retro-')) {
     document.documentElement.dataset.wallpaper = 'retro'
     document.documentElement.dataset.retroColor = wallpaper.slice(6)
   } else {
     // custom-local 复用 custom 的 CSS（--wallpaper-image 承载 dataURL）
     document.documentElement.dataset.wallpaper = wallpaper === 'custom-local' ? 'custom' : wallpaper
     delete document.documentElement.dataset.retroColor
+    document.documentElement.style.removeProperty('--solid-color')
   }
   if ((wallpaper === 'custom' || wallpaper === 'custom-local') && wallpaperUrl)
     document.documentElement.style.setProperty('--wallpaper-image', `url("${wallpaperUrl}")`)

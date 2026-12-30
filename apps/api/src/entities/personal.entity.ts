@@ -24,7 +24,7 @@ export type PrefLayout = (typeof PREF_LAYOUTS)[number];
 export class UserPref {
   @PrimaryColumn({ name: 'user_id', type: 'int', comment: '用户ID' }) userId: number;
   @OneToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'user_id' }) user: User;
-  @Column({ type: 'varchar', length: 20, default: 'aurora', comment: '壁纸类型(none/aurora/grid/sunset/ocean/custom/rays/waves/peaks/retro-<color>)' }) wallpaper: WallpaperKind;
+  @Column({ type: 'varchar', length: 20, default: 'aurora', comment: '壁纸类型(none/aurora/grid/sunset/ocean/custom/rays/waves/peaks/retro-<color>/solid-<rrggbb>)' }) wallpaper: string;
   /** 自定义壁纸外链或 /api/users/me/wallpaper?v=…；空 = 无 */
   @Column({ name: 'wallpaper_url', type: 'varchar', length: 2048, nullable: true, comment: '自定义壁纸链接' }) wallpaperUrl: string | null;
   @Column({ type: 'varchar', length: 20, default: 'cozy', comment: '布局(cozy/compact/list)' }) layout: PrefLayout;

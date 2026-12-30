@@ -6,6 +6,7 @@ export interface UserPrefs {
     | 'rays' | 'waves' | 'peaks'
     | 'retro-mustard' | 'retro-gray' | 'retro-cream' | 'retro-blue'
     | 'retro-red' | 'retro-purple' | 'retro-green' | 'retro-orange'
+    | `solid-${string}`
   wallpaperUrl: string | null
   layout: 'cozy' | 'compact' | 'list'
   dockerView: 'card' | 'list'

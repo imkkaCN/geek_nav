@@ -74,7 +74,8 @@ export class PersonalService {
     for (const [k, v] of Object.entries(patch ?? {})) {
       switch (k) {
         case 'wallpaper':
-          if (!(WALLPAPERS as readonly string[]).includes(v as string)) throw bad(k);
+          if (!(WALLPAPERS as readonly string[]).includes(v as string) &&
+            !(typeof v === 'string' && /^solid-[0-9a-f]{6}$/.test(v))) throw bad(k);
           next.wallpaper = v as string; break;
         case 'wallpaperUrl':
           if (v !== null && (typeof v !== 'string' || v.length > 2048 ||

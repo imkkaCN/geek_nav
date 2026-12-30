@@ -33,6 +33,8 @@ const retroColors: Array<{ v: RetroColor; l: string; dot: string }> = [
   { v: 'green', l: '绿', dot: '#059669' },
   { v: 'orange', l: '橙', dot: '#ea580c' },
 ]
+const solidSwatches = ['#111111', '#3f3f46', '#71717a', '#e4e4e7', '#2563eb', '#0e7490',
+  '#059669', '#65a30d', '#b3940f', '#ea580c', '#dc2626', '#db2777', '#7c3aed', '#334155']
 /** 壁纸预览块：迷你渐变/图案示意，不用纯文字下拉 */
 const wallpapers: Array<{ v: WallpaperKind; l: string; preview: string }> = [
   { v: 'aurora', l: '极光', preview: 'radial-gradient(circle at 20% 0%,#6C4CF1,transparent 65%),radial-gradient(circle at 85% 10%,#22d3ee,transparent 60%),#14101f' },
@@ -190,8 +192,11 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
       : currentPreset === 'full' ? t('presetFull') : t('custom')
   const curWallpaper = wallpapers.find((w) => (isRetro ? w.v === 'retro-mustard' : w.v === s.wallpaper))
   const isCustom = s.wallpaper === 'custom' || s.wallpaper === 'custom-local'
-  const wallpaperLabel = isCustom ? '自定义' : (curWallpaper?.l ?? s.wallpaper)
-  const wallpaperPreview = isCustom
+  const isSolid = s.wallpaper.startsWith('solid-')
+  const solidColor = isSolid ? `#${s.wallpaper.slice(6)}` : '#334155'
+  const setSolid = (hex: string) => s.setWallpaper(`solid-${hex.replace('#', '').toLowerCase()}` as WallpaperKind)
+  const wallpaperLabel = isCustom ? '自定义' : isSolid ? '纯色' : (curWallpaper?.l ?? s.wallpaper)
+  const wallpaperPreview = isSolid ? solidColor : isCustom
     ? (s.wallpaperUrl ? `url("${s.wallpaperUrl}") center / cover no-repeat`
       : 'conic-gradient(#f97316,#db2777,#6C4CF1,#22d3ee,#f97316)')
     : isRetro
@@ -299,6 +304,12 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
                 </button>
               )
             })}
+            <button type="button" role="radio" aria-checked={isSolid}
+              onClick={() => setSolid(solidColor)} className="group text-center">
+              <span aria-hidden style={{ background: isSolid ? solidColor : 'linear-gradient(135deg,#2563eb 0 33%,#059669 33% 66%,#ea580c 66%)' }}
+                className={`block h-10 rounded-[8px] border transition-shadow ${isSolid ? 'border-foreground ring-2 ring-foreground/70' : 'border-border-strong group-hover:border-foreground/50'}`} />
+              <span className={`mt-1 block text-[11px] leading-tight ${isSolid ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>纯色</span>
+            </button>
             <Label className="group w-full min-w-0 cursor-pointer flex-col items-stretch gap-0 text-center font-normal" title="上传壁纸">
               <span aria-hidden
                 style={{ background: isCustom && s.wallpaperUrl
@@ -312,6 +323,22 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
                 onChange={(e) => { void uploadWallpaper(e.target.files?.[0]); e.target.value = '' }} />
             </Label>
           </div>
+          {isSolid && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="纯色颜色">
+              {solidSwatches.map((c) => (
+                <button key={c} type="button" role="radio" aria-checked={solidColor === c} title={c} aria-label={c}
+                  onClick={() => setSolid(c)} style={{ background: c }}
+                  className={`size-6 rounded-[7px] border transition-shadow ${solidColor === c ? 'border-foreground ring-2 ring-foreground/70' : 'border-border-strong hover:border-foreground/50'}`} />
+              ))}
+              <label className="relative size-6 cursor-pointer overflow-hidden rounded-[7px] border border-border-strong" title="自定义颜色">
+                <span aria-hidden className="absolute inset-0" style={{ background: 'conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)' }} />
+                <input type="color" value={solidColor} aria-label="自定义颜色"
+                  onChange={(e) => setSolid(e.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0" />
+              </label>
+              <span className="text-[11px] uppercase text-faint">{solidColor}</span>
+            </div>
+          )}
           {isCustom && (
             <button type="button" onClick={() => void removeCustomWallpaper()}
               className="mt-2 flex items-center gap-1 text-[11.5px] text-faint transition-colors hover:text-foreground">

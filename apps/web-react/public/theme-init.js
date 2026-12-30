@@ -27,5 +27,5 @@ try {
     document.title = label ? label + ' · ' + brand : brand
   }
   document.querySelector('link[rel="icon"]').href =
-    meta.faviconUrl || (dark ? '/logo-dark.png?v=geeknav3' : '/logo-light.png?v=geeknav3')
+    meta.faviconUrl || (dark ? '/favicon-dark.svg?v=dual1' : '/favicon-light.svg?v=dual1')
 } catch (e) {}
