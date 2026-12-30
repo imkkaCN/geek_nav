@@ -11,6 +11,7 @@ import * as authApi from '@/api/auth'
 import { useSettingsStore } from '@/stores/settings'
 import HomePage from '@/pages/HomePage'
 import TourOverlay from '@/components/tour/TourOverlay'
+import GlassLibAuto from '@/components/feature/GlassLibAuto'
 import LoginPage from '@/pages/LoginPage'
 import LoginModal from '@/components/auth/LoginModal'
 import { useLoginStore } from '@/stores/login'
@@ -147,6 +148,7 @@ function Shell() {
       <TourOverlay />
       <AuthTransition />
       <Toaster theme={resolvedTheme} />
+      <GlassLibAuto />
     </TooltipProvider>
   )
 }

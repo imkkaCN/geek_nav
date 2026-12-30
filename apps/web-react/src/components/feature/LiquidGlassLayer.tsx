@@ -1,12 +1,13 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import LiquidGlass from 'liquid-glass-react'
 
 /**
- * liquid-glass-react 试用层（MIT）：只给搜索框+顶栏做背景折射层，
+ * liquid-glass-react 背景折射层（MIT）：塞进玻璃面内部作背景层，
  * 不动语义/布局/弹层。Safari/Firefox 位移折射不支持，自动降级手搓玻璃；
  * ?liquid=0 强制手搓版（对比用），?liquid=1 强制启用。
- * 性能优先：elasticity=0、pointer-events none，不做鼠标弹性动画。
+ * 性能优先：elasticity=0、pointer-events none，不做鼠标弹性动画；
+ * 可见区外不挂滤镜（进 400px 预挂、离 1400px 卸载），卡片再多也只算屏内。
  */
 export const liquidLibEnabled = (() => {
   if (typeof window === 'undefined') return false
@@ -21,37 +22,75 @@ export const liquidLibEnabled = (() => {
   return /Chrome\/|Chromium\/|Edg\//.test(ua) && !/Firefox\//.test(ua)
 })()
 
-export default function LiquidGlassLayer({ cornerRadius = 16, displacementScale = 56 }: {
+export default function LiquidGlassLayer({ cornerRadius = 16, displacementScale = 56,
+  blurAmount = 0.08, aberrationIntensity = 2 }: {
   cornerRadius?: number
   displacementScale?: number
+  blurAmount?: number
+  aberrationIntensity?: number
 }) {
-  const [overLight, setOverLight] = useState(
-    () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light')
-  useEffect(() => {
-    const el = document.documentElement
-    const sync = () => setOverLight(el.dataset.theme === 'light')
-    sync()
-    const mo = new MutationObserver(sync)
-    mo.observe(el, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => mo.disconnect()
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [mounted, setMounted] = useState(false)
+  const [sizeKey, setSizeKey] = useState(0)
+  // 首帧同步判定可见性，避免顶栏/搜索闪一下手搓版；之后 IO 负责挂/卸
+  useLayoutEffect(() => {
+    const el = hostRef.current
+    if (!el || !liquidLibEnabled) return
+    const r = el.getBoundingClientRect()
+    if (r.bottom > -400 && r.top < window.innerHeight + 400 && r.right > 0 && r.left < window.innerWidth) {
+      setMounted(true)
+    }
+    const mountIO = new IntersectionObserver(
+      (es) => { if (es.some((e) => e.isIntersecting)) setMounted(true) },
+      { rootMargin: '400px' })
+    const unmountIO = new IntersectionObserver(
+      (es) => { if (es.some((e) => !e.isIntersecting)) setMounted(false) },
+      { rootMargin: '1400px' })
+    mountIO.observe(el)
+    unmountIO.observe(el)
+    // 库按挂载时尺寸生成位移图、不跟随容器变化（字体加载/展开/旋转会错位），
+    // 尺寸明显变化时防抖重挂
+    let lastW = el.clientWidth
+    let lastH = el.clientHeight
+    let timer = 0
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (Math.abs(w - lastW) <= 2 && Math.abs(h - lastH) <= 2) return
+      lastW = w
+      lastH = h
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setSizeKey((k) => k + 1), 140)
+    })
+    ro.observe(el)
+    return () => {
+      mountIO.disconnect(); unmountIO.disconnect(); ro.disconnect()
+      window.clearTimeout(timer)
+    }
   }, [])
+
   if (!liquidLibEnabled) return null
   return (
-    <LiquidGlass
-      className="liquid-lib-layer"
-      cornerRadius={cornerRadius}
-      displacementScale={displacementScale}
-      blurAmount={0.08}
-      saturation={140}
-      aberrationIntensity={2}
-      elasticity={0}
-      overLight={overLight}
-      padding="0"
-      style={{
-        position: 'absolute', inset: 0, width: '100%', height: '100%',
-        pointerEvents: 'none',
-      }}>
-      <div aria-hidden style={{ width: '100%', height: '100%' }} />
-    </LiquidGlass>
+    <div ref={hostRef} aria-hidden className="liquid-lib-layer"
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      {mounted && (
+        <LiquidGlass
+          key={sizeKey}
+          cornerRadius={cornerRadius}
+          displacementScale={displacementScale}
+          blurAmount={blurAmount}
+          saturation={140}
+          aberrationIntensity={aberrationIntensity}
+          elasticity={0}
+          overLight={false} // 库 overLight 自带黑罩会发灰，浅色靠染色层调白
+          padding="0"
+          style={{
+            position: 'absolute', inset: 0, width: '100%', height: '100%',
+            pointerEvents: 'none',
+          }}>
+          <div aria-hidden style={{ width: '100%', height: '100%' }} />
+        </LiquidGlass>
+      )}
+    </div>
   )
 }

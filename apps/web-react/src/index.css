@@ -798,3 +798,70 @@ header.has-liquid-lib {
 }
 .liquid-search.has-liquid-lib > *:not(.liquid-lib-layer),
 header.has-liquid-lib > nav { position: relative; z-index: 1; }
+
+/* 全站玻璃面接入 liquid-glass-react（GlassLibAuto 注入）：
+   库层接管折射/底色，手搓底色与模糊让位，亮边内阴影保留叠加。
+   层在内容之下（z -1 + isolation），不挡点击、不影响布局。 */
+.has-liquid-lib-auto {
+  /* 不设 isolation：否则 backdrop 采样锁在面内，库折射/弹层模糊采不到页面 */
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.liquid-lib-host {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+a.has-liquid-lib-auto:hover .liquid-lib-layer,
+.folder-card.has-liquid-lib-auto:hover .liquid-lib-layer {
+  filter: brightness(1.07);
+}
+/* 库层本身近乎全透，叠一层主题染色保证文字对比（壁纸透出但不抢字） */
+.liquid-lib-host::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: rgba(32, 32, 38, .40);
+}
+html[data-theme='light'] .liquid-lib-host::after {
+  background: rgba(255, 255, 255, .58);
+}
+/* 弹层染色再实一档（内容多、要读字） */
+:is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content']
+) > .liquid-lib-host::after {
+  background: rgba(30, 30, 36, .74);
+}
+html[data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content']
+) > .liquid-lib-host::after {
+  background: rgba(255, 255, 255, .86);
+}
+/* 抽屉是导航面，染色再实一档保可读 */
+[data-slot='sheet-content'] > .liquid-lib-host::after { background: rgba(28, 28, 34, .88); }
+html[data-theme='light'] [data-slot='sheet-content'] > .liquid-lib-host::after { background: rgba(255, 255, 255, .92); }
+/* 库折射本身不带足量模糊，弹层染色层叠 backdrop blur 保可读（同时只有一个弹层） */
+:is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast
+) > .liquid-lib-host::after {
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
