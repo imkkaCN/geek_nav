@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { createTransport } from 'nodemailer';
 import { SiteMeta } from '../entities';
 import { apiError, notConfigured } from '../common/errors';
+import { AuthConfigService, MailValues } from './auth-config.service';
 
 /**
  * 发信：优先自建 SMTP（SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD + MAIL_FROM，
@@ -26,12 +27,31 @@ export class MailerService {
   constructor(
     private cfg: ConfigService,
     @Optional() @InjectRepository(SiteMeta) private meta?: Repository<SiteMeta>,
-  ) {}
-
-  /** env_file 可能保留引号，MAIL_FROM 去掉首尾引号 */
-  private get mailFrom() {
-    return (this.cfg.get<string>('MAIL_FROM') || '').replace(/^["']|["']$/g, '');
+    @Optional() private authConfig?: AuthConfigService,
+  ) {
+    // 后台改发信配置后失效连接池，下封信按新配置重建
+    this.authConfig?.onChange(() => {
+      try { this.pooled?.close?.(); } catch { /* ignore */ }
+      this.pooled = null;
+    });
   }
+
+  /** 当前发信配置：后台配置优先叠加 env 锁定项；无配置中心时纯 env（单测） */
+  private values(overrides: Partial<MailValues> = {}): MailValues {
+    if (this.authConfig) return this.authConfig.mailValues(overrides);
+    const env = (k: string) => (this.cfg.get<string>(k) || '').trim();
+    const pick = (v: string, override?: string) => (override !== undefined && override !== '' ? override : v);
+    return {
+      smtpHost: pick(env('SMTP_HOST'), overrides.smtpHost),
+      smtpPort: pick(env('SMTP_PORT'), overrides.smtpPort) || '587',
+      smtpUser: pick(env('SMTP_USER'), overrides.smtpUser),
+      smtpPassword: pick(env('SMTP_PASSWORD'), overrides.smtpPassword),
+      mailFrom: pick(env('MAIL_FROM'), overrides.mailFrom).replace(/^["']|["']$/g, ''),
+      resendApiKey: pick(env('RESEND_API_KEY'), overrides.resendApiKey),
+    };
+  }
+
+  private get mailFrom() { return this.values().mailFrom; }
 
   /** 站名：站点配置 title 优先，60s 缓存；查不到/出错兜底 GeekNav，不阻塞发信 */
   async siteName(): Promise<string> {
@@ -47,42 +67,57 @@ export class MailerService {
   }
 
   /** 发件人显示名换成站名，地址保留 MAIL_FROM 的 */
-  private fromWithSiteName(siteName: string): string {
-    const m = /<([^>]+)>/.exec(this.mailFrom);
-    const addr = m ? m[1].trim() : this.mailFrom.trim();
-    return addr.includes('@') ? `${siteName} <${addr}>` : this.mailFrom;
+  private fromWithSiteName(siteName: string, values?: MailValues): string {
+    const mailFrom = values?.mailFrom ?? this.mailFrom;
+    const m = /<([^>]+)>/.exec(mailFrom);
+    const addr = m ? m[1].trim() : mailFrom.trim();
+    return addr.includes('@') ? `${siteName} <${addr}>` : mailFrom;
   }
 
-  private get smtpConfigured() {
-    return !!(
-      this.cfg.get<string>('SMTP_HOST') &&
-      this.cfg.get<string>('SMTP_USER') &&
-      this.cfg.get<string>('SMTP_PASSWORD') &&
-      this.cfg.get<string>('MAIL_FROM')
-    );
+  private smtpReady(m: MailValues) {
+    return !!(m.smtpHost && m.smtpUser && m.smtpPassword && m.mailFrom);
   }
-  private get resendConfigured() {
-    return !!(this.cfg.get<string>('RESEND_API_KEY') && this.cfg.get<string>('MAIL_FROM'));
-  }
+  private resendReady(m: MailValues) { return !!(m.resendApiKey && m.mailFrom); }
   get configured() {
-    return this.smtpConfigured || this.resendConfigured;
+    const m = this.values();
+    return this.smtpReady(m) || this.resendReady(m);
   }
   missing(): string[] {
     if (this.configured) return [];
-    if (this.cfg.get<string>('SMTP_HOST'))
-      return ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'MAIL_FROM'].filter(
-        (k) => !this.cfg.get<string>(k),
-      );
-    return ['SMTP_HOST/SMTP_USER/SMTP_PASSWORD 或 RESEND_API_KEY', 'MAIL_FROM'].filter(
-      (k) => k === 'MAIL_FROM' ? !this.cfg.get<string>(k) : true,
-    );
+    const m = this.values();
+    const miss: string[] = [];
+    if (m.smtpHost) {
+      if (!m.smtpUser) miss.push('SMTP 用户名');
+      if (!m.smtpPassword) miss.push('SMTP 密码');
+    } else miss.push('SMTP 或 Resend Key');
+    if (!m.mailFrom) miss.push('发件人');
+    return miss;
   }
 
   async sendMail(to: string, subject: string, text: string, html?: string, from?: string): Promise<void> {
-    if (!this.configured)
-      throw notConfigured('EMAIL_NOT_CONFIGURED', `邮箱发信未配置（缺 ${this.missing().join('/')}）`);
-    if (this.smtpConfigured) return this.sendViaSmtp(to, subject, text, html, from);
-    return this.sendViaResend(to, subject, text, html, from);
+    const m = this.values();
+    if (!this.smtpReady(m) && !this.resendReady(m))
+      throw notConfigured('EMAIL_NOT_CONFIGURED',
+        `邮箱发信未配置（缺 ${this.missing().join('/')}，管理后台「站点设置」可配）`);
+    if (this.smtpReady(m)) return this.sendViaSmtp(m, to, subject, text, html, from);
+    return this.sendViaResend(m, to, subject, text, html, from);
+  }
+
+  /** 后台「发送测试邮件」：用表单值（secret 留空回退已存）实发一封，不走连接池 */
+  async sendTest(to: string, overrides: Partial<MailValues> = {}): Promise<{ via: 'smtp' | 'resend' }> {
+    const m = this.values(overrides);
+    const site = await this.siteName();
+    const subject = `${site} 测试邮件`;
+    const text = `这是一封来自 ${site} 的测试邮件，发信配置可用。`;
+    if (this.smtpReady(m)) {
+      await this.sendViaSmtp(m, to, subject, text, undefined, this.fromWithSiteName(site, m), true);
+      return { via: 'smtp' };
+    }
+    if (this.resendReady(m)) {
+      await this.sendViaResend(m, to, subject, text, undefined, this.fromWithSiteName(site, m));
+      return { via: 'resend' };
+    }
+    throw notConfigured('EMAIL_NOT_CONFIGURED', '发信未配置完整：填 SMTP（主机/用户名/密码/发件人）或 Resend Key + 发件人');
   }
 
   async sendCode(email: string, code: string): Promise<void> {
@@ -115,21 +150,17 @@ export class MailerService {
     await this.sendMail(email, `${site} 登录验证码`, text, html, this.fromWithSiteName(site));
   }
 
-  private transport() {
+  private transport(m: MailValues, fresh = false) {
     if (this.smtpTransport) return this.smtpTransport;
-    if (!this.pooled) {
-      const port = Number(this.cfg.get<string>('SMTP_PORT') || 587);
-      this.pooled = createTransport({
-        pool: true,
+    const port = Number(m.smtpPort || 587);
+    const make = (pool: boolean) => createTransport({
+        pool,
         maxConnections: 2,
         maxMessages: 100,
-        host: this.cfg.get<string>('SMTP_HOST'),
+        host: m.smtpHost,
         port,
         secure: this.cfg.get<string>('SMTP_SECURE') === 'true' || port === 465,
-        auth: {
-          user: this.cfg.get<string>('SMTP_USER'),
-          pass: this.cfg.get<string>('SMTP_PASSWORD'),
-        },
+        auth: { user: m.smtpUser, pass: m.smtpPassword },
         tls: {
           rejectUnauthorized:
             this.cfg.get<string>('SMTP_TLS_REJECT_UNAUTHORIZED') !== 'false',
@@ -138,31 +169,33 @@ export class MailerService {
         greetingTimeout: 10_000,
         socketTimeout: 20_000,
       });
-    }
+    if (fresh) return make(false);
+    if (!this.pooled) this.pooled = make(true);
     return this.pooled;
   }
 
-  private async sendViaSmtp(to: string, subject: string, text: string, html?: string, from?: string): Promise<void> {
+  private async sendViaSmtp(m: MailValues, to: string, subject: string, text: string, html?: string, from?: string, fresh = false): Promise<void> {
     try {
-      await this.transport().sendMail({ from: from || this.mailFrom, to, subject, text, html });
-    } catch {
+      await this.transport(m, fresh).sendMail({ from: from || m.mailFrom, to, subject, text, html });
+    } catch (e) {
       // 连接池里的连接可能已失效，清掉下次重建
       try { this.pooled?.close?.(); } catch { /* ignore */ }
       this.pooled = null;
-      throw apiError(HttpStatus.BAD_GATEWAY, 'EMAIL_SEND_FAILED', '验证码发送失败，请稍后再试');
+      throw apiError(HttpStatus.BAD_GATEWAY, 'EMAIL_SEND_FAILED',
+        fresh ? `测试邮件发送失败：${(e as Error).message}` : '验证码发送失败，请稍后再试');
     }
   }
 
-  private async sendViaResend(to: string, subject: string, text: string, html?: string, from?: string): Promise<void> {
+  private async sendViaResend(m: MailValues, to: string, subject: string, text: string, html?: string, from?: string): Promise<void> {
     let res: Response;
     try {
       res = await this.fetchFn('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${this.cfg.get<string>('RESEND_API_KEY')}`,
+          Authorization: `Bearer ${m.resendApiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ from: from || this.mailFrom, to: [to], subject, text, html }),
+        body: JSON.stringify({ from: from || m.mailFrom, to: [to], subject, text, html }),
       });
     } catch {
       throw apiError(HttpStatus.BAD_GATEWAY, 'EMAIL_SEND_FAILED', '验证码发送失败，请稍后再试');

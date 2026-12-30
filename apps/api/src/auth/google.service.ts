@@ -1,9 +1,10 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'crypto';
 import { RedisService } from '../redis/redis.service';
 import { apiError, notConfigured } from '../common/errors';
 import { makeOAuthFetch, OAuthFetch, OAuthResponse } from './oauth-http';
+import { AuthConfigService } from './auth-config.service';
 
 export interface GoogleProfile { sub: string; email: string; name?: string; picture?: string }
 
@@ -18,32 +19,38 @@ export interface GoogleProfile { sub: string; email: string; name?: string; pict
 export class GoogleService {
   /** 测试可注入 fake fetch */
   fetchFn: OAuthFetch;
-  constructor(private redis: RedisService, private cfg: ConfigService) {
+  constructor(private redis: RedisService, private cfg: ConfigService,
+    @Optional() private authConfig?: AuthConfigService) {
     this.fetchFn = makeOAuthFetch(cfg.get<string>('OAUTH_PROXY_URL') || cfg.get<string>('HTTPS_PROXY'));
   }
 
+  private clientId() {
+    return this.authConfig ? this.authConfig.get('googleClientId') : (this.cfg.get<string>('GOOGLE_CLIENT_ID') || '');
+  }
+  private clientSecret() {
+    return this.authConfig ? this.authConfig.get('googleClientSecret') : (this.cfg.get<string>('GOOGLE_CLIENT_SECRET') || '');
+  }
+  /** 回调：env 显式配了用 env，否则按当前访问域名自动拼 */
+  private callbackUrl(origin?: string) {
+    return (this.cfg.get<string>('GOOGLE_CALLBACK_URL') || '').trim()
+      || (origin ? `${origin}/api/auth/google/callback` : '');
+  }
   get configured() {
-    return !!(
-      this.cfg.get<string>('GOOGLE_CLIENT_ID') &&
-      this.cfg.get<string>('GOOGLE_CLIENT_SECRET') &&
-      this.cfg.get<string>('GOOGLE_CALLBACK_URL')
-    );
+    return this.authConfig ? this.authConfig.googleConfigured
+      : !!(this.clientId() && this.clientSecret());
   }
   private requireConfigured() {
-    if (!this.configured) {
-      const missing = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_CALLBACK_URL']
-        .filter((k) => !this.cfg.get<string>(k));
-      throw notConfigured('GOOGLE_NOT_CONFIGURED', `Google 登录未配置（缺 ${missing.join('/')}）`);
-    }
+    if (!this.configured)
+      throw notConfigured('GOOGLE_NOT_CONFIGURED', `Google 登录未配置或未启用（管理后台「站点设置」可配）`);
   }
 
-  async authorizeUrl(): Promise<string> {
+  async authorizeUrl(origin?: string): Promise<string> {
     this.requireConfigured();
     const state = randomBytes(24).toString('hex');
     await this.redis.set(`google-state:${state}`, '1', 600);
     const params = new URLSearchParams({
-      client_id: this.cfg.get<string>('GOOGLE_CLIENT_ID')!,
-      redirect_uri: this.cfg.get<string>('GOOGLE_CALLBACK_URL')!,
+      client_id: this.clientId(),
+      redirect_uri: this.callbackUrl(origin),
       response_type: 'code',
       scope: 'openid email profile',
       state,
@@ -51,7 +58,7 @@ export class GoogleService {
     return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   }
 
-  async handleCallback(code: string | undefined, state: string | undefined): Promise<GoogleProfile> {
+  async handleCallback(code: string | undefined, state: string | undefined, origin?: string): Promise<GoogleProfile> {
     this.requireConfigured();
     if (!code || !state) throw apiError(HttpStatus.BAD_REQUEST, 'GOOGLE_CALLBACK_INVALID', 'Google 回调参数缺失');
     const ok = await this.redis.get(`google-state:${state}`);
@@ -65,9 +72,9 @@ export class GoogleService {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           code,
-          client_id: this.cfg.get<string>('GOOGLE_CLIENT_ID')!,
-          client_secret: this.cfg.get<string>('GOOGLE_CLIENT_SECRET')!,
-          redirect_uri: this.cfg.get<string>('GOOGLE_CALLBACK_URL')!,
+          client_id: this.clientId(),
+          client_secret: this.clientSecret(),
+          redirect_uri: this.callbackUrl(origin),
           grant_type: 'authorization_code',
         }),
       });

@@ -13,14 +13,12 @@ export default function LoginPage() {
   const siteTitle = useSettingsStore((s) => s.siteTitle)
   return (
     <main className="page">
-      <Card className="nav-card-surface mx-auto w-full max-w-[440px] gap-0 overflow-hidden rounded-3xl py-0">
-        <div className="flex items-center gap-3 px-9 pt-8 max-md:px-[18px]">
-          <SiteLogo className="size-[42px] shrink-0 object-contain" />
-          <div>
-            <h1 className="text-[17px] font-bold">{siteTitle.trim() || 'GeekNav'}</h1>
-          </div>
+      <Card data-tour="login" className="nav-card-surface mx-auto mt-10 w-full max-w-[440px] gap-0 overflow-hidden rounded-3xl py-0 max-md:mt-4">
+        <div className="flex flex-col items-center gap-3 px-9 pt-9 text-center max-md:px-[18px]">
+          <SiteLogo className="size-[52px] shrink-0 object-contain" />
+          <h1 className="text-[20px] font-bold">登录 {siteTitle.trim() || 'GeekNav'}</h1>
         </div>
-        <LoginCard className="pt-4" onDone={() => { toast('登录成功'); navigate(redirect) }} />
+        <LoginCard hideHeading className="pt-3" onDone={() => { toast('登录成功'); navigate(redirect) }} />
       </Card>
     </main>
   )

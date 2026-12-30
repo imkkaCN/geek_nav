@@ -13,6 +13,8 @@ import { GithubProfile, GithubService } from './github.service';
 import { OidcProfile, OidcService } from './oidc.service';
 import { hashPasswordBcrypt, verifyAndUpgrade } from './password';
 import { LoginDto, RegisterDto } from './dto';
+import { AuthConfigService } from './auth-config.service';
+import { apiError } from '../common/errors';
 
 // 密码：bcryptjs cost 12 现行 + scrypt 旧哈希双验（登录成功自动升级），见 password.ts。
 const SESSION_TTL = 7 * 24 * 3600;
@@ -27,7 +29,8 @@ export class AuthService {
     @Optional() private emailCode?: EmailCodeService,
     @Optional() private google?: GoogleService,
     @Optional() private github?: GithubService,
-    @Optional() private oidc?: OidcService) {}
+    @Optional() private oidc?: OidcService,
+    @Optional() private authConfig?: AuthConfigService) {}
 
   /** 前端据此禁用未配置的登录方式并提示，不点进去才吃 503 */
   providers() {
@@ -38,7 +41,9 @@ export class AuthService {
       google: { configured: !!this.google?.configured },
       github: { configured: !!this.github?.configured },
       passkey: { configured: true }, // WebAuthn 无密钥配置，RP 从请求域名推导
-      oidc: { configured: !!this.oidc?.configured, accountUrl: this.oidc?.accountUrl ?? null }, // 单点登录开关：配齐 OIDC_* 才启用，默认本地登录
+      oidc: { configured: !!this.oidc?.configured, accountUrl: this.oidc?.accountUrl ?? null,
+        displayName: this.authConfig?.oidcDisplayName ?? '统一账号' },
+      registerEnabled: this.authConfig?.registerEnabled ?? true,
     };
   }
 
@@ -74,8 +79,17 @@ export class AuthService {
     return { user: publicUser(saved), token: await this.createSession(saved.id) };
   }
 
+  /** 开放注册开关（后台站点设置，默认开）：关时本站注册拒绝；
+   *  统一账号/Google/GitHub 自动建号不受影响（外部 IdP 已把关）。首用户放行防锁死。 */
+  private async assertRegisterOpen() {
+    if (this.authConfig && !this.authConfig.registerEnabled
+      && (await this.users.count()) > 0)
+      throw apiError(HttpStatus.FORBIDDEN, 'REGISTER_DISABLED', '本站已关闭注册，请使用已有账号登录');
+  }
+
   async register(dto: RegisterDto, currentUser: User | null, ip: string) {
     if (currentUser) throw new BadRequestException('已登录，不能重复注册');
+    await this.assertRegisterOpen();
     await this.rateLimit(`register:${ip}`);
     const email = dto.email?.toLowerCase().trim() || null;
     const username = dto.username?.trim() || null;
@@ -135,8 +149,11 @@ export class AuthService {
     const email = emailRaw.toLowerCase().trim();
     await this.rateLimit(`email-login:${ip}:${email}`);
     await this.emailCode!.verify(email, code);
-    const user = (await this.users.findOne({ where: { email } }))
-      ?? await this.createUser({ email, nickname: email.split('@')[0], passwordHash: null });
+    let user = await this.users.findOne({ where: { email } });
+    if (!user) {
+      await this.assertRegisterOpen(); // 验证码自动建号也算本站注册
+      user = await this.createUser({ email, nickname: email.split('@')[0], passwordHash: null });
+    }
     return this.finishLogin(user);
   }
 
@@ -208,6 +225,7 @@ export class AuthService {
 
   /** Passkey 无感建号：访客创建 Passkey 验证通过后自动建号 */
   async createPasskeyUser(): Promise<User> {
+    await this.assertRegisterOpen(); // 访客 Passkey 建号也算本站注册
     return this.createUser({ nickname: 'GeekNav 用户', passwordHash: null });
   }
 

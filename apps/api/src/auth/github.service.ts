@@ -1,9 +1,10 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'crypto';
 import { RedisService } from '../redis/redis.service';
 import { apiError, notConfigured } from '../common/errors';
 import { makeOAuthFetch, OAuthFetch, OAuthResponse } from './oauth-http';
+import { AuthConfigService } from './auth-config.service';
 
 export interface GithubProfile { id: string; login: string; email: string | null; name?: string; avatar?: string }
 
@@ -17,39 +18,45 @@ export interface GithubProfile { id: string; login: string; email: string | null
 @Injectable()
 export class GithubService {
   fetchFn: OAuthFetch;
-  constructor(private redis: RedisService, private cfg: ConfigService) {
+  constructor(private redis: RedisService, private cfg: ConfigService,
+    @Optional() private authConfig?: AuthConfigService) {
     this.fetchFn = makeOAuthFetch(cfg.get<string>('OAUTH_PROXY_URL') || cfg.get<string>('HTTPS_PROXY'));
   }
 
+  private clientId() {
+    return this.authConfig ? this.authConfig.get('githubClientId') : (this.cfg.get<string>('GITHUB_CLIENT_ID') || '');
+  }
+  private clientSecret() {
+    return this.authConfig ? this.authConfig.get('githubClientSecret') : (this.cfg.get<string>('GITHUB_CLIENT_SECRET') || '');
+  }
+  /** 回调：env 显式配了用 env，否则按当前访问域名自动拼 */
+  private callbackUrl(origin?: string) {
+    return (this.cfg.get<string>('GITHUB_CALLBACK_URL') || '').trim()
+      || (origin ? `${origin}/api/auth/github/callback` : '');
+  }
   get configured() {
-    return !!(
-      this.cfg.get<string>('GITHUB_CLIENT_ID') &&
-      this.cfg.get<string>('GITHUB_CLIENT_SECRET') &&
-      this.cfg.get<string>('GITHUB_CALLBACK_URL')
-    );
+    return this.authConfig ? this.authConfig.githubConfigured
+      : !!(this.clientId() && this.clientSecret());
   }
   private requireConfigured() {
-    if (!this.configured) {
-      const missing = ['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_CALLBACK_URL']
-        .filter((k) => !this.cfg.get<string>(k));
-      throw notConfigured('GITHUB_NOT_CONFIGURED', `GitHub 登录未配置（缺 ${missing.join('/')}）`);
-    }
+    if (!this.configured)
+      throw notConfigured('GITHUB_NOT_CONFIGURED', 'GitHub 登录未配置或未启用（管理后台「站点设置」可配）');
   }
 
-  async authorizeUrl(): Promise<string> {
+  async authorizeUrl(origin?: string): Promise<string> {
     this.requireConfigured();
     const state = randomBytes(24).toString('hex');
     await this.redis.set(`github-state:${state}`, '1', 600);
     const params = new URLSearchParams({
-      client_id: this.cfg.get<string>('GITHUB_CLIENT_ID')!,
-      redirect_uri: this.cfg.get<string>('GITHUB_CALLBACK_URL')!,
+      client_id: this.clientId(),
+      redirect_uri: this.callbackUrl(origin),
       scope: 'read:user user:email',
       state,
     });
     return `https://github.com/login/oauth/authorize?${params}`;
   }
 
-  async handleCallback(code: string | undefined, state: string | undefined): Promise<GithubProfile> {
+  async handleCallback(code: string | undefined, state: string | undefined, origin?: string): Promise<GithubProfile> {
     this.requireConfigured();
     if (!code || !state) throw apiError(HttpStatus.BAD_REQUEST, 'GITHUB_CALLBACK_INVALID', 'GitHub 回调参数缺失');
     const ok = await this.redis.get(`github-state:${state}`);
@@ -63,9 +70,9 @@ export class GithubService {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           code,
-          client_id: this.cfg.get<string>('GITHUB_CLIENT_ID')!,
-          client_secret: this.cfg.get<string>('GITHUB_CLIENT_SECRET')!,
-          redirect_uri: this.cfg.get<string>('GITHUB_CALLBACK_URL')!,
+          client_id: this.clientId(),
+          client_secret: this.clientSecret(),
+          redirect_uri: this.callbackUrl(origin),
         }),
       });
     } catch {

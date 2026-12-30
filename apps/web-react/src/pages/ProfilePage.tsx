@@ -2,8 +2,10 @@
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Badge 原语）
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { UserRound, KeyRound, Bot, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, Settings, Users, ScrollText } from 'lucide-react'
+import { UserRound, KeyRound, Bot, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, ChevronRight, Settings, Users, ScrollText } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
+import { useTourDemo, useTourStore } from '@/stores/tour'
+import { demoServers } from '@/api/demo'
 import * as authApi from '@/api/auth'
 import { toast } from '@/components/common/toast'
 import { Field, textareaClass } from '@/components/common/form'
@@ -48,6 +50,8 @@ export default function ProfilePage() {
   const user = useAuthStore((s) => s.user)
   const checked = useAuthStore((s) => s.checked)
   const isLoggedIn = useIsLoggedIn()
+  const tourDemo = useTourDemo()
+  const demoProfile = tourDemo && !isLoggedIn
   const isAdmin = useIsAdmin()
   const [name, setName] = useState(user?.nickname || '')
   const [bio, setBio] = useState(user?.bio || '')
@@ -69,6 +73,11 @@ export default function ProfilePage() {
     return q.has('code') || q.has('error') ? 'account' : 'account'
   })
   const pick = (t: string) => { setTab(t); window.history.replaceState(null,'',`/profile#${t}`) }
+  // 引导演示横幅开关（未登录演示版式时置位）
+  useEffect(() => {
+    if (demoProfile) useTourStore.getState().setDemoActive(true)
+    else if (!tourDemo) useTourStore.getState().setDemoActive(false)
+  }, [demoProfile, tourDemo])
 
   useEffect(() => {
     // providers 拉取失败（瞬时）保持缓存值，不翻回本地菜单造成乱跳
@@ -141,10 +150,10 @@ export default function ProfilePage() {
           { id: 'password', label: '修改密码', icon: KeyRound },
           { id: 'passkey', label: 'Passkey', icon: Fingerprint },
         ]),
+    { id: 'servers', label: '我的服务器', icon: Server },
     { id: 'alert-channels', label: '告警通道', icon: Bell },
     { id: 'global-alerts', label: '全局告警', icon: Globe },
     { id: 'retention', label: '监控数据保留', icon: Database },
-    { id: 'servers', label: '我的服务器', icon: Server },
     { id: 'backup', label: '导入 / 导出', icon: ArrowUpDown },
     { id: 'api-tokens', label: 'AI 接入', icon: Bot },
   ]
@@ -158,12 +167,62 @@ export default function ProfilePage() {
   const active = allIds.includes(tab) ? tab : menu[0].id
 
   return (
-    <main className="page flex max-w-[1080px] flex-col gap-2.5 text-[13.5px]">
-      <h1 className="sr-only">个人中心</h1>
+    <main className="page flex max-w-[1220px] flex-col gap-2.5 text-[13.5px]">
+      <header className="pb-1">
+        <h1 className="text-[26px] font-bold tracking-[-0.01em]">个人中心</h1>
+        <p className="mt-1 text-[13.5px] text-muted-foreground">
+          {isLoggedIn && user ? `${user.nickname || ''}${user.email ? ` · ${user.email}` : ''}` : '账号、服务器、告警与数据'}
+        </p>
+      </header>
       {!isLoggedIn && !checked ? (
         // 登录态还没校准完先转圈，不闪「登录后进入个人中心」卡
         <div className="nav-card-surface flex items-center justify-center gap-2 px-6 py-10 text-muted-foreground">
           <Spinner />加载中…
+        </div>
+      ) : demoProfile ? (
+        <div className="flex items-start gap-2.5 max-md:flex-col">
+          <aside data-tour="profile" className="nav-card-surface w-[230px] shrink-0 self-start p-2 max-md:w-full max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none">
+            <nav className="flex flex-col gap-0.5 max-md:gap-2">
+              {menu.map((m) => (
+                <button key={m.id} onClick={() => pick(m.id)}
+                  className={cn('flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors',
+                    active === m.id ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-surface-2', 'max-md:border max-md:border-border max-md:bg-card max-md:px-4 max-md:py-3.5 max-md:text-[14px]')}>
+                  <m.icon className="size-4 shrink-0" />{m.label}<ChevronRight className="ml-auto hidden size-4 shrink-0 text-muted-foreground max-md:block" />
+                </button>
+              ))}
+            </nav>
+          </aside>
+          <Panel title={menu.find((m) => m.id === active)?.label ?? '个人中心'}>
+            {active === 'servers' ? (
+              <div className="flex flex-col gap-2">
+                {demoServers.map((s) => (
+                  <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2.5">
+                    <span className="size-2 rounded-full bg-ok" />
+                    <b>{s.name}</b>
+                    <span className="text-muted-foreground">{s.host} · Agent 反连</span>
+                    <span className="ml-auto text-[12.5px] text-muted-foreground">监控 / Docker / 终端</span>
+                  </div>
+                ))}
+                <p className="text-[12.5px] text-muted-foreground">登录后在这里添加自己的服务器，一键安装 Agent 即可接入监控与 Docker。</p>
+              </div>
+            ) : active === 'alert-channels' || active === 'global-alerts' ? (
+              <div className="flex flex-col gap-2">
+                {[['邮件', 'you@example.com'], ['Bark', '手机推送'], ['Telegram', 'Bot 通知']].map(([n, d]) => (
+                  <div key={n} className="flex items-center gap-2 rounded-md border border-border px-3 py-2.5">
+                    <b>{n}</b><span className="text-muted-foreground">{d}</span>
+                    <span className="ml-auto text-[12.5px] text-ok">已启用</span>
+                  </div>
+                ))}
+                <p className="text-[12.5px] text-muted-foreground">服务器离线、容器异常、证书临期都会推到这里。</p>
+              </div>
+            ) : active === 'backup' ? (
+              <p className="text-muted-foreground">导出全部书签、提示词、Skill、知识库与待办为备份文件，也可导入浏览器书签 HTML。</p>
+            ) : active === 'api-tokens' ? (
+              <p className="text-muted-foreground">生成 API 令牌让 AI 帮你整理内容，粘贴导入与快照恢复都在 AI 接入里。</p>
+            ) : (
+              <p className="text-muted-foreground">登录后在这里管理账号资料、Passkey 与社交账号绑定。</p>
+            )}
+          </Panel>
         </div>
       ) : !isLoggedIn ? (
         <div className="nav-card-surface flex flex-col items-center gap-2.5 px-6 py-10 text-center">
@@ -175,25 +234,25 @@ export default function ProfilePage() {
       ) : (
         <div className="flex items-start gap-2.5 max-md:flex-col">
           {/* 左菜单 */}
-          <aside className="nav-card-surface sticky top-[72px] max-h-[calc(100dvh-88px)] w-[220px] shrink-0 self-start overflow-y-auto p-3 max-md:static max-md:max-h-none max-md:w-full max-md:overflow-visible">
-            <nav className="flex flex-col gap-0.5 max-md:flex-row max-md:overflow-x-auto">
+          <aside data-tour="profile" className="nav-card-surface sticky top-[72px] max-h-[calc(100dvh-88px)] w-[230px] shrink-0 self-start overflow-y-auto p-2 max-md:static max-md:max-h-none max-md:w-full max-md:overflow-visible max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none">
+            <nav className="flex flex-col gap-0.5 max-md:gap-2">
               {menu.map((m) => (
                 <button key={m.id} onClick={() => pick(m.id)}
                   className={cn('flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors',
-                    active === m.id ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-surface-2')}>
-                  <m.icon className="size-4 shrink-0" />{m.label}
+                    active === m.id ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-surface-2', 'max-md:border max-md:border-border max-md:bg-card max-md:px-4 max-md:py-3.5 max-md:text-[14px]')}>
+                  <m.icon className="size-4 shrink-0" />{m.label}<ChevronRight className="ml-auto hidden size-4 shrink-0 text-muted-foreground max-md:block" />
                 </button>
               ))}
               {isAdmin && (
-                <div className="flex flex-col gap-0.5 max-md:flex-row max-md:items-center">
+                <div className="flex flex-col gap-0.5 max-md:gap-2">
                   <button onClick={() => setAdminOpen((v) => !v)} aria-expanded={adminOpen}
                     className={cn('flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors',
-                      adminOpen ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2')}>
+                      adminOpen ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2', 'max-md:border max-md:border-border max-md:bg-card max-md:px-4 max-md:py-3.5')}>
                     <ShieldCheck className="size-4 shrink-0" />管理员
                     <ChevronUp className={cn('ml-auto size-4 shrink-0 transition-transform max-md:ml-1', !adminOpen && 'rotate-180')} />
                   </button>
                   <div className={cn('grid transition-[grid-template-rows] duration-200', adminOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
-                    <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden max-md:flex-row">
+                    <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden max-md:gap-2">
                       {adminMenu.map((m) => (
                         <button key={m.id} onClick={() => pick(m.id)}
                           className={cn('flex items-center gap-2 rounded-md py-2 pr-2.5 pl-9 text-left text-[13.5px] whitespace-nowrap transition-colors max-md:pl-2.5',

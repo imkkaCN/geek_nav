@@ -10,6 +10,7 @@ import AuthTransition from '@/components/auth/AuthTransition'
 import * as authApi from '@/api/auth'
 import { useSettingsStore } from '@/stores/settings'
 import HomePage from '@/pages/HomePage'
+import TourOverlay from '@/components/tour/TourOverlay'
 import LoginPage from '@/pages/LoginPage'
 
 // 阶段 2：Docker/监控页懒加载（xterm 等重依赖不进首屏）
@@ -122,6 +123,7 @@ function Shell() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {!bare && <AppFooter />}
+      <TourOverlay />
       <AuthTransition />
       <Toaster theme={resolvedTheme} position={isDesktop ? 'top-right' : 'top-center'} richColors closeButton />
     </TooltipProvider>

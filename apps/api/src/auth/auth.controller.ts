@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
@@ -8,7 +8,10 @@ import { GithubService } from './github.service';
 import { PasskeyService } from './passkey.service';
 import { OidcService } from './oidc.service';
 import { EmailLoginDto, LoginDto, RegisterDto, ResetPasswordDto, SendCodeDto } from './dto';
-import { CurrentUser, RequireAuth, SESSION_COOKIE, SessionHash, publicUser } from '../common/auth.guard';
+import { CurrentUser, RequireAuth, Roles, SESSION_COOKIE, SessionHash, publicUser } from '../common/auth.guard';
+import { AuthConfigService, MailValues } from './auth-config.service';
+import { MailerService } from './mailer.service';
+import { publicOrigin } from '../common/request-origin';
 import { sha256Hex } from '../common/crypto';
 import { User } from '../entities';
 
@@ -16,16 +19,38 @@ import { User } from '../entities';
 export class AuthController {
   constructor(private auth: AuthService, private emailCode: EmailCodeService,
     private googleSvc: GoogleService, private githubSvc: GithubService,
-    private passkeySvc: PasskeyService, private oidcSvc: OidcService, private cfg: ConfigService) {}
+    private passkeySvc: PasskeyService, private oidcSvc: OidcService, private cfg: ConfigService,
+    private authConfig: AuthConfigService, private mailer: MailerService) {}
 
-  /** 登录方式可用性（前端禁用未配置项）；只回布尔，不回任何密钥信息 */
+  /** 登录方式可用性（前端禁用未配置项）；只回布尔与显示名称，不回任何密钥信息 */
   @Get('providers')
-  providers() { return this.auth.providers(); }
+  async providers() {
+    await this.authConfig.ensureLoaded();
+    return this.auth.providers();
+  }
+
+  // ---- 登录/发信配置（管理后台站点设置；secret 只回掩码）----
+  @Get('admin/config') @Roles('admin')
+  adminConfig(@Req() req: Request) { return this.authConfig.adminView(publicOrigin(req)); }
+  @Put('admin/config') @Roles('admin') @HttpCode(200)
+  async saveAdminConfig(@Body() body: Record<string, string | boolean | null>, @Req() req: Request) {
+    await this.authConfig.save(body ?? {});
+    return this.authConfig.adminView(publicOrigin(req));
+  }
+  @Post('admin/config/test-oidc') @Roles('admin') @HttpCode(200)
+  testOidc(@Body() body: { issuer?: string }) { return this.authConfig.testOidc(body?.issuer); }
+  @Post('admin/config/test-mail') @Roles('admin') @HttpCode(200)
+  async testMail(@CurrentUser() me: User, @Body() body: { to?: string; values?: Partial<MailValues> }) {
+    const to = (body?.to || me.email || '').trim();
+    if (!/^\S+@\S+\.\S+$/.test(to)) throw new BadRequestException('请填写测试收件邮箱');
+    const { via } = await this.mailer.sendTest(to, body?.values ?? {});
+    return { ok: true, via, to };
+  }
 
   @Post('logout') @HttpCode(200)
   async logout(@CurrentUser() me: User | null, @SessionHash() sessionHash: string | undefined, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     // 先算 IdP 注销地址（要用存的 id_token），再清本地会话与 token
-    const redirectUrl = me ? await this.oidcSvc.endSessionUrl(me.id, sessionHash).catch(() => null) : null;
+    const redirectUrl = me ? await this.oidcSvc.endSessionUrl(me.id, sessionHash, publicOrigin(req)).catch(() => null) : null;
     await this.auth.destroySession(req.cookies?.[SESSION_COOKIE]);
     if (me) await this.oidcSvc.clearTokens(me.id, sessionHash); // 只清本会话的 token，不影响同账号其他登录
     res.clearCookie(SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax',
@@ -72,12 +97,12 @@ export class AuthController {
 
   // ---- Google OAuth：未配置明确 503 + GOOGLE_NOT_CONFIGURED（JSON，不假装跳转） ----
   @Get('google')
-  async google(@Res() res: Response) {
-    res.redirect(302, await this.googleSvc.authorizeUrl());
+  async google(@Req() req: Request, @Res() res: Response) {
+    res.redirect(302, await this.googleSvc.authorizeUrl(publicOrigin(req)));
   }
   @Get('google/callback')
-  async googleCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined, @Res() res: Response) {
-    const profile = await this.googleSvc.handleCallback(code, state);
+  async googleCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined, @Req() req: Request, @Res() res: Response) {
+    const profile = await this.googleSvc.handleCallback(code, state, publicOrigin(req));
     const { token } = await this.auth.loginByGoogle(profile);
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOpts());
     res.redirect(302, this.cfg.get<string>('GOOGLE_SUCCESS_REDIRECT') || '/');
@@ -85,12 +110,12 @@ export class AuthController {
 
   // ---- GitHub OAuth（无感建号）：未配置明确 503 + GITHUB_NOT_CONFIGURED ----
   @Get('github')
-  async github(@Res() res: Response) {
-    res.redirect(302, await this.githubSvc.authorizeUrl());
+  async github(@Req() req: Request, @Res() res: Response) {
+    res.redirect(302, await this.githubSvc.authorizeUrl(publicOrigin(req)));
   }
   @Get('github/callback')
-  async githubCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined, @Res() res: Response) {
-    const profile = await this.githubSvc.handleCallback(code, state);
+  async githubCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined, @Req() req: Request, @Res() res: Response) {
+    const profile = await this.githubSvc.handleCallback(code, state, publicOrigin(req));
     const { token } = await this.auth.loginByGithub(profile);
     res.cookie(SESSION_COOKIE, token, this.auth.cookieOpts());
     res.redirect(302, this.cfg.get<string>('GITHUB_SUCCESS_REDIRECT') || '/');
@@ -100,12 +125,12 @@ export class AuthController {
   @Get('oidc')
   async oidc(@Query('redirect') redirect: string | undefined,
     @Query('stepup') stepup: string | undefined,
-    @Query('forgot') forgot: string | undefined, @Res() res: Response) {
-    res.redirect(302, await this.oidcSvc.authorizeUrl(redirect, stepup === '1', forgot === '1'));
+    @Query('forgot') forgot: string | undefined, @Req() req: Request, @Res() res: Response) {
+    res.redirect(302, await this.oidcSvc.authorizeUrl(redirect, stepup === '1', forgot === '1', publicOrigin(req)));
   }
   @Get('oidc/callback')
-  async oidcCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined, @Res() res: Response) {
-    const { profile, redirect, tokens } = await this.oidcSvc.handleCallback(code, state);
+  async oidcCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined, @Req() req: Request, @Res() res: Response) {
+    const { profile, redirect, tokens } = await this.oidcSvc.handleCallback(code, state, publicOrigin(req));
     const { user, token } = await this.auth.loginByOidc(profile);
     // 账户中心代理用：access/refresh token 只存服务端 Redis，不下发浏览器
     await this.oidcSvc.saveTokens(user.id, tokens, sha256Hex(token));

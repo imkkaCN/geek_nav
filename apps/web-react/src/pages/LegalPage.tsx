@@ -195,12 +195,19 @@ export default function LegalPage({ kind }: { kind: LegalKind }) {
   const contactUrl = useSettingsStore((s) => s.contactUrl)
   const hasContact = !!(contactEmail || contactUrl)
   return (
-    <main className="page mx-auto flex max-w-[820px] flex-col gap-3" data-no-i18n>
-      <nav aria-label={lang === 'zh' ? '合规页面' : 'Legal pages'} className="flex flex-wrap gap-2">
+    <main className="page mx-auto flex max-w-[1220px] flex-col gap-3" data-no-i18n>
+      <header>
+        <h1 className="text-[26px] font-bold tracking-[-0.01em]">{lang === 'zh' ? '法律与隐私' : 'Legal & Privacy'}</h1>
+        <p className="mt-1 text-[13.5px] text-muted-foreground">
+          {lang === 'zh' ? `更新于 ${UPDATED}` : `Last updated: ${UPDATED}`}
+        </p>
+      </header>
+      <nav aria-label={lang === 'zh' ? '合规页面' : 'Legal pages'}
+        className="mx-auto flex w-fit max-w-full flex-wrap justify-center gap-1 rounded-md border border-border bg-card p-1">
         {NAV.map((n) => (
           <Link key={n.kind} to={n.path} aria-current={n.kind === kind ? 'page' : undefined}
             className={cn(
-              'inline-flex min-h-11 items-center rounded-full border border-border px-4 text-[13.5px] whitespace-nowrap',
+              'inline-flex min-h-10 items-center rounded-md px-4 text-[13.5px] whitespace-nowrap transition-colors',
               n.kind === kind
                 ? 'bg-foreground font-semibold text-background'
                 : 'text-muted-foreground hover:text-foreground',
@@ -209,9 +216,9 @@ export default function LegalPage({ kind }: { kind: LegalKind }) {
           </Link>
         ))}
       </nav>
-      <article className="nav-card-surface flex flex-col gap-4 p-5 max-md:p-4">
+      <article className="mx-auto flex w-full max-w-[760px] flex-col gap-5 py-2">
         <header>
-          <h1 className="text-[17px] font-bold tracking-[-0.01em]">{doc.title}</h1>
+          <h2 className="text-[20px] font-bold tracking-[-0.01em]">{doc.title}</h2>
           <p className="mt-1 text-[12.5px] text-faint">
             {lang === 'zh' ? `更新日期：${UPDATED}` : `Last updated: ${UPDATED}`}
           </p>

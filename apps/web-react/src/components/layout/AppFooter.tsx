@@ -62,19 +62,18 @@ export default function AppFooter() {
   const links = parseLinks(footerLinks)
   const year = new Date().getFullYear()
   return (
-    <footer className="mx-auto mt-[72px] w-full max-w-[1120px] border-t border-border px-5 pt-[34px] pb-[calc(8px+env(safe-area-inset-bottom))] max-md:mt-14 max-md:px-3.5">
-      <div className="grid grid-cols-[1.3fr_1fr] gap-7 max-md:grid-cols-1 max-md:gap-[22px]">
-        <div className="flex items-start gap-3">
-          <SiteLogo className="size-[42px] shrink-0 object-contain" />
-          <div>
-            <div className="font-bold">{footerName || 'GeekNav'}</div>
-            <p className="mt-0.5 max-w-[300px] text-[13.5px] text-muted-foreground">
-              {footerIntro || t('footerIntro')}
-            </p>
-          </div>
+    <footer className="mx-auto mt-14 w-full max-w-[1220px] border-t border-border px-4 pt-5 pb-[calc(8px+env(safe-area-inset-bottom))] max-md:mt-10 max-md:px-3.5">
+      {/* v2 页脚：左名称·介绍一行，右其他站点；状态/法律/备案在下行右对齐，内容全保留 */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <SiteLogo className="size-[26px] shrink-0 object-contain" />
+          <span className="font-bold whitespace-nowrap">{footerName || 'GeekNav'}</span>
+          <span className="truncate text-[13px] text-muted-foreground">
+            · {footerIntro || t('footerIntro')}
+          </span>
         </div>
         {links.length > 0 && (
-          <nav aria-label={t('otherSites')}>
+          <nav aria-label={t('otherSites')} className="ml-auto">
             <div className="flex flex-wrap content-start gap-x-[18px] gap-y-1.5">
               {links.map((s) => (
                 <a key={`${s.label}-${s.href}`} href={s.href} target="_blank" rel="noopener" className={linkCls}>{s.label}</a>
@@ -83,7 +82,7 @@ export default function AppFooter() {
           </nav>
         )}
       </div>
-      <div className={`mt-7 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border pt-[18px] text-[12.5px] text-faint md:grid ${icpBeian || policeBeian ? 'md:grid-cols-[auto_auto_auto] md:justify-between' : 'md:grid-cols-[1fr_auto]'}`}>
+      <div className={`mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-faint md:grid ${icpBeian || policeBeian ? 'md:grid-cols-[auto_auto_auto] md:justify-between' : 'md:grid-cols-[1fr_auto]'}`}>
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 md:flex-nowrap md:justify-self-start">
           <span className="inline-flex min-h-11 items-center whitespace-nowrap">{footerCopyright || `© ${year} GeekNav`}</span>
           <span className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap">
