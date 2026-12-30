@@ -22,6 +22,7 @@ export interface UserPrefs {
   collapsedGroupIds: number[]
   showSearch: boolean
   autoHideHeader: boolean
+  showAiAccess: boolean
 }
 export async function fetchPrefs(): Promise<UserPrefs> {
   const { prefs } = await apiFetch<{ prefs: UserPrefs }>('/users/me/prefs')

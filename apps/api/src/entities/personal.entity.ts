@@ -44,6 +44,7 @@ export class UserPref {
   @Column({ name: 'collapsed_group_ids', type: 'text', nullable: true, comment: '折叠的导航分组ID(逗号分隔)' }) collapsedGroupIds: string | null;
   @Column({ name: 'show_search', type: 'tinyint', width: 1, default: 1, comment: '是否显示首页搜索(1是/0否)' }) showSearch: boolean;
   @Column({ name: 'auto_hide_header', type: 'tinyint', width: 1, default: 0, comment: '菜单栏自动隐藏(1是/0否)' }) autoHideHeader: boolean;
+  @Column({ name: 'show_ai_access', type: 'tinyint', width: 1, default: 1, comment: '是否显示AI接入入口(1是/0否)' }) showAiAccess: boolean;
   @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
 }

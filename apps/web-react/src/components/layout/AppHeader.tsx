@@ -61,6 +61,7 @@ export default function AppHeader() {
   const [accountOpen, setAccountOpen] = useState(false)
   // 菜单栏自动隐藏：默认收起，顶边/把手/下拉/上滑唤出；弹框与引导期间保持显示
   const autoHide = useSettingsStore((s) => s.autoHideHeader)
+  const showAiAccess = useSettingsStore((s) => s.showAiAccess)
   const tourPhase = useTourStore((s) => s.phase)
   const [barVisible, setBarVisible] = useState(true)
   const hideTimer = useRef<number | undefined>(undefined)
@@ -217,12 +218,12 @@ export default function AppHeader() {
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {/* v2：顶栏 AI 接入改黑白描边，去掉彩虹流光边框（弹窗内按钮的 ai-accent-btn 不动） */}
-          <Button type="button" variant="outline" aria-label="AI 接入" data-tour="ai"
+          {showAiAccess && (<Button type="button" variant="outline" aria-label="AI 接入" data-tour="ai"
             className="min-h-9 gap-1.5 border-border-strong bg-transparent px-3 py-1.5 font-medium hover:bg-surface-2 max-md:px-2.5"
             onClick={() => { if (isLoggedIn) setAiOpen(true); else openLogin() }}>
             <Bot size={17} strokeWidth={2} className="max-md:hidden" />
             <span>AI 接入</span>
-          </Button>
+          </Button>)}
           <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
             <PopoverTrigger asChild>
               <Button type="button" variant="ghost" size="icon" aria-label={t('settings')} data-tour="settings"

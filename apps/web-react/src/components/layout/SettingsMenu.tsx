@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import {
-  useSettingsStore, type FeatureKey, type ThemeMode, type WallpaperKind,
+  matchPreset, useSettingsStore, type FeatureKey, type PresetName, type ThemeMode, type WallpaperKind,
 } from '@/stores/settings'
 import { useIsLoggedIn } from '@/stores/auth'
 import * as personalApi from '@/api/personal'
@@ -141,6 +141,16 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
   const curLocale = LOCALES.find((l) => l.v === resolveLocale(s.locale))
   const isRetro = s.wallpaper.startsWith('retro-')
   const retroColor = (isRetro ? s.wallpaper.slice(6) : 'mustard') as RetroColor
+  const currentPreset = matchPreset(s)
+  async function applyPreset(name: PresetName) {
+    const labels: Record<PresetName, string> = {
+      pure: t('presetPure'), content: t('presetContent'), full: t('presetFull'), default: t('presetDefault'),
+    }
+    try {
+      await s.applyPreset(name, isLoggedIn)
+      toast(name === 'default' ? labels.default : `${t('presetApplied')}${labels[name]}`)
+    } catch (e) { toast(errMsg(e, '预设保存失败'), 'error') }
+  }
   const sectionCls = 'border-t border-border/70 pt-2.5 mt-1.5 first:border-t-0 first:pt-0 first:mt-0'
   const titleCls = 'py-1 text-[13.5px] font-medium'
 
@@ -153,6 +163,33 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
           <X size={17} />
         </Button>
       </div>
+
+      <section className={sectionCls}>
+        <div className="flex items-center justify-between">
+          <h3 className={titleCls}>{t('preset')}</h3>
+          <button type="button" className="text-[11.5px] text-faint transition-colors hover:text-foreground"
+            onClick={() => void applyPreset('default')}>{t('presetDefault')}</button>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 py-1" role="radiogroup" aria-label={t('preset')}>
+          {([
+            ['pure', t('presetPure'), t('presetPureDesc')],
+            ['content', t('presetContent'), t('presetContentDesc')],
+            ['full', t('presetFull'), t('presetFullDesc')],
+          ] as Array<[PresetName, string, string]>).map(([name, label, desc]) => {
+            const active = currentPreset === name
+            return (
+              <button key={name} type="button" role="radio" aria-checked={active}
+                onClick={() => void applyPreset(name)}
+                className={`rounded-[10px] border px-2 py-2 text-left transition-colors ${
+                  active ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-surface/70 hover:border-border-strong'}`}>
+                <span className="block text-[13px] font-semibold leading-tight">{label}</span>
+                <span className={`mt-1 block text-[10.5px] leading-snug ${active ? 'text-background/70' : 'text-faint'}`}>{desc}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
 
       <section className={sectionCls}>
         <h3 className={titleCls}>{t('appearance')}</h3>

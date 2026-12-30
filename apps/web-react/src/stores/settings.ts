@@ -87,6 +87,8 @@ interface Persisted {
   showSearch: boolean
   /** 菜单栏自动隐藏（默认关） */
   autoHideHeader: boolean
+  /** 顶栏 AI 接入入口显示（默认开；纯享导航预设关） */
+  showAiAccess: boolean
 }
 const defaults: Persisted = {
   theme: 'dark', layout: 'comfortable', homeView: 'grid', linkMode: 'lan', engine: 'google',
@@ -94,7 +96,7 @@ const defaults: Persisted = {
   features: { docker: true, monitor: true, prompts: true, skills: true, notes: true, todos: true, terminal: false },
   homeSections: { pins: true, recent: true, frequent: true },
   homeHero: { greeting: true, subtitle: true, hitokoto: true },
-  showSearch: true, autoHideHeader: false,
+  showSearch: true, autoHideHeader: false, showAiAccess: true,
 }
 function load(): Persisted {
   try {
@@ -142,6 +144,7 @@ interface SettingsState extends Persisted {
   syncPrefs: (isLoggedIn: boolean) => Promise<void>
   syncFeatures: (isLoggedIn: boolean) => Promise<void>
   toggleFeature: (key: FeatureKey, isLoggedIn: boolean) => Promise<void>
+  applyPreset: (name: PresetName, isLoggedIn: boolean) => Promise<void>
   toggleGroupCollapsed: (groupId: number) => void
   loadSiteMeta: () => Promise<void>
 }
@@ -181,6 +184,57 @@ function applyWallpaper(wallpaper: WallpaperKind, wallpaperUrl: string | null) {
   else document.documentElement.style.removeProperty('--wallpaper-image')
 }
 
+/** 模式预设：一键套用开关组合，套用后可单独微调（微调后不再高亮任何预设） */
+export type PresetName = 'pure' | 'content' | 'full' | 'default'
+export interface PresetCombo {
+  features: Record<FeatureKey, boolean>
+  autoHideHeader: boolean; showSearch: boolean; showAiAccess: boolean
+  homeSections: Record<HomeSectionKey, boolean>
+  homeHero: Record<HomeHeroKey, boolean>
+}
+const ALL_SECTIONS = { pins: true, recent: true, frequent: true }
+const ALL_HERO = { greeting: true, subtitle: true, hitokoto: true }
+export const PRESETS: Record<PresetName, PresetCombo> = {
+  // 纯享导航：只用导航，功能菜单全关、菜单自动隐藏、AI 入口隐藏
+  pure: {
+    features: { docker: false, monitor: false, prompts: false, skills: false, notes: false, todos: false, terminal: false },
+    autoHideHeader: true, showSearch: true, showAiAccess: false,
+    homeSections: { ...ALL_SECTIONS },
+    homeHero: { greeting: true, subtitle: false, hitokoto: false },
+  },
+  // 导航+内容：待办/知识库/提示词/Skill 开，Docker/监控关
+  content: {
+    features: { docker: false, monitor: false, prompts: true, skills: true, notes: true, todos: true, terminal: false },
+    autoHideHeader: false, showSearch: true, showAiAccess: true,
+    homeSections: { ...ALL_SECTIONS }, homeHero: { ...ALL_HERO },
+  },
+  // 全功能：全部开（含终端）
+  full: {
+    features: { docker: true, monitor: true, prompts: true, skills: true, notes: true, todos: true, terminal: true },
+    autoHideHeader: false, showSearch: true, showAiAccess: true,
+    homeSections: { ...ALL_SECTIONS }, homeHero: { ...ALL_HERO },
+  },
+  // 恢复默认：出厂组合（终端默认关）
+  default: {
+    features: { ...defaults.features },
+    autoHideHeader: false, showSearch: true, showAiAccess: true,
+    homeSections: { ...ALL_SECTIONS }, homeHero: { ...ALL_HERO },
+  },
+}
+/** 当前状态与某预设完全一致才返回它，否则 null（自定义） */
+export function matchPreset(s: PresetCombo): PresetName | null {
+  for (const name of ['pure', 'content', 'full'] as PresetName[]) {
+    const p = PRESETS[name]
+    if (s.autoHideHeader === p.autoHideHeader && s.showSearch === p.showSearch
+      && s.showAiAccess === p.showAiAccess
+      && (Object.keys(p.features) as FeatureKey[]).every((k) => s.features[k] === p.features[k])
+      && (Object.keys(p.homeSections) as HomeSectionKey[]).every((k) => s.homeSections[k] === p.homeSections[k])
+      && (Object.keys(p.homeHero) as HomeHeroKey[]).every((k) => s.homeHero[k] === p.homeHero[k]))
+      return name
+  }
+  return null
+}
+
 export const useSettingsStore = create<SettingsState>((set, get) => {
   const init = load()
   const preset = loadSiteMetaPreset()
@@ -204,7 +258,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView,
         collapsedGroupIds: s.collapsedGroupIds,
-        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader,
+        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess,
       }).catch(() => undefined) // 同步失败保留本地，不打扰
     }, 600)
   }
@@ -246,7 +300,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         wallpaper: s.wallpaper, wallpaperUrl: s.wallpaperUrl,
         dockerView: s.dockerView, monitorView: s.monitorView, locale: s.locale,
         collapsedGroupIds: s.collapsedGroupIds, homeSections: s.homeSections, homeHero: s.homeHero,
-        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader,
+        showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess,
       } satisfies Persisted))
       schedulePrefsPatch()
     },
@@ -275,6 +329,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
             ? remote.collapsedGroupIds : get().collapsedGroupIds,
           ...(typeof remote.showSearch === 'boolean' ? { showSearch: remote.showSearch } : {}),
           ...(typeof remote.autoHideHeader === 'boolean' ? { autoHideHeader: remote.autoHideHeader } : {}),
+          ...(typeof remote.showAiAccess === 'boolean' ? { showAiAccess: remote.showAiAccess } : {}),
         })
         set({
           showClockWeather: remote.showClockWeather !== false,
@@ -304,6 +359,28 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         set({ featuresSynced: true })
       } catch (e) {
         get().update({ features: { ...get().features, [key]: !next } })
+        throw e
+      }
+    },
+    applyPreset: async (name, isLoggedIn) => {
+      const p = PRESETS[name]
+      const prev = get()
+      get().update({
+        features: { ...p.features }, autoHideHeader: p.autoHideHeader,
+        showSearch: p.showSearch, showAiAccess: p.showAiAccess,
+        homeSections: { ...p.homeSections }, homeHero: { ...p.homeHero },
+      })
+      if (!isLoggedIn) return
+      try {
+        const remote = await authApi.updateFeatures({ ...p.features })
+        get().update({ features: { ...defaults.features, ...remote } })
+        set({ featuresSynced: true })
+      } catch (e) {
+        get().update({
+          features: prev.features, autoHideHeader: prev.autoHideHeader,
+          showSearch: prev.showSearch, showAiAccess: prev.showAiAccess,
+          homeSections: prev.homeSections, homeHero: prev.homeHero,
+        })
         throw e
       }
     },
