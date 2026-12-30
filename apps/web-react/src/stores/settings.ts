@@ -6,8 +6,13 @@ import type { UserPrefs } from '@/api/personal'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type LayoutMode = 'comfortable' | 'compact' | 'list'
-/** 主页书签视图：宫格（原卡片）/ 文件夹（竖排列表，文件夹行内展开） */
-export type HomeView = 'grid' | 'folder'
+/** 主页书签视图四档（唯一入口在首页切换）：宽松/紧凑/列表/文件夹。
+ *  layout 字段仅作旧本地/同步数据兼容镜像，不再有 UI 入口、不直接影响渲染。 */
+export type HomeView = 'grid' | 'compact' | 'list' | 'folder'
+const layoutOf = (v: HomeView, prev: LayoutMode): LayoutMode =>
+  v === 'compact' ? 'compact' : v === 'list' ? 'list' : v === 'grid' ? 'comfortable' : prev
+const homeViewOf = (l: LayoutMode): HomeView =>
+  l === 'compact' ? 'compact' : l === 'list' ? 'list' : 'grid'
 export type LinkMode = 'lan' | 'wan'
 export type PageView = 'card' | 'list'
 export type Locale = 'zh' | 'en' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'pt' | 'ru'
@@ -89,7 +94,10 @@ const defaults: Persisted = {
 function load(): Persisted {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || '{}') as Partial<Persisted>
-    return { ...defaults, ...raw, homeView: raw.homeView === 'folder' ? 'folder' : 'grid', features: { ...defaults.features, ...(raw.features || {}) },
+    // 旧数据迁移：homeView 只有 grid/folder 时按旧 layout 密度落到四档
+    const homeView: HomeView = raw.homeView === 'folder' || raw.homeView === 'compact' || raw.homeView === 'list'
+      ? raw.homeView : homeViewOf(raw.layout ?? defaults.layout)
+    return { ...defaults, ...raw, homeView, layout: layoutOf(homeView, raw.layout ?? defaults.layout), features: { ...defaults.features, ...(raw.features || {}) },
       homeSections: { ...defaults.homeSections, ...(raw.homeSections || {}) },
       homeHero: { ...defaults.homeHero, ...(raw.homeHero || {}) },
       collapsedGroupIds: Array.isArray(raw.collapsedGroupIds)
@@ -208,6 +216,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     featuresSynced: false,
     prefsSynced: false,
     update: (patch) => {
+      // homeView 与 layout 镜像同步：改四档同步旧字段供同步接口用；
+      // 旧入口/远端只改 layout 时反推四档（文件夹档不被远端密度冲掉）
+      const cur = get()
+      if (patch.homeView) patch = { ...patch, layout: layoutOf(patch.homeView, cur.layout) }
+      else if (patch.layout && cur.homeView !== 'folder')
+        patch = { ...patch, homeView: homeViewOf(patch.layout) }
       set(patch)
       const s = get()
       document.documentElement.lang = htmlLang(s.locale)

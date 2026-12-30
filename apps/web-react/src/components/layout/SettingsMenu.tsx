@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import {
-  useSettingsStore, type FeatureKey, type LayoutMode, type ThemeMode, type WallpaperKind,
+  useSettingsStore, type FeatureKey, type ThemeMode, type WallpaperKind,
 } from '@/stores/settings'
 import { useIsLoggedIn } from '@/stores/auth'
 import * as personalApi from '@/api/personal'
@@ -201,11 +201,6 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        </Row>
-        <Row label={t('layout')}>
-          <Seg label={t('layout')} value={s.layout}
-            options={[{ v: 'comfortable', l: t('comfortable') }, { v: 'compact', l: t('compact') }, { v: 'list', l: t('list') }] as Array<{ v: LayoutMode; l: string }>}
-            onChange={(v) => s.update({ layout: v })} />
         </Row>
       </section>
 

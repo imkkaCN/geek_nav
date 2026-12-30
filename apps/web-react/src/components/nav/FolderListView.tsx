@@ -60,7 +60,7 @@ const rowBtn = 'size-7 shrink-0 bg-transparent text-muted-foreground hover:bg-su
  * 文件夹视图：竖排列表（访达列表式）。
  * 分组为段，链接/文件夹一行一个；文件夹行点击展开，子文件夹与链接
  * 缩进排在下方（多层嵌套、空文件夹也占一行），再点收起。
- * 与宫格视图共用同一份数据与右键菜单/编辑动作，只换排布。
+ * 与宽松视图共用同一份数据与右键菜单/编辑动作，只换排布。
  */
 export default function FolderListView(props: FolderListViewProps) {
   const { groups, editMode = false, pinnedIds = new Set() } = props

@@ -30,7 +30,7 @@ export default function LinkCard({
   item, editMode = false, manageable = false, dragState = '', inFolder = false, pinned = false,
   onEdit, onRemove, onHide, onEject, onTogglePin,
 }: LinkCardProps) {
-  const layout = useSettingsStore((s) => s.layout)
+  const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
   const linkMode = useSettingsStore((s) => s.linkMode)
   const href = linkMode === 'lan' ? item.lanUrl || item.url : item.url || item.lanUrl || ''
   const user = useAuthStore((s) => s.user)

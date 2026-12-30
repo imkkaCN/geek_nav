@@ -11349,6 +11349,26 @@
   "pt": "Grade",
   "ru": "Сетка"
  },
+ "宽松": {
+  "de": "Locker",
+  "en": "Relaxed",
+  "es": "Amplio",
+  "fr": "Large",
+  "ja": "ゆったり",
+  "ko": "여유",
+  "pt": "Amplo",
+  "ru": "Просторный"
+ },
+ "宽松视图": {
+  "de": "Lockere Ansicht",
+  "en": "Relaxed view",
+  "es": "Vista amplia",
+  "fr": "Vue large",
+  "ja": "ゆったり表示",
+  "ko": "여유 보기",
+  "pt": "Vista ampla",
+  "ru": "Просторный вид"
+ },
  "宫格视图": {
   "de": "Rasteransicht",
   "en": "Grid view",

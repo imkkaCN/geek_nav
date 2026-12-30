@@ -1109,19 +1109,15 @@ export default function HomePage() {
     { key: 'frequent', label: t('frequent'), items: frequentItems.length ? frequentItems : demoPersonal.slice(4, 6) },
   ].filter((s) => s.items.length && settings.homeSections[s.key as keyof typeof settings.homeSections])
 
-  // v2 布局切换：宫格/紧凑/列表映射现有 layout，文件夹视图保留为第四档（功能不丢）
-  const layoutValue = settings.homeView === 'folder' ? 'folder'
-    : settings.layout === 'compact' ? 'compact' : settings.layout === 'list' ? 'list' : 'grid'
+  // 布局切换四档统一 homeView：宽松/紧凑/列表/文件夹（设置里不再有第二个入口）
   const layoutToggle = (
-    <ToggleGroup type="single" value={layoutValue} aria-label="书签视图"
+    <ToggleGroup type="single" value={settings.homeView} aria-label="书签视图"
       onValueChange={(v) => {
-        if (v === 'folder') settings.update({ homeView: 'folder' })
-        else if (v === 'grid') settings.update({ homeView: 'grid', layout: 'comfortable' })
-        else if (v === 'compact') settings.update({ homeView: 'grid', layout: 'compact' })
-        else if (v === 'list') settings.update({ homeView: 'grid', layout: 'list' })
+        if (v === 'grid' || v === 'compact' || v === 'list' || v === 'folder')
+          settings.update({ homeView: v })
       }}
       className="shrink-0 gap-0.5 rounded-md border border-border bg-surface p-[2px]">
-      {([['grid', '宫格'], ['compact', '紧凑'], ['list', '列表'], ['folder', '文件夹']] as const).map(([v, label]) => (
+      {([['grid', '宽松'], ['compact', '紧凑'], ['list', '列表'], ['folder', '文件夹']] as const).map(([v, label]) => (
         <ToggleGroupItem key={v} value={v} aria-label={`${label}视图`}
           className="h-7 min-h-7 flex-none rounded-[5px] px-2.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground data-[state=off]:hover:bg-transparent data-[state=off]:hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background max-sm:px-2">
           {label}
@@ -1143,7 +1139,7 @@ export default function HomePage() {
       {layoutToggle}
     </div>
   )
-  const toolsInGroupRow = settings.homeView === 'grid' && !nav.editMode
+  const toolsInGroupRow = settings.homeView !== 'folder' && !nav.editMode
     && nav.loaded && !nav.error && displayGroups.length > 0
 
   return (
@@ -1224,7 +1220,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 工具栏：宫格视图时进首个分组行右侧，其余情况独立一行右对齐。
+      {/* 工具栏：非文件夹视图时进首个分组行右侧，其余情况独立一行右对齐。
           独立行上边距必须与 GroupSection 首个分组的 mt-[30px]/max-sm:mt-4 一致，
           否则切文件夹/编辑模式时布局切换控件会上下跳 */}
       {!toolsInGroupRow && (

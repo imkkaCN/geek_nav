@@ -65,7 +65,7 @@ function GroupIcon({ icon }: { icon?: string }) {
 
 export default function GroupSection(props: GroupSectionProps) {
   const { group, editMode = false, dropTargetId = '', pinnedIds = new Set(), handleRef } = props
-  const layout = useSettingsStore((s) => s.layout)
+  const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
   const collapsedIds = useSettingsStore((s) => s.collapsedGroupIds)
   const toggleGroupCollapsed = useSettingsStore((s) => s.toggleGroupCollapsed)
   // 编辑时强制展开，折叠状态保留、退出恢复；搜索不联动内容区

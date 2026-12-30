@@ -41,7 +41,7 @@ export default function FolderCard({
   onEdit, onRemove, onHide, onEditChild, onRemoveChild, onHideChild, onEjectChild,
   onAddSubfolder, onAddLink,
 }: FolderCardProps) {
-  const layout = useSettingsStore((s) => s.layout)
+  const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
   const [open, setOpen] = useState(false)
   const user = useAuthStore((s) => s.user)
   // 公共资源：普通用户不可改删、只能个人隐藏；管理员可维护也可隐藏自己的视图
@@ -52,7 +52,7 @@ export default function FolderCard({
     : layout === 'list'
       ? 'h-full w-full px-4 py-2.5 max-sm:flex-row max-sm:justify-start max-sm:px-3.5 max-sm:text-left'
       : 'h-full w-full p-2 max-sm:px-[7px] max-sm:pt-2.5 max-sm:pb-2.5 max-sm:text-center'
-  // 宫格 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称+数量居中；PC 预览撑满卡高
+  // 宽松 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称+数量居中；PC 预览撑满卡高
   const previewCls = layout === 'compact'
     ? 'size-14 rounded-[13px] p-1 max-sm:size-[52px]'
     : layout === 'list'
