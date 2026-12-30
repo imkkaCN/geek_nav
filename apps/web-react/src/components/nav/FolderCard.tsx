@@ -50,13 +50,13 @@ export default function FolderCard({
   const layoutCls = layout === 'compact'
     ? 'h-full w-full gap-2.5 p-3 max-sm:px-[7px] max-sm:pt-2 max-sm:pb-2'
     : layout === 'list'
-      ? 'h-full w-full px-4 py-2.5 max-sm:flex-row max-sm:justify-start max-sm:px-3.5 max-sm:text-left'
+      ? 'h-full w-full px-3.5 py-2 max-sm:flex-row max-sm:justify-start max-sm:px-3 max-sm:text-left'
       : 'h-full w-full p-2 max-sm:px-[7px] max-sm:pt-2.5 max-sm:pb-2.5 max-sm:text-center'
   // 宽松 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称居中（宽松/紧凑不显示数量，数量只在文件夹视图）；PC 预览撑满卡高
   const previewCls = layout === 'compact'
     ? 'size-14 rounded-[13px] p-1 max-sm:size-[52px]'
     : layout === 'list'
-      ? 'size-14 rounded-[15px] p-[5px] max-sm:size-11'
+      ? 'size-11 rounded-[12px] p-1 max-sm:size-10'
       : 'size-[68px] rounded-[15px] p-[5px] max-sm:size-[76px] max-sm:gap-1 max-sm:rounded-[18px] max-sm:p-1.5'
 
   // 文件夹视图导航栈（存 id 路径，数据刷新后按 id 重新解析节点，不拿旧对象）
@@ -102,7 +102,7 @@ export default function FolderCard({
         </span>
         <span className={`flex min-w-0 flex-1 flex-col gap-0.5 max-sm:w-full ${layout === 'list' ? 'max-sm:w-auto' : ''}`}>
           <span className={`flex w-full min-w-0 items-baseline gap-2 ${layout === 'list' ? '' : 'max-sm:justify-center'}`}>
-            <span data-no-i18n className={`min-w-0 flex-1 truncate text-[15px] font-semibold max-sm:text-[14px] ${layout === 'list' ? '' : 'max-sm:flex-none'}`}>
+            <span data-no-i18n className={`min-w-0 flex-1 truncate font-semibold max-sm:text-[14px] ${layout === 'list' ? 'text-[14.5px]' : 'text-[15px] max-sm:flex-none'}`}>
               {item.title}
             </span>
             {/* 数量只在列表视图显示；宽松/紧凑只留图标组+名称（文件夹视图的数量在 FolderListView） */}
@@ -110,7 +110,7 @@ export default function FolderCard({
               <span aria-hidden className="shrink-0 text-[13px] text-faint tabular-nums">{totalLinks}</span>
             )}
           </span>
-          <span data-no-i18n className={`max-w-full truncate text-[13px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
+          <span data-no-i18n className={`max-w-full truncate text-muted-foreground ${layout === 'list' ? 'text-[12.5px]' : 'text-[13px] max-sm:hidden'}`}>
             {item.description || (totalSubs ? `${totalSubs} 个子文件夹` : '文件夹')}
           </span>
         </span>

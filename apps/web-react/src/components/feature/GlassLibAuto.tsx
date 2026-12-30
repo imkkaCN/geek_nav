@@ -4,16 +4,17 @@ import { createPortal } from 'react-dom'
 import LiquidGlassLayer, { liquidLibEnabled } from './LiquidGlassLayer'
 
 /**
- * 全站玻璃面自动接入 liquid-glass-react（用户定：都用库）。
- * 扫描所有玻璃面选择器，往内部注入折射背景层（portal），
- * 原手搓底色/模糊让位（.has-liquid-lib-auto），亮边阴影保留。
- * Safari/Firefox 不启用（liquidLibEnabled 判定），自动保持手搓版。
+ * 玻璃面自动接入 liquid-glass-react。范围（用户三轮反馈收拢）：
+ * 只保留搜索框（单独接入）、顶栏菜单气泡（单独接入）、弹框、设置面板、
+ * 下拉、抽屉、Toast、Dock、分段控件；卡片（首页文件夹卡/内容/Docker/
+ * 监控/个人中心卡）不再注入折射层，只留半透淡底+细边框，避免满屏玻璃边。
+ * 扫描玻璃面选择器往内部注入折射背景层（portal），原手搓底色/模糊让位
+ * （.has-liquid-lib-auto），亮边阴影保留。Safari/Firefox 不启用
+ * （liquidLibEnabled 判定），自动保持手搓版，范围一致。
  * 弹层内嵌套的小面（弹框里的磁贴等）不叠第二层滤镜，避免双重折射发糊；
  * 离屏面由 LiquidGlassLayer 的 IntersectionObserver 卸载滤镜。
  */
 const SURFACE_SELECTOR = [
-  '.nav-card-surface',
-  "[data-slot='card']",
   '.glass-panel',
   '.glass-edge',
   "[data-slot='dialog-content']",

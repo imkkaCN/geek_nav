@@ -1,6 +1,6 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { motion, useReducedMotion } from 'motion/react'
 import { Activity, Blocks, Bot, Compass, ListTodo, LogOut, Menu, NotebookPen, Settings, Sparkles, UserRound, X } from 'lucide-react'
 import { siDocker } from 'simple-icons'
@@ -219,11 +219,83 @@ export default function AppHeader() {
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
   const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to))
-  // 菜单选中滑块：与布局分段切换同款滑动指示（layoutId 跨路由平滑移动）
+  // 抽屉选中滑块（layoutId 跨路由平滑移动）
   const reduceMotion = useReducedMotion()
   const pillTransition = reduceMotion
     ? { duration: 0 }
     : { type: 'spring' as const, stiffness: 500, damping: 40, mass: 0.8 }
+  // 顶栏菜单液态气泡（参考 iOS 液态玻璃标签栏）：按住选中项放大成
+  // 玻璃气泡（scale+折射亮边），拖动跟手、最近项文字翻色，松手吸附切换；
+  // 点按照常。气泡自绘定位（left/width 过渡），常态为实心选中块。
+  const navigate = useNavigate()
+  const navBoxRef = useRef<HTMLDivElement>(null)
+  const navItemRefs = useRef<(HTMLAnchorElement | null)[]>([])
+  const [navPill, setNavPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  const [navDrag, setNavDrag] = useState<{ cx: number; nearest: number } | null>(null)
+  const navDragRef = useRef<{ id: number; startX: number; moved: boolean } | null>(null)
+  const suppressNavClick = useRef(false)
+  const activeIdx = entries.findIndex((e) => isActive(e.to))
+  const navGeom = useCallback((i: number) => {
+    const el = navItemRefs.current[i]
+    return el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, cx: el.offsetLeft + el.offsetWidth / 2 } : null
+  }, [])
+  const syncNavPill = useCallback(() => {
+    const g = activeIdx >= 0 ? navGeom(activeIdx) : null
+    if (g) setNavPill(g)
+  }, [activeIdx, navGeom])
+  useLayoutEffect(syncNavPill, [syncNavPill, entries.length])
+  useEffect(() => {
+    const box = navBoxRef.current
+    if (!box) return
+    const ro = new ResizeObserver(syncNavPill)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [syncNavPill])
+  const navNearestAt = (clientX: number) => {
+    const box = navBoxRef.current!
+    const x = clientX - box.getBoundingClientRect().left + box.scrollLeft
+    let best = 0, bestD = Infinity
+    entries.forEach((_, i) => {
+      const g = navGeom(i)
+      if (!g) return
+      const d = Math.abs(g.cx - x)
+      if (d < bestD) { bestD = d; best = i }
+    })
+    const first = navGeom(0), last = navGeom(entries.length - 1)
+    return { index: best, cx: first && last ? Math.min(Math.max(x, first.cx), last.cx) : x }
+  }
+  const onNavPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (!(e.target as HTMLElement).closest('a')) return
+    navDragRef.current = { id: e.pointerId, startX: e.clientX, moved: false }
+    navBoxRef.current?.setPointerCapture(e.pointerId)
+    const n = navNearestAt(e.clientX)
+    setNavDrag({ cx: n.cx, nearest: n.index })
+  }
+  const onNavPointerMove = (e: React.PointerEvent) => {
+    const d = navDragRef.current
+    if (!d || e.pointerId !== d.id) return
+    if (Math.abs(e.clientX - d.startX) > 3) d.moved = true
+    const n = navNearestAt(e.clientX)
+    setNavDrag({ cx: n.cx, nearest: n.index })
+  }
+  const endNavDrag = (e: React.PointerEvent) => {
+    const d = navDragRef.current
+    if (!d || e.pointerId !== d.id) return
+    navDragRef.current = null
+    const { index } = navNearestAt(e.clientX)
+    setNavDrag(null)
+    const target = entries[index]
+    if (target && index !== activeIdx) {
+      suppressNavClick.current = true
+      const g = navGeom(index)
+      if (g) setNavPill(g) // 先吸附，路由变化后 layout effect 再校准
+      navigate(target.to)
+    } else if (d.moved) {
+      suppressNavClick.current = true // 拖回原位别触发点击
+    }
+  }
+  const navDragGeom = navDrag ? navGeom(navDrag.nearest) : null
 
   const avatar = (
     <Avatar className="size-[32px] rounded-md border border-border">
@@ -271,15 +343,44 @@ export default function AppHeader() {
           <span data-no-i18n data-site-title className="max-w-[40vw] truncate max-sm:text-[15px]">{brand}</span>
         </Link>
 
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:hidden">
-          {entries.map((e) => (
-            <NavLink key={e.to} to={e.to}
-              className={`relative inline-flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-[13.5px] whitespace-nowrap transition-colors duration-300 ${isActive(e.to) ? 'font-medium text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
-              {isActive(e.to) && (
-                <motion.span aria-hidden data-nav-pill="header" layoutId="header-nav-pill" initial={false}
-                  transition={pillTransition}
-                  className="absolute inset-0 rounded-md bg-foreground" />
+        <div ref={navBoxRef} data-nav-bubble-box
+          onPointerDown={onNavPointerDown} onPointerMove={onNavPointerMove}
+          onPointerUp={endNavDrag} onPointerCancel={endNavDrag}
+          onDragStart={(e) => e.preventDefault()}
+          onClickCapture={(e) => {
+            if (suppressNavClick.current && e.isTrusted) { suppressNavClick.current = false; e.preventDefault(); e.stopPropagation() }
+          }}
+          className="relative flex min-w-0 flex-1 touch-pan-y items-center justify-center gap-0.5 overflow-x-auto select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:hidden">
+          {navPill && (
+            <span aria-hidden data-nav-pill="header"
+              className="pointer-events-none absolute top-0 left-0 z-0 rounded-[10px]"
+              style={{
+                transform: `translate(${navDrag && navDragGeom ? navDrag.cx - navDragGeom.w / 2 : navPill.x}px, ${navPill.y}px) scale(${navDrag && !reduceMotion ? '1.14, 1.3' : '1, 1'})`,
+                width: navDragGeom ? navDragGeom.w : navPill.w,
+                height: navPill.h,
+                transition: reduceMotion ? 'none'
+                  : navDrag ? 'width .18s ease-out, transform .12s ease-out, background-color .15s ease, box-shadow .15s ease'
+                  : 'transform .35s cubic-bezier(.22,1.25,.36,1), width .35s cubic-bezier(.22,1.25,.36,1), background-color .2s ease, box-shadow .2s ease',
+                backgroundColor: navDrag ? 'rgba(165,165,178,.26)' : 'var(--foreground)',
+                boxShadow: navDrag
+                  ? 'inset 0 1px 0 rgba(255,255,255,.55), inset 1px 0 0 rgba(255,255,255,.22), inset -1px 0 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.35), inset 2px 0 1px -1px rgba(255,96,96,.25), inset -2px 0 1px -1px rgba(96,220,255,.25), 0 12px 30px rgba(0,0,0,.40)'
+                  : 'none',
+                backdropFilter: navDrag ? 'blur(6px) saturate(150%)' : undefined,
+                WebkitBackdropFilter: navDrag ? 'blur(6px) saturate(150%)' : undefined,
+              }}>
+              {navDrag && (
+                <span aria-hidden className="absolute inset-0 overflow-hidden rounded-md">
+                  <LiquidGlassLayer cornerRadius={8} displacementScale={26} aberrationIntensity={1} blurAmount={0.04} />
+                </span>
               )}
+            </span>
+          )}
+          {entries.map((e, i) => (
+            <NavLink key={e.to} to={e.to} draggable={false}
+              ref={(el) => { navItemRefs.current[i] = el }}
+              className={`relative z-[1] inline-flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-[13.5px] whitespace-nowrap transition-[color,transform] duration-200 ${navDrag
+                ? navDrag.nearest === i ? 'scale-[1.08] font-semibold text-foreground' : 'text-muted-foreground'
+                : isActive(e.to) ? 'font-medium text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
               <span className="relative z-[1] inline-flex items-center gap-1.5">
                 <e.icon size={15} strokeWidth={2} />{labelOf(e.label)}
               </span>

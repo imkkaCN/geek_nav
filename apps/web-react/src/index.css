@@ -1058,3 +1058,182 @@ html[data-theme='light'] :is(
 html[data-theme='light'] [data-slot='sheet-content'] > .liquid-lib-host::after { background: rgba(50,50,58,.80); }
 html[data-theme='light'] [data-login-card] > .liquid-lib-host::after { background: rgba(50,50,58,.72); }
 .liquid-lib-host { overflow: hidden; }
+
+/* ===== 玻璃修复三轮（用户截图反馈）=====
+ * 1) 卡片去玻璃：首页文件夹卡/内容/Docker/监控/个人中心卡只留半透淡底
+ *    +细边框（库折射注入范围已在 GlassLibAuto 收拢，Safari 降级同范围）；
+ *    玻璃只保留搜索框/顶栏气泡/弹框/设置/下拉/抽屉/Toast/Dock/分段。
+ * 2) 设置面板等弹层加深染色+强模糊，文字清晰（库版染色层/降级版底色）。
+ * 3) 浅色降级重做：卡片淡底深字，弹层/设置深灰玻璃浅字。 */
+html[data-theme='dark'] {
+  --card-bg: rgba(255,255,255,.05); --card-hover: rgba(255,255,255,.085);
+}
+html[data-theme='light'] {
+  --card-bg: rgba(255,255,255,.82); --card-hover: rgba(255,255,255,.96);
+}
+.nav-card-surface, [data-slot='card'] {
+  background: var(--card-bg);
+  border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+  box-shadow: 0 1px 2px rgba(0,0,0,.14);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+a.nav-card-surface:hover, .folder-card:hover { background: var(--card-hover); }
+html[data-theme='light'] .nav-card-surface,
+html[data-theme='light'] [data-slot='card'] {
+  box-shadow: 0 1px 3px rgba(20,20,30,.06);
+}
+/* 浅色卡片淡底深字：撤销此前玻璃面 scoped 浅字翻转（只对卡片） */
+html[data-theme='light'] :is(.nav-card-surface, [data-slot='card']) {
+  --foreground: #141416; --background: #ffffff;
+  --muted-foreground: #55565c; --faint: #7a7b82;
+  --border: rgba(20,20,30,.10); --border-strong: rgba(20,20,30,.20);
+  --surface: rgba(20,20,30,.05); --surface-2: rgba(20,20,30,.07);
+  --card-bg: rgba(255,255,255,.82); --card-hover: rgba(255,255,255,.96);
+  --placeholder: #9a9ba2;
+  color: #141416;
+}
+/* 弹层内的卡片仍在深玻璃上，保持浅字淡底，不翻成白卡 */
+html[data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='sheet-content'], [data-slot='popover-content']
+) :is(.nav-card-surface, [data-slot='card']) {
+  --foreground: #f5f5f7; --background: #17171c;
+  --muted-foreground: rgba(245,245,247,.68); --faint: rgba(245,245,247,.50);
+  --border: rgba(255,255,255,.16); --border-strong: rgba(255,255,255,.30);
+  --surface: rgba(255,255,255,.10); --surface-2: rgba(255,255,255,.17);
+  --card-bg: rgba(255,255,255,.08); --card-hover: rgba(255,255,255,.13);
+  color: #f5f5f7;
+}
+/* 个人中心侧栏手机透明无框还原（卡片规则后仍生效） */
+@media (max-width: 767px) {
+  aside.nav-card-surface[class*='max-md:bg-transparent'] {
+    background: transparent; border-color: transparent; box-shadow: none;
+  }
+}
+
+/* 弹层染色加深+强模糊（库版）：设置面板最实，其余弹层次之 */
+:is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) > .liquid-lib-host::after {
+  background: rgba(16,16,20,.72);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+[data-slot='popover-content'] > .liquid-lib-host::after {
+  background: rgba(15,15,19,.86);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+html[data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) > .liquid-lib-host::after { background: rgba(46,46,54,.84); }
+html[data-theme='light'] [data-slot='popover-content'] > .liquid-lib-host::after {
+  background: rgba(42,42,50,.90);
+}
+/* 降级版（Safari/火狐，无库层）：弹层深灰玻璃实底+强模糊，深浅一致 */
+:is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+):not(.has-liquid-lib-auto) {
+  background: rgba(20,20,26,.88);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+}
+[data-slot='popover-content']:not(.has-liquid-lib-auto) {
+  background: rgba(18,18,23,.92);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+html[data-theme='light'][data-wallpaper] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+):not(.has-liquid-lib-auto) { background: rgba(48,48,56,.90); }
+html[data-theme='light'][data-wallpaper] [data-slot='popover-content']:not(.has-liquid-lib-auto) {
+  background: rgba(44,44,52,.94);
+}
+/* 浅色分段控件与 Dock 保持中灰玻璃（此前壁纸规则会刷白） */
+html[data-theme='light'][data-wallpaper] [aria-label='书签视图'] {
+  background: rgba(54,54,62,.55);
+  border: 1px solid rgba(255,255,255,.20);
+  box-shadow: var(--glass-edge), 0 8px 24px -14px rgba(20,20,30,.25);
+}
+html[data-theme='light'] .glass-panel, html[data-theme='light'] .glass-edge {
+  background: rgba(54,54,62,.62);
+}
+/* 浅色输入框：页面/卡片上深字淡底，只有深玻璃面内才浅字 */
+html[data-theme='light'] :is([data-slot='input'], [data-slot='textarea']) {
+  background: rgba(255,255,255,.88); color: #141416;
+  border-color: rgba(20,20,30,.18);
+}
+html[data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='popover-content'],
+  [data-slot='sheet-content'], [data-login-card], header
+) :is([data-slot='input'], [data-slot='textarea']) {
+  background: rgba(255,255,255,.12); color: #f5f5f7;
+  border-color: rgba(255,255,255,.22);
+}
+html[data-theme='light'] .liquid-search [data-slot='input'] {
+  background: transparent; border-color: transparent; color: #f5f5f7;
+}
+/* 三轮修正：旧浅色壁纸规则（白玻璃黑字）特异性更高，压住了上面的
+   浅色卡片淡底深字/弹层深玻璃浅字/顶栏降级底色，此处同级后置覆盖 */
+html[data-theme='light'][data-wallpaper] :is(.nav-card-surface, [data-slot='card']) {
+  --foreground: #141416; --background: #ffffff;
+  --muted-foreground: #55565c; --faint: #7a7b82;
+  --border: rgba(20,20,30,.10); --border-strong: rgba(20,20,30,.20);
+  --surface: rgba(20,20,30,.05); --surface-2: rgba(20,20,30,.07);
+  --card-bg: rgba(255,255,255,.82); --card-hover: rgba(255,255,255,.96);
+  --placeholder: #9a9ba2;
+  background: var(--card-bg);
+  color: #141416;
+}
+html[data-theme='light'][data-wallpaper] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) {
+  color: #f5f5f7;
+  --foreground: #f5f5f7; --popover-foreground: #f5f5f7;
+  --muted-foreground: rgba(245,245,247,.68); --faint: rgba(245,245,247,.50);
+  border-color: rgba(255,255,255,.18);
+}
+html[data-theme='light'][data-wallpaper] header:not(.has-liquid-lib) {
+  background: rgba(54,54,62,.62) !important;
+  color: #f5f5f7;
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+html[data-theme='light'][data-wallpaper] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='sheet-content'], [data-slot='popover-content']
+) :is(.nav-card-surface, [data-slot='card']) {
+  --foreground: #f5f5f7; --background: #17171c;
+  --muted-foreground: rgba(245,245,247,.68); --faint: rgba(245,245,247,.50);
+  --border: rgba(255,255,255,.16); --border-strong: rgba(255,255,255,.30);
+  --surface: rgba(255,255,255,.10); --surface-2: rgba(255,255,255,.17);
+  --card-bg: rgba(255,255,255,.08); --card-hover: rgba(255,255,255,.13);
+  background: var(--card-bg);
+  color: #f5f5f7;
+}

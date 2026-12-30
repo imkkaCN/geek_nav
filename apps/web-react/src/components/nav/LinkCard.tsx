@@ -45,7 +45,7 @@ export default function LinkCard({
     : layout === 'compact'
     ? 'h-full w-full p-3 max-sm:px-[5px] max-sm:py-2 max-sm:gap-1.5'
     : layout === 'list'
-      ? 'h-full w-full px-4 py-2.5 max-sm:flex-row max-sm:justify-start max-sm:px-3.5 max-sm:py-2.5 max-sm:text-left max-sm:gap-3'
+      ? 'h-full w-full px-3.5 py-2 max-sm:flex-row max-sm:justify-start max-sm:px-3 max-sm:py-2 max-sm:text-left max-sm:gap-3'
       : 'h-full w-full p-[13px] max-sm:px-[7px] max-sm:pt-3 max-sm:pb-2.5'
   return (
     <a href={editMode ? undefined : href} target="_blank" rel="noopener"
@@ -57,7 +57,7 @@ export default function LinkCard({
       onClick={(e) => { if (editMode) e.preventDefault() }}
       onDragStart={(e) => e.preventDefault()}
       className={`nav-card-surface relative flex min-w-0 items-center gap-[11px] overflow-hidden transition-[translate,transform,border-color,background] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-brand/55 hover:bg-card-hover max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${inFolder ? 'inner-tile hover:translate-y-0' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
-      <ItemIcon title={item.title} icon={item.icon} url={item.url} size={layout === 'compact' ? 38 : 46} />
+      <ItemIcon title={item.title} icon={item.icon} url={item.url} size={layout === 'compact' || layout === 'list' ? 38 : 46} />
       <span className={`flex min-w-0 flex-col gap-0.5 max-sm:w-full max-sm:items-center ${layout === 'list' ? 'max-sm:w-auto max-sm:items-start' : ''}`}>
         <span className={`flex min-w-0 items-center gap-2 max-sm:max-w-full max-sm:justify-center ${layout === 'list' ? 'max-sm:justify-start' : ''}`}>
           <span data-no-i18n className={inFolder
