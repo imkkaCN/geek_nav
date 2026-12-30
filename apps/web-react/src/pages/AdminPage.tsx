@@ -2,6 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Button/Badge 原语）
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { openLogin } from '@/stores/login'
 import { RefreshCw, Upload } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import { adminApi, authConfigApi, type AuthConfigView } from '@/api/admin'
@@ -480,7 +481,7 @@ export default function AdminPage() {
       </div>
       {!isLoggedIn && checked ? (
         <StateBox title="登录后访问">
-          <Button asChild className="mt-1.5"><Link to="/login?redirect=/admin">去登录</Link></Button>
+          <Button className="mt-1.5" onClick={() => openLogin('/admin')}>去登录</Button>
         </StateBox>
       ) : checked && !isAdmin ? (
         <StateBox title="无管理员权限">

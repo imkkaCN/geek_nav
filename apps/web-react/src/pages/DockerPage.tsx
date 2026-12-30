@@ -2,6 +2,7 @@
 // base: shadcn/ui + animate-ui motion（Tabs/Button/Badge/Checkbox 原语 + 卡片入场弹簧）
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { openLogin } from '@/stores/login'
 import { motion, useReducedMotion } from 'motion/react'
 import {
   ExternalLink, Info, Pencil, Play, RefreshCw, RotateCw, ScrollText, Square, Terminal as TerminalIcon, Upload,
@@ -653,7 +654,7 @@ export default function DockerPage() {
       {!user && checked && !tourDemo ? (
         <StateBox title="登录后查看 Docker">
           <p className="text-muted-foreground">服务器是私有资产，仅本人可见。</p>
-          <Button asChild className="mt-2"><Link to="/login?redirect=/docker">去登录</Link></Button>
+          <Button className="mt-2" onClick={() => openLogin('/docker')}>去登录</Button>
         </StateBox>
       ) : loading ? (
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="加载中">

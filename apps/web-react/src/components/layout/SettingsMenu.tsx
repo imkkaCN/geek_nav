@@ -1,4 +1,5 @@
 'use client'
+import { useEffect, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import {
   useSettingsStore, type FeatureKey, type LayoutMode, type ThemeMode, type WallpaperKind,
@@ -113,6 +114,14 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
     } catch (err) { toast(errMsg(err, '壁纸上传失败'), 'error') }
   }
 
+  // 「跟随」显示当前解析结果（跟随·深色/浅色），系统切换时实时更新，避免以为没生效
+  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => {
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const on = () => setSystemDark(mq.matches)
+    on(); mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const curLocale = LOCALES.find((l) => l.v === resolveLocale(s.locale))
   const curWallpaper = wallpapers.find((w) => w.v === s.wallpaper)
   const sectionCls = 'border-t border-border/70 pt-2.5 mt-1.5 first:border-t-0 first:pt-0 first:mt-0'
@@ -132,7 +141,7 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
         <h3 className={titleCls}>{t('appearance')}</h3>
         <Row label={t('theme')}>
           <Seg label={t('theme')} value={s.theme}
-            options={[{ v: 'system', l: '跟随' }, { v: 'dark', l: t('dark') }, { v: 'light', l: t('light') }] as Array<{ v: ThemeMode; l: string }>}
+            options={[{ v: 'system', l: `跟随·${systemDark ? t('dark') : t('light')}` }, { v: 'dark', l: t('dark') }, { v: 'light', l: t('light') }] as Array<{ v: ThemeMode; l: string }>}
             onChange={(v) => s.update({ theme: v })} />
         </Row>
         <Row label={t('language')}>

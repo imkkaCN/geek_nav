@@ -2,7 +2,8 @@
 // 知识库（原备忘升级）：左侧分类树 + 右侧条目列表，详情页 Markdown 全文阅读。
 // 条目一律私有（后端强制），编辑器不提供公共切换；存量公共条目可转私有。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { openLogin } from '@/stores/login'
 import {
   ArrowLeft, ChevronRight, Eye, Folder, FolderOpen, Menu, Pencil, Pin, Plus, Search, Trash2,
 } from 'lucide-react'
@@ -518,7 +519,7 @@ export default function KnowledgeBase() {
               </Button>
             </>
           ) : (
-            <Button asChild><Link to="/login?redirect=/notes">登录后新建</Link></Button>
+            <Button onClick={() => openLogin('/notes')}>登录后新建</Button>
           )}
         </div>
       </div>

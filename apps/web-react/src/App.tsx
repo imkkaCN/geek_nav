@@ -1,5 +1,5 @@
 'use client'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import AppHeader from '@/components/layout/AppHeader'
 import AppFooter from '@/components/layout/AppFooter'
@@ -12,6 +12,9 @@ import { useSettingsStore } from '@/stores/settings'
 import HomePage from '@/pages/HomePage'
 import TourOverlay from '@/components/tour/TourOverlay'
 import LoginPage from '@/pages/LoginPage'
+import LoginModal from '@/components/auth/LoginModal'
+import { useLoginStore } from '@/stores/login'
+import { useNavigate } from 'react-router'
 
 // 阶段 2：Docker/监控页懒加载（xterm 等重依赖不进首屏）
 const DockerPage = lazy(() => import('@/pages/DockerPage'))
@@ -42,21 +45,16 @@ const pageLabels: Record<string, string> = {
 
 function Shell() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const loginOpen = useLoginStore((s) => s.open)
+  const loginRedirect = useLoginStore((s) => s.redirect)
+  const closeLogin = useLoginStore((s) => s.closeLogin)
   const userId = useAuthStore((s) => s.user?.id)
   const theme = useSettingsStore((s) => s.theme)
   const siteTitle = useSettingsStore((s) => s.siteTitle)
   const resolvedTheme = theme === 'system'
     ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
     : theme
-  // PC 端 toast 右上角；移动端顶部居中，避免贴边遮挡操作区
-  const [isDesktop, setIsDesktop] = useState(() => matchMedia('(min-width: 768px)').matches)
-  useEffect(() => {
-    const mq = matchMedia('(min-width: 768px)')
-    const onChange = () => setIsDesktop(mq.matches)
-    onChange()
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
 
   useEffect(() => {
     void useAuthStore.getState().refresh() // 首帧用缓存渲染，后台校准登录态
@@ -123,9 +121,12 @@ function Shell() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {!bare && <AppFooter />}
+      <LoginModal open={loginOpen} redirect={loginRedirect}
+        onClose={closeLogin}
+        onDone={() => { const r = loginRedirect; closeLogin(); if (r && r !== location.pathname) navigate(r) }} />
       <TourOverlay />
       <AuthTransition />
-      <Toaster theme={resolvedTheme} position={isDesktop ? 'top-right' : 'top-center'} richColors closeButton />
+      <Toaster theme={resolvedTheme} />
     </TooltipProvider>
   )
 }

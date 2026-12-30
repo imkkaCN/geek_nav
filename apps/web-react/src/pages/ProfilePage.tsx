@@ -22,7 +22,7 @@ import ChannelManager from '@/components/ops/ChannelManager'
 import PasskeyManager from '@/components/profile/PasskeyManager'
 import AccountCenter from '@/components/profile/AccountCenter'
 import { AlertPanel, RetentionPanel } from '@/components/ops/MonitorPanels'
-import LoginModal from '@/components/auth/LoginModal'
+import { openLogin } from '@/stores/login'
 import { SiteSettings, AdminUsersPanel, AdminAuditPanel } from '@/pages/AdminPage'
 import { Spinner } from '@/components/ops/shared'
 import { cn } from '@/lib/utils'
@@ -58,7 +58,6 @@ export default function ProfilePage() {
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [loginOpen, setLoginOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [cropFile, setCropFile] = useState<File | null>(null)
@@ -229,7 +228,7 @@ export default function ProfilePage() {
           <SiteLogo className="size-[52px] object-contain" />
           <p className="text-[17px] font-bold">登录后进入个人中心</p>
           <p className="text-muted-foreground">管理头像、资料、服务器与告警通道，数据按账号隔离。</p>
-          <Button className="mt-1.5 min-h-11 px-[26px]" onClick={() => setLoginOpen(true)}>登录 / 注册</Button>
+          <Button className="mt-1.5 min-h-11 px-[26px]" onClick={() => openLogin('/profile')}>登录 / 注册</Button>
         </div>
       ) : (
         <div className="flex items-start gap-2.5 max-md:flex-col">
@@ -325,7 +324,6 @@ export default function ProfilePage() {
         </div>
       )}
       {cropFile && <AvatarCropModal file={cropFile} busy={avatarBusy} onClose={() => setCropFile(null)} onConfirm={onCropConfirm} />}
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
       <AiAccessDialog open={aiOpen} onClose={() => setAiOpen(false)} />
     </main>
   )

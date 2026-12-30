@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { openLogin } from '@/stores/login'
 import { Check, EyeOff, FolderPlus, Link2, Pin } from 'lucide-react'
 import {
   DragDropProvider, KeyboardSensor, PointerSensor,
@@ -344,7 +345,7 @@ export default function HomePage() {
     }, '文件夹内顺序已保存')
   }
   function enterEdit() {
-    if (!isLoggedIn) { toast('登录后可编辑导航', 'error'); navigate('/login?redirect=/'); return }
+    if (!isLoggedIn) { toast('登录后可编辑导航', 'error'); openLogin('/'); return }
     nav.setEditMode(true)
   }
 
@@ -1253,7 +1254,7 @@ export default function HomePage() {
           {isLoggedIn ? (
             <Button className="mt-1.5" onClick={() => setEditState({ kind: 'group' })}>{t('addGroup')}</Button>
           ) : (
-            <Button asChild className="mt-1.5"><Link to="/login?redirect=/">去登录</Link></Button>
+            <Button className="mt-1.5" onClick={() => openLogin('/')}>去登录</Button>
           )}
         </div>
       ) : (

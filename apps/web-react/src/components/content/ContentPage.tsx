@@ -1,7 +1,8 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Checkbox/Badge/Skeleton/Dialog 原语）
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { openLogin } from '@/stores/login'
 import { ChevronDown, Download, Eye, Import, Plus, RefreshCw, Search } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
@@ -390,7 +391,7 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
           )}
           {isLoggedIn
             ? <Button onClick={openCreate}><Plus />新建{meta.noun}</Button>
-            : <Button asChild><Link to={`/login?redirect=/${kind}`}>登录后新建</Link></Button>}
+            : <Button onClick={() => openLogin(`/${kind}`)}>登录后新建</Button>}
         </div>
       </div>
 

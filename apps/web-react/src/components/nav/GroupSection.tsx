@@ -86,7 +86,7 @@ export default function GroupSection(props: GroupSectionProps) {
     ? 'auto-rows-[88px] grid-cols-[repeat(auto-fill,minmax(190px,1fr))] max-sm:auto-rows-[92px] max-sm:grid-cols-4 max-sm:gap-2'
     : layout === 'list'
       ? 'auto-rows-[84px] grid-cols-1 gap-2 max-sm:auto-rows-16'
-      : 'auto-rows-[84px] grid-cols-[repeat(auto-fill,minmax(236px,1fr))] max-sm:auto-rows-[104px] max-sm:grid-cols-3 max-sm:gap-2'
+      : 'auto-rows-[84px] grid-cols-[repeat(auto-fill,minmax(236px,1fr))] max-sm:auto-rows-[138px] max-sm:grid-cols-3 max-sm:gap-2'
 
   return (
     <section className="mt-[30px] scroll-mt-[104px] max-sm:mt-4">

@@ -176,10 +176,7 @@ html[data-theme='dark'] {
     box-shadow: 0 18px 44px rgba(0, 0, 0, .28), inset 0 1px 0 color-mix(in srgb, var(--foreground) 14%, transparent);
   }
   html[data-theme='light'] .liquid-search { box-shadow: 0 14px 36px rgba(0, 0, 0, .10), inset 0 1px 0 rgba(255, 255, 255, .65); }
-  /* 文件夹 3×3 预览图标默认灰度降饱和，hover 卡片恢复彩色（v2） */
-  .folder-preview > span { filter: grayscale(1) saturate(.35); opacity: .78; transition: filter .2s ease, opacity .2s ease; }
-  .folder-card:hover .folder-preview > span, .folder-card:focus-visible .folder-preview > span { filter: none; opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { .folder-preview > span { transition: none; } }
+  /* 文件夹 3×3 预览图标彩色常显（手机无 hover，灰度不好看，用户真机反馈） */
   html[data-theme='light'] .nav-card-surface { box-shadow: 0 2px 10px rgba(30,27,60,.05); }
 
   /* AI 接入按钮/弹窗（v2 黑白化）：描边与阴影只用前景色混色，不再彩虹流光 */
@@ -306,3 +303,18 @@ body.tour-lock { overflow: hidden; overscroll-behavior: none; }
   .tour-card-in, .tour-welcome-in, .tour-page-exit,
   html.tour-entering main.page { animation: none; }
 }
+
+/* Toast 方案 A：顶部居中紧凑卡，宽度随内容（带描述/按钮时变宽两行），无关闭钮 */
+[data-sonner-toaster] { --width: fit-content; }
+[data-sonner-toast].geek-toast {
+  width: fit-content !important;
+  max-width: min(92vw, 480px);
+  margin-inline: auto;
+  padding: 10px 14px;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.28);
+  align-items: center;
+}
+[data-sonner-toast].geek-toast [data-content] { min-width: 0; }
+[data-sonner-toast].geek-toast [data-icon] { margin: 0; }
+html[data-theme='light'] [data-sonner-toast].geek-toast { box-shadow: 0 12px 32px rgba(0,0,0,.14); }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { intlLocale } from '@/utils/datetime'
 import { Link } from 'react-router'
+import { openLogin } from '@/stores/login'
 import { motion, useReducedMotion } from 'motion/react'
 import NumberFlow from '@number-flow/react'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react'
@@ -512,7 +513,7 @@ export default function MonitorPage() {
       {!user && checked && !tourDemo ? (
         <StateBox title="登录后查看监控">
           <p className="text-muted-foreground">服务器是私有资产，仅本人可见，管理员也无特权。</p>
-          <Button asChild className="mt-2"><Link to="/login?redirect=/monitor">去登录</Link></Button>
+          <Button className="mt-2" onClick={() => openLogin('/monitor')}>去登录</Button>
         </StateBox>
       ) : tab === 'service' && user ? (
         <>

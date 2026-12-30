@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import SettingsMenu from './SettingsMenu'
-import LoginModal from '@/components/auth/LoginModal'
+import { openLogin } from '@/stores/login'
 import AiAccessDialog from '@/components/profile/AiAccessDialog'
 import * as authApi from '@/api/auth'
 import { useT, type MsgKey } from '@/lib/i18n'
@@ -56,10 +56,8 @@ export default function AppHeader() {
   const location = useLocation()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [loginOpen, setLoginOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
-  // 点登录先弹选择框（统一账号/本站账号/Google/GitHub/Passkey），不直接跳转
-  const openLogin = () => setLoginOpen(true)
+  // 点登录先弹选择框（统一账号/本站账号/Google/GitHub/Passkey），不直接跳转；弹框全局统一渲染
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
   const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to))
@@ -147,7 +145,7 @@ export default function AppHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button type="button" onClick={openLogin}
+            <Button type="button" onClick={() => openLogin()}
               className="min-h-9 px-3.5 py-1.5 font-medium">
               {t('login')}
             </Button>
@@ -202,7 +200,6 @@ export default function AppHeader() {
           </div>
         </SheetContent>
       </Sheet>
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
       <AiAccessDialog open={aiOpen} onClose={() => setAiOpen(false)} />
     </header>
   )

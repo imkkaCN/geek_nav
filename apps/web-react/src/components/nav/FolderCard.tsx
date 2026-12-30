@@ -48,15 +48,16 @@ export default function FolderCard({
   const showHide = editMode && !!user && item.visibility === 'public'
   // 与单链接卡同尺寸：外层尺寸由网格行高决定（GroupSection auto-rows），卡片撑满
   const layoutCls = layout === 'compact'
-    ? 'h-full w-full gap-2.5 p-3'
+    ? 'h-full w-full gap-2.5 p-3 max-sm:px-[7px] max-sm:pt-2 max-sm:pb-2'
     : layout === 'list'
       ? 'h-full w-full px-4 py-2.5 max-sm:flex-row max-sm:justify-start max-sm:px-3.5 max-sm:text-left'
-      : 'h-full w-full p-[13px] max-sm:px-[7px] max-sm:pt-3 max-sm:pb-2.5'
+      : 'h-full w-full p-2 max-sm:px-[7px] max-sm:pt-2.5 max-sm:pb-2.5 max-sm:text-center'
+  // 宫格 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称+数量居中；PC 预览撑满卡高
   const previewCls = layout === 'compact'
-    ? 'size-12 rounded-[13px] p-1 max-sm:size-[52px]'
+    ? 'size-14 rounded-[13px] p-1 max-sm:size-[52px]'
     : layout === 'list'
       ? 'size-14 rounded-[15px] p-[5px] max-sm:size-11'
-      : 'size-14 rounded-[15px] p-[5px] max-sm:size-[60px] max-sm:rounded-2xl'
+      : 'size-[68px] rounded-[15px] p-[5px] max-sm:size-[76px] max-sm:gap-1 max-sm:rounded-[18px] max-sm:p-1.5'
 
   // 文件夹视图导航栈（存 id 路径，数据刷新后按 id 重新解析节点，不拿旧对象）
   const [pathIds, setPathIds] = useState<string[]>([])
@@ -82,7 +83,7 @@ export default function FolderCard({
       <Button type="button" variant="ghost" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
         onClick={() => { setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
         aria-label={`文件夹 ${item.title}，${totalLinks} 个链接，${totalSubs} 个子文件夹`}
-        className={`folder-card nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[13px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:items-start max-sm:justify-between max-sm:gap-[7px] max-sm:rounded-[18px] ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+        className={`folder-card nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[13px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
         {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐；图标默认灰度、hover 恢复彩色 */}
         <span className={`folder-preview grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
           {previewLinks.length || item.folders.length ? (
@@ -100,13 +101,16 @@ export default function FolderCard({
           )}
         </span>
         <span className={`flex min-w-0 flex-1 flex-col gap-0.5 max-sm:w-full ${layout === 'list' ? 'max-sm:w-auto' : ''}`}>
-          <span className="flex w-full min-w-0 items-baseline gap-2">
-            <span data-no-i18n className="min-w-0 flex-1 truncate text-[15px] font-semibold max-sm:text-[14px]">
+          <span className={`flex w-full min-w-0 items-baseline gap-2 ${layout === 'list' ? '' : 'max-sm:justify-center'}`}>
+            <span data-no-i18n className={`min-w-0 flex-1 truncate text-[15px] font-semibold max-sm:text-[14px] ${layout === 'list' ? '' : 'max-sm:flex-none'}`}>
               {item.title}
             </span>
             {/* v2：数量右对齐填满卡片空白 */}
-            <span aria-hidden className="shrink-0 text-[13px] text-faint tabular-nums">{totalLinks}</span>
+            <span aria-hidden className={`shrink-0 text-[13px] text-faint tabular-nums ${layout === 'list' ? '' : 'max-sm:hidden'}`}>{totalLinks}</span>
           </span>
+          {layout !== 'list' && (
+            <span aria-hidden className="hidden text-[12px] text-faint tabular-nums max-sm:block">{totalLinks} 个站点</span>
+          )}
           <span data-no-i18n className={`max-w-full truncate text-[13px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
             {item.description || (totalSubs ? `${totalSubs} 个子文件夹` : '文件夹')}
           </span>
