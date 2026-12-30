@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { useTourStore } from '@/stores/tour'
 import { Button } from '@/components/ui/button'
 import SiteLogo from '@/components/common/SiteLogo'
+import { preloadTourRoutes } from '@/lib/tour-preload'
 
 /**
  * 首次打开全站功能引导：欢迎卡 + 跨页聚光灯步骤（自实现遮罩挖洞，无新依赖）。
@@ -13,8 +14,8 @@ import SiteLogo from '@/components/common/SiteLogo'
  *
  * 流畅度要点：
  * - 说明卡常驻挂载，内容交叉淡入（不按 step 重挂），高度恒定不跳；
- * - 跨页先盖过渡层再切路由，等目标出现且骨架/loading 消失才揭开，
- *   loading 态不露出；演示数据在遮罩下完成注入；
+ * - 演示数据预留在前端：访客各页首帧同步渲染演示数据（见各页 guestDemo
+ *   预置），路由 chunk 在欢迎卡阶段 idle 预加载，切步即时呈现、无等待；
  * - 键盘在 window 捕获阶段最先拦截并 stopImmediatePropagation，
  *   应用快捷键（/ 搜索等）不会穿透。
  */
@@ -39,9 +40,6 @@ const STEPS: Step[] = [
 const PAD = 8
 interface Rect { top: number; left: number; width: number; height: number }
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-/** 页面还在加载（骨架屏/loading 区）——引导过渡层盖着等它消失 */
-const pageBusy = () => !!document.querySelector(
-  '[data-slot="skeleton"], [aria-busy="true"], [aria-label="加载中"]')
 
 export default function TourOverlay() {
   const phase = useTourStore((s) => s.phase)
@@ -56,8 +54,8 @@ export default function TourOverlay() {
   // 遮罩挖洞靠 CSS 变量过渡滑到新目标，不闪、不逐帧重渲染
   const [rect, setRect] = useState<Rect | null>(null)
   // 跨页过渡层：盖住切路由 + 数据加载，页面稳定后淡出揭开
-  const [cover, setCover] = useState(true)
-  const coverRef = useRef(true)
+  const [cover, setCover] = useState(false)
+  const coverRef = useRef(false)
   coverRef.current = cover
   // 说明卡内容交叉淡入：shownStep 滞后 step 半拍，卡片本身不重挂
   const [shownStep, setShownStep] = useState(0)
@@ -66,6 +64,7 @@ export default function TourOverlay() {
 
   useEffect(() => {
     if (location.pathname.startsWith('/status')) return
+    preloadTourRoutes() // 欢迎卡阶段就预取各步页面 chunk，切步不等代码
     const t = setTimeout(maybeWelcome, 600)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,7 +78,7 @@ export default function TourOverlay() {
     if (phase !== 'tour' || step === shownStep) return
     if (reducedMotion()) { setShownStep(step); return }
     setFading(true)
-    const t = setTimeout(() => { setShownStep(step); setFading(false) }, 150)
+    const t = setTimeout(() => { setShownStep(step); setFading(false) }, 60)
     return () => clearTimeout(t)
   }, [phase, step, shownStep])
 
@@ -98,15 +97,15 @@ export default function TourOverlay() {
     }
   }, [phase])
 
-  // 切步：跨页先盖过渡层 -> 切路由 -> 等目标出现且 loading 消失、位置稳定
-  // -> 揭开并定位。同页直接等稳定后平滑滚动定位。
+  // 切步：演示数据已预置、chunk 已预加载，目标首帧可量就直接定位；
+  // 量不到才 rAF 短暂兜底（上限 1.2s），不等数据、不等骨架、不盖过渡层。
   useEffect(() => {
     if (!cur) return
-    const routeChange = locationRef.current !== cur.route
-    const timers: ReturnType<typeof setTimeout>[] = []
+    preloadTourRoutes()
     let alive = true
-    const later = (fn: () => void, ms: number) => { timers.push(setTimeout(fn, ms)) }
-    if (routeChange) setCover(true)
+    let raf = 0
+    const routeChange = locationRef.current !== cur.route
+    if (routeChange) navigate(cur.route)
 
     const measure = (el: HTMLElement) => {
       const r = el.getBoundingClientRect()
@@ -115,66 +114,40 @@ export default function TourOverlay() {
         width: Math.min(r.width + PAD * 2, window.innerWidth - 8),
         height: r.height + PAD * 2,
       })
-      document.body.classList.add('tour-lock')
       setCover(false)
     }
-    const reveal = (el: HTMLElement | null) => {
-      if (!alive) return
-      if (!el) { setRect(null); setCover(false); return }
+    const locate = (el: HTMLElement) => {
       const r = el.getBoundingClientRect()
       const inView = r.top >= 56 && r.bottom <= window.innerHeight - 8
-      if (inView) { measure(el); return }
-      document.body.classList.remove('tour-lock')
-      if (coverRef.current || reducedMotion()) {
-        // 过渡层还盖着：瞬时滚到位再揭开，看不到滚动过程
+      if (!inView) {
+        // 引导锁定中瞬时滚到位再量，不做平滑滚动等待
+        document.body.classList.remove('tour-lock')
         el.scrollIntoView({ block: 'center' })
-        later(() => { if (alive) measure(el) }, 60)
+        document.body.classList.add('tour-lock')
+      }
+      measure(el)
+    }
+    const t0 = performance.now()
+    const tryLocate = () => {
+      if (!alive) return
+      const el = cur.target
+        ? document.querySelector<HTMLElement>(`[data-tour="${cur.target}"]`)
+        : null
+      if (locationRef.current === cur.route && el && el.getBoundingClientRect().height > 0) {
+        locate(el)
         return
       }
-      let done = false
-      const settle = () => {
-        if (done || !alive) return
-        done = true
-        window.removeEventListener('scrollend', settle)
-        measure(el)
-      }
-      window.addEventListener('scrollend', settle)
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      later(settle, 650)
+      if (performance.now() - t0 > 1200) { setRect(null); setCover(false); return }
+      raf = requestAnimationFrame(tryLocate)
     }
-
-    const begin = () => {
-      if (!alive) return
-      if (routeChange) navigate(cur.route)
-      const t0 = Date.now()
-      let lastKey = ''
-      let stablePolls = 0
-      const poll = () => {
-        if (!alive) return
-        const el = cur.target
-          ? document.querySelector<HTMLElement>(`[data-tour="${cur.target}"]`)
-          : null
-        const timedOut = Date.now() - t0 > 5000
-        if (locationRef.current === cur.route && el && !pageBusy()) {
-          const r = el.getBoundingClientRect()
-          const key = `${Math.round(r.top)}:${Math.round(r.left)}:${Math.round(r.height)}`
-          stablePolls = key === lastKey && r.height > 0 ? stablePolls + 1 : 0
-          lastKey = key
-          if (stablePolls >= 1 || timedOut) { reveal(el); return }
-        } else if (timedOut) { reveal(el); return }
-        later(poll, 90)
-      }
-      later(poll, 60)
-    }
-    // 跨页等过渡层淡入盖严实了再切路由，旧画面不被新页 loading 顶掉
-    later(begin, routeChange && !reducedMotion() ? 200 : 30)
+    raf = requestAnimationFrame(tryLocate)
 
     // resize 时 rAF 节流重测一次，不监听 scroll
-    let raf = 0
+    let resizeRaf = 0
     const onResize = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        if (!cur.target || coverRef.current) return
+      cancelAnimationFrame(resizeRaf)
+      resizeRaf = requestAnimationFrame(() => {
+        if (!cur.target) return
         const el = document.querySelector<HTMLElement>(`[data-tour="${cur.target}"]`)
         if (el) measure(el)
       })
@@ -182,20 +155,18 @@ export default function TourOverlay() {
     window.addEventListener('resize', onResize)
     return () => {
       alive = false
-      timers.forEach(clearTimeout)
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(resizeRaf)
       window.removeEventListener('resize', onResize)
-      document.body.classList.add('tour-lock')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, step])
 
   const next = () => {
-    if (coverRef.current) return // 过渡中不排队，避免连点跳步闪烁
     if (step >= STEPS.length - 1) finish()
     else setStep(step + 1)
   }
-  const prev = () => { if (!coverRef.current && step > 0) setStep(step - 1) }
+  const prev = () => { if (step > 0) setStep(step - 1) }
 
   // 键盘全拦截：window 捕获阶段最先到，stopImmediatePropagation 截断传播，
   // 应用快捷键（/ 搜索、空格、字母键等）一律到不了页面；

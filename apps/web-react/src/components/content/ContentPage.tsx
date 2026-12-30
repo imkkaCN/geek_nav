@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ChevronDown, Download, Eye, Import, Plus, RefreshCw, Search } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
-import { useTourDemo, useTourStore } from '@/stores/tour'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
 import { demoContent } from '@/api/demo'
 import { notesApi, promptsApi, skillImportApi, skillsApi, todosApi } from '@/api/content'
 import { API_BASE } from '@/api/client'
@@ -80,8 +80,12 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
   const api = APIS[kind]
   const meta = META[kind]
 
-  const [rows, setRows] = useState<Row[]>([])
-  const [loading, setLoading] = useState(true)
+  // 引导访客演示：首帧同步预置演示行；后台静默拉真实公共数据，
+  // 有真实数据就替换（演示只是垫底，不盖真实内容）
+  const [guestDemo] = useState(() => isTourGuestDemo() && kind !== 'notes')
+  const [rows, setRows] = useState<Row[]>(() =>
+    guestDemo ? (demoContent[kind as keyof typeof demoContent] as Row[]) : [])
+  const [loading, setLoading] = useState(!guestDemo)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine' | 'public'>('all')
@@ -102,15 +106,20 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
     try { localStorage.setItem(`content-view-${kind}`, v) } catch { /* 忽略 */ }
   }
 
+  const demoSeeded = useRef(guestDemo)
   const load = useCallback(async () => {
-    setLoading(true); setError('')
-    try { setRows((await api.list()) as Row[]) }
-    catch (e) { setError(errMsg(e, '加载失败，请稍后重试')) }
-    finally { setLoading(false) }
+    const seeded = demoSeeded.current
+    if (!seeded) { setLoading(true); setError('') }
+    try {
+      const list = (await api.list()) as Row[]
+      if (seeded && !list.length) return // 真实为空，保留演示
+      if (seeded) { demoSeeded.current = false; useTourStore.getState().setDemoActive(false) }
+      setRows(list)
+    } catch (e) { if (!seeded) setError(errMsg(e, '加载失败，请稍后重试')) }
+    finally { if (!seeded) setLoading(false) }
   }, [api])
   useEffect(() => { void load() }, [load, user?.id])
   // 引导演示：无真实数据（未登录/空/加载失败）时注入演示行，结束恢复
-  const demoSeeded = useRef(false)
   useEffect(() => {
     if (!tourDemo) {
       if (demoSeeded.current) {
@@ -120,12 +129,15 @@ export default function ContentPage({ kind }: { kind: ContentKind }) {
       }
       return
     }
-    if (!loading && !rows.length && kind !== 'notes' && !demoSeeded.current) {
+    // 访客不等 loading 立即预置；已登录仍等真实列表确认为空才注入
+    if ((!user ? true : !loading) && !rows.length && kind !== 'notes' && !demoSeeded.current) {
       demoSeeded.current = true
       setRows(demoContent[kind] as Row[])
       setError('')
+      setLoading(false)
       useTourStore.getState().setDemoActive(true)
     }
+    if (demoSeeded.current) useTourStore.getState().setDemoActive(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourDemo, loading, rows.length, kind])
 

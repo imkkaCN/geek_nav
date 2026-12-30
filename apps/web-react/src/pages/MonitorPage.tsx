@@ -7,7 +7,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import NumberFlow from '@number-flow/react'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
-import { useTourDemo, useTourStore } from '@/stores/tour'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
 import { demoMonitorServers } from '@/api/demo'
 import { useSettingsStore } from '@/stores/settings'
 import {
@@ -188,10 +188,12 @@ export default function MonitorPage() {
   const updateSettings = useSettingsStore((s) => s.update)
   const reduceMotion = useReducedMotion()
 
-  const [tab, setTab] = useState<'server' | 'service'>(
-    () => (localStorage.getItem(TAB_KEY) === 'service' ? 'service' : 'server'))
-  const [servers, setServers] = useState<MonitorServer[]>([])
-  const [loading, setLoading] = useState(true)
+  // 引导访客演示：首帧同步预置，不等 fetch、不闪骨架
+  const [guestDemo] = useState(isTourGuestDemo)
+  const [tab, setTab] = useState<'server' | 'service'>(() =>
+    guestDemo ? 'server' : (localStorage.getItem(TAB_KEY) === 'service' ? 'service' : 'server'))
+  const [servers, setServers] = useState<MonitorServer[]>(() => (guestDemo ? demoMonitorServers : []))
+  const [loading, setLoading] = useState(!guestDemo)
   const [loadError, setLoadError] = useState('')
   const [updatedAt, setUpdatedAt] = useState('')
   const [collecting, setCollecting] = useState<number | null>(null)
@@ -203,7 +205,7 @@ export default function MonitorPage() {
   tabRef.current = tab
   const userId = user?.id
 
-  const demoSeededRef = useRef(false)
+  const demoSeededRef = useRef(guestDemo)
   const loadBindings = useCallback(async () => {
     if (!userId) { setServerBindings({}); return }
     try {
@@ -214,6 +216,7 @@ export default function MonitorPage() {
   }, [userId])
 
   const load = useCallback(async (silent = false) => {
+    if (demoSeededRef.current) return serversRef.current // 演示已预置，不打后端
     if (!silent) setLoading(true)
     setLoadError('')
     try {
@@ -240,14 +243,17 @@ export default function MonitorPage() {
       }
       return
     }
-    if (!loading && !servers.length && !demoSeededRef.current) {
+    // 访客不等 loading 立即预置；已登录仍等真实列表确认为空才注入
+    if ((!user ? true : !loading) && !servers.length && !demoSeededRef.current) {
       demoSeededRef.current = true
       setTab('server')
       setServers(demoMonitorServers)
       setLoadError('')
+      setLoading(false)
       setUpdatedAt(new Date().toLocaleTimeString(intlLocale(), { hour12: false }))
       useTourStore.getState().setDemoActive(true)
     }
+    if (demoSeededRef.current) useTourStore.getState().setDemoActive(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourDemo, loading, servers.length])
   useEffect(() => {

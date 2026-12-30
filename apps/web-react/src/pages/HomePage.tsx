@@ -8,7 +8,7 @@ import {
 } from '@dnd-kit/react'
 import { AutoScroller, PointerActivationConstraints, type Sensors } from '@dnd-kit/dom'
 import { useNavStore } from '@/stores/nav'
-import { useTourDemo, useTourStore } from '@/stores/tour'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
 import { mockGroups } from '@/api/mock'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
@@ -171,12 +171,25 @@ export default function HomePage() {
       }
       return
     }
+    // 访客不等 nav 加载完：分组为空就立即预置演示；真实公共分组
+    // 后到会覆盖演示（见下），演示只是垫底不盖真实内容
+    if (isTourGuestDemo() && !nav.groups.length && !demoSeeded.current) {
+      demoSeeded.current = true
+      useNavStore.setState({ groups: mockGroups, error: '', loaded: true, loading: false })
+      useTourStore.getState().setDemoActive(true)
+      return
+    }
+    if (demoSeeded.current && nav.groups.length && nav.groups !== mockGroups) {
+      demoSeeded.current = false
+      useTourStore.getState().setDemoActive(false)
+      return
+    }
     if (!nav.loading && (nav.error || !nav.groups.length) && !demoSeeded.current) {
       demoSeeded.current = true
       useNavStore.setState({ groups: mockGroups, error: '', loaded: true })
       useTourStore.getState().setDemoActive(true)
     }
-  }, [tourDemo, nav.loading, nav.error, nav.groups.length])
+  }, [tourDemo, nav.loading, nav.error, nav.groups])
   /* ---------- 已隐藏公共导航（恢复入口） ---------- */
   type HiddenNavRow = { id: number; targetType: string; targetId: number; name?: string | null }
   const [hiddenNav, setHiddenNav] = useState<HiddenNavRow[]>([])

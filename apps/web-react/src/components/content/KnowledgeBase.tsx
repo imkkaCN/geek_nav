@@ -7,7 +7,7 @@ import {
   ArrowLeft, ChevronRight, Eye, Folder, FolderOpen, Menu, Pencil, Pin, Plus, Search, Trash2,
 } from 'lucide-react'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
-import { useTourDemo, useTourStore } from '@/stores/tour'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
 import { demoNoteCats, demoNotes } from '@/api/demo'
 import { knowledgeApi, notesApi } from '@/api/content'
 import type { NoteCategoryDto, NoteDto } from '@/api/types'
@@ -387,9 +387,11 @@ export default function KnowledgeBase() {
   const user = useAuthStore((s) => s.user)
   const isLoggedIn = useIsLoggedIn()
   const tourDemo = useTourDemo()
-  const [notes, setNotes] = useState<NoteDto[]>([])
-  const [cats, setCats] = useState<NoteCategoryDto[]>([])
-  const [loading, setLoading] = useState(true)
+  // 引导访客演示：首帧同步预置；后台静默拉真实数据，有则替换
+  const [guestDemo] = useState(isTourGuestDemo)
+  const [notes, setNotes] = useState<NoteDto[]>(() => (guestDemo ? demoNotes : []))
+  const [cats, setCats] = useState<NoteCategoryDto[]>(() => (guestDemo ? demoNoteCats : []))
+  const [loading, setLoading] = useState(!guestDemo)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
@@ -413,25 +415,30 @@ export default function KnowledgeBase() {
     return () => clearTimeout(t)
   }, [query])
 
+  const demoSeeded = useRef(guestDemo)
   const loadCats = useCallback(async () => {
+    if (demoSeeded.current) return
     if (!isLoggedIn) { setCats([]); return }
     setCats(await knowledgeApi.listCategories().catch(() => []))
   }, [isLoggedIn])
   const load = useCallback(async () => {
-    setLoading(true); setError('')
+    const seeded = demoSeeded.current
+    if (!seeded) { setLoading(true); setError('') }
     try {
-      setNotes(await knowledgeApi.listNotes({
+      const list = await knowledgeApi.listNotes({
         q: debouncedQ || undefined,
         categoryId: selected === 'all' ? undefined : selected,
         tag: tag || undefined,
-      }))
-    } catch (e) { setError(errMsg(e, '加载失败，请稍后重试')) }
-    finally { setLoading(false) }
+      })
+      if (seeded && !list.length && !debouncedQ && !tag && selected === 'all') return
+      if (seeded) { demoSeeded.current = false; useTourStore.getState().setDemoActive(false) }
+      setNotes(list)
+    } catch (e) { if (!seeded) setError(errMsg(e, '加载失败，请稍后重试')) }
+    finally { if (!seeded) setLoading(false) }
   }, [debouncedQ, selected, tag])
   useEffect(() => { void loadCats() }, [loadCats, user?.id])
   useEffect(() => { void load() }, [load, user?.id])
   // 引导演示：无真实条目时注入演示分类与条目，结束恢复
-  const demoSeeded = useRef(false)
   useEffect(() => {
     if (!tourDemo) {
       if (demoSeeded.current) {
@@ -441,11 +448,14 @@ export default function KnowledgeBase() {
       }
       return
     }
-    if (!loading && !notes.length && !query && !tag && selected === 'all' && !demoSeeded.current) {
+    // 访客不等 loading 立即预置；已登录仍等真实列表确认为空才注入
+    if ((!user ? true : !loading) && !notes.length && !query && !tag && selected === 'all' && !demoSeeded.current) {
       demoSeeded.current = true
       setNotes(demoNotes); setCats(demoNoteCats); setError('')
+      setLoading(false)
       useTourStore.getState().setDemoActive(true)
     }
+    if (demoSeeded.current) useTourStore.getState().setDemoActive(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourDemo, loading, notes.length])
 

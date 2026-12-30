@@ -7,7 +7,7 @@ import {
   ExternalLink, Info, Pencil, Play, RefreshCw, RotateCw, ScrollText, Square, Terminal as TerminalIcon, Upload,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
-import { useTourDemo, useTourStore } from '@/stores/tour'
+import { isTourGuestDemo, useTourDemo, useTourStore } from '@/stores/tour'
 import { demoContainers, demoServers, demoStacks } from '@/api/demo'
 import { useSettingsStore } from '@/stores/settings'
 import { serversApi } from '@/api/servers'
@@ -64,11 +64,26 @@ export default function DockerPage() {
   const updateSettings = useSettingsStore((s) => s.update)
   const reduceMotion = useReducedMotion()
 
-  const [servers, setServers] = useState<ServerDto[]>([])
-  const [serverId, setServerId] = useState<number | null>(null)
+  // 引导访客演示：首帧同步预置演示服务器/容器/栈，不等 fetch、不闪骨架
+  const [guestDemo] = useState(isTourGuestDemo)
+  const demoCache = (): Record<string, TabState> => {
+    const mk = (rows: TabState['rows']): TabState => ({
+      rows, error: '', code: '', configured: true, writeEnabled: false,
+      mock: true, scanNote: '', scanDirs: [], capabilities: null,
+      agentOnline: true, agentDockerWrite: false, agentTerminal: false,
+    })
+    const seeded: Record<string, TabState> = {}
+    for (const s of demoServers) {
+      seeded[`${s.id}:containers`] = mk(demoContainers)
+      seeded[`${s.id}:composeStacks`] = mk(demoStacks)
+    }
+    return seeded
+  }
+  const [servers, setServers] = useState<ServerDto[]>(() => (guestDemo ? demoServers : []))
+  const [serverId, setServerId] = useState<number | null>(() => (guestDemo ? demoServers[0].id : null))
   const [tab, setTab] = useState<Tab>('containers')
-  const [loading, setLoading] = useState(true)
-  const [cache, setCache] = useState<Record<string, TabState>>({})
+  const [loading, setLoading] = useState(!guestDemo)
+  const [cache, setCache] = useState<Record<string, TabState>>(() => (guestDemo ? demoCache() : {}))
   const [tabLoading, setTabLoading] = useState(false)
   const [actionBusyKey, setActionBusyKey] = useState('')
   const busyRef = useRef('')
@@ -152,6 +167,7 @@ export default function DockerPage() {
   // 登录态变化（含首帧）：清缓存重拉
   const userId = user?.id
   useEffect(() => {
+    if (isTourGuestDemo()) return // 演示已预置，访客 fetch 只会清掉它
     let alive = true
     setCache({})
     cacheRef.current = {}
@@ -171,7 +187,7 @@ export default function DockerPage() {
   }, [userId])
 
   // 引导演示：未登录/无服务器时注入演示服务器与容器/栈，结束恢复真实状态
-  const demoSeeded = useRef(false)
+  const demoSeeded = useRef(guestDemo)
   useEffect(() => {
     if (!tourDemo) {
       if (demoSeeded.current) {
@@ -201,23 +217,17 @@ export default function DockerPage() {
       setServerId(demoServers[0].id)
       return
     }
-    if (!loading && !servers.length && !demoSeeded.current) {
+    // 访客不等 loading 立即预置；已登录仍等真实列表确认为空才注入
+    if ((!user ? true : !loading) && !servers.length && !demoSeeded.current) {
       demoSeeded.current = true
-      const mk = (rows: TabState['rows']): TabState => ({
-        rows, error: '', code: '', configured: true, writeEnabled: false,
-        mock: true, scanNote: '', scanDirs: [], capabilities: null,
-        agentOnline: true, agentDockerWrite: false, agentTerminal: false,
-      })
-      const seeded: Record<string, TabState> = {}
-      for (const s of demoServers) {
-        seeded[`${s.id}:containers`] = mk(demoContainers)
-        seeded[`${s.id}:composeStacks`] = mk(demoStacks)
-      }
+      const seeded = demoCache()
       setServers(demoServers)
       setCache(seeded); cacheRef.current = seeded
       setServerId(demoServers[0].id)
+      setLoading(false)
       useTourStore.getState().setDemoActive(true)
     }
+    if (demoSeeded.current) useTourStore.getState().setDemoActive(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourDemo, loading, servers.length, serverId])
 
