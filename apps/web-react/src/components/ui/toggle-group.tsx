@@ -43,14 +43,29 @@ function ToggleGroup({
 
   const items = React.useCallback(() =>
     [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]') ?? [])], [])
+  // 布局坐标测量：弹层展开动画带 scale 时 getBoundingClientRect 是缩放后坐标，
+  // 直接用会让滑块偏左变窄（越靠右偏越多）。除以祖先缩放比还原布局坐标；
+  // 再减边框宽——滑块 absolute 的原点是 root 的 padding 边，不是 border 外沿。
   const geom = React.useCallback((el: HTMLElement) => {
     const root = rootRef.current!
+    const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 6
+    // offset* 是布局坐标：不受祖先 scale（弹层展开动画）和自身 scale（拖动放大）影响，
+    // 原点正是滑块 absolute 的 padding 边。offsetParent 非 root 时退回 rect/缩放比。
+    if (el.offsetParent === root) {
+      return {
+        x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight,
+        r: radius, cx: el.offsetLeft + el.offsetWidth / 2,
+      }
+    }
     const rr = root.getBoundingClientRect()
     const r = el.getBoundingClientRect()
+    const sx = root.offsetWidth ? rr.width / root.offsetWidth : 1
+    const sy = root.offsetHeight ? rr.height / root.offsetHeight : 1
+    const x = (r.left - rr.left) / sx - root.clientLeft
+    const w = r.width / sx
     return {
-      x: r.left - rr.left, y: r.top - rr.top, w: r.width, h: r.height,
-      r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 6,
-      cx: r.left - rr.left + r.width / 2,
+      x, y: (r.top - rr.top) / sy - root.clientTop, w, h: r.height / sy,
+      r: radius, cx: x + w / 2,
     }
   }, [])
   const syncPill = React.useCallback(() => {
@@ -65,12 +80,17 @@ function ToggleGroup({
     if (!root) return
     const ro = new ResizeObserver(syncPill)
     ro.observe(root)
-    return () => ro.disconnect()
-  }, [syncPill])
+    items().forEach((el) => ro.observe(el)) // 单项变宽（字体/语言）而 root 不变时也重测
+    let live = true
+    document.fonts?.ready.then(() => { if (live) syncPill() }) // 字体加载后字宽变化重测
+    return () => { live = false; ro.disconnect() }
+  }, [syncPill, items, children])
 
   const nearestAt = (clientX: number) => {
     const root = rootRef.current!
-    const x = clientX - root.getBoundingClientRect().left
+    const rr = root.getBoundingClientRect()
+    const sx = root.offsetWidth ? rr.width / root.offsetWidth : 1
+    const x = (clientX - rr.left) / sx - root.clientLeft // 与 geom 同一布局坐标系
     let best = 0, bestD = Infinity
     items().forEach((el, i) => {
       const d = Math.abs(geom(el).cx - x)

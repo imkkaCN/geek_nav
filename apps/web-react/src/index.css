@@ -1473,3 +1473,90 @@ html[data-theme='light'][data-wallpaper]:not([data-wallpaper='none']) :is(
   footer,
   footer *
 ) { text-shadow: 0 1px 2px rgba(255,255,255,.65), 0 0 12px rgba(255,255,255,.45); }
+
+/* ===== 弹框透明模糊修正（用户手机截图：文件夹弹框实黑不透）=====
+ * 根源：弹框染色 .82（库版）/.88（Safari 降级）再叠遮罩 bg-black/55，
+ * 合成后接近全黑，壁纸透不出来。改半透深灰/浅灰 + 强模糊，
+ * 遮罩同步减轻；设置 Popover 内容密，保留略实一档保文字清晰。 */
+/* 遮罩减轻：只压暗聚焦，不再把壁纸压没 */
+[data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'],
+[data-slot='sheet-overlay'] {
+  background: rgba(0,0,0,.26);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+html[data-theme='light'] :is(
+  [data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'],
+  [data-slot='sheet-overlay']
+) { background: rgba(20,20,30,.24); }
+/* 库版染色层：弹框半透深灰，壁纸透出 */
+html[data-theme='dark'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) > .liquid-lib-host::after {
+  background: rgba(28,28,36,.44);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+html[data-theme='dark'] [data-slot='popover-content'] > .liquid-lib-host::after {
+  background: rgba(24,24,30,.78);
+}
+html[data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+) > .liquid-lib-host::after {
+  background: rgba(250,250,252,.55);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+html[data-theme='light'] [data-slot='popover-content'] > .liquid-lib-host::after {
+  background: rgba(250,250,252,.86);
+}
+/* 降级版（Safari/火狐）：同等半透 + 强模糊 */
+html[data-theme='dark'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+):not(.has-liquid-lib-auto) {
+  background: rgba(28,28,36,.47);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+html[data-theme='dark'] [data-slot='popover-content']:not(.has-liquid-lib-auto) {
+  background: rgba(24,24,30,.82);
+}
+html[data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+):not(.has-liquid-lib-auto),
+html[data-theme='light'][data-wallpaper] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-sonner-toast].geek-toast, [data-login-card]
+):not(.has-liquid-lib-auto) {
+  background: rgba(250,250,252,.58);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+html[data-theme='light'] [data-slot='popover-content']:not(.has-liquid-lib-auto),
+html[data-theme='light'][data-wallpaper] [data-slot='popover-content']:not(.has-liquid-lib-auto) {
+  background: rgba(250,250,252,.88);
+}

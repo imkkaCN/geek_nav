@@ -396,7 +396,8 @@ export default function AppHeader() {
             <Bot size={17} strokeWidth={2} className="max-md:hidden" />
             <span>AI 接入</span>
           </Button>)}
-          <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
+          {/* modal：设置打开时底部页面不可点/不可滚，焦点陷在面板内（语言下拉 modal=false 靠这层锁背景） */}
+          <Popover modal open={settingsOpen} onOpenChange={setSettingsOpen}>
             <PopoverTrigger asChild>
               <Button type="button" variant="ghost" size="icon" aria-label={t('settings')} data-tour="settings"
                 aria-expanded={settingsOpen} className={iconBtn}>

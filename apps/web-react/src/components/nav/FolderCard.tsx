@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, EyeOff, Folder as FolderIcon, FolderPlus, Link2, Pencil, X } from 'lucide-react'
 import type { NavGroup, NavItem } from '@/api/types'
 import { useSettingsStore } from '@/stores/settings'
@@ -43,6 +43,48 @@ export default function FolderCard({
 }: FolderCardProps) {
   const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
   const [open, setOpen] = useState(false)
+  // 打开动画 A（iOS 式从卡片放大）：点击时记卡片位置，弹框 FLIP 放大到居中/底部 sheet，关闭缩回原卡
+  const cardRectRef = useRef<DOMRect | null>(null)
+  const closingRef = useRef(false)
+  const flipTransform = (el: HTMLElement) => {
+    const c = cardRectRef.current
+    if (!c) return null
+    const d = el.getBoundingClientRect()
+    if (!d.width || !d.height) return null
+    const scale = Math.min(1, Math.max(0.12, c.width / d.width))
+    const dx = (c.left + c.width / 2) - (d.left + d.width / 2)
+    const dy = (c.top + c.height / 2) - (d.top + d.height / 2)
+    return `translate(${dx}px, ${dy}px) scale(${scale})`
+  }
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  useLayoutEffect(() => {
+    if (!open || reducedMotion()) return
+    const el = document.querySelector<HTMLElement>('[data-folder-dialog]')
+    const from = el && flipTransform(el)
+    if (!el || !from) return
+    el.style.transformOrigin = 'center'
+    const anim = el.animate([
+      { transform: from, opacity: 0.55, filter: 'blur(0px)' },
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1, filter: 'blur(0px)' },
+    ], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' })
+    return () => anim.cancel()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  const closeWithFlip = () => {
+    const el = document.querySelector<HTMLElement>('[data-folder-dialog]')
+    const to = el && !reducedMotion() && flipTransform(el)
+    if (!el || !to || closingRef.current) { setOpen(false); setPathIds([]); return }
+    closingRef.current = true
+    el.style.transformOrigin = 'center'
+    const anim = el.animate([
+      { transform: 'translate(0px, 0px) scale(1)', opacity: 1, filter: 'blur(0px)' },
+      { transform: to, opacity: 0, filter: 'blur(0px)' },
+    ], { duration: 220, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' })
+    anim.finished.catch(() => {}).finally(() => {
+      closingRef.current = false
+      setOpen(false); setPathIds([])
+    })
+  }
   const user = useAuthStore((s) => s.user)
   // 公共资源：普通用户不可改删、只能个人隐藏；管理员可维护也可隐藏自己的视图
   const showHide = editMode && !!user && item.visibility === 'public'
@@ -81,7 +123,7 @@ export default function FolderCard({
   return (
     <div className="h-full min-w-0" data-manageable={manageable ? 1 : 0}>
       <Button type="button" variant="ghost" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
-        onClick={() => { setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
+        onClick={(e) => { cardRectRef.current = e.currentTarget.getBoundingClientRect(); setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
         aria-label={`文件夹 ${item.title}，${totalLinks} 个链接，${totalSubs} 个子文件夹`}
         className={`folder-card nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[13px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[translate,transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
         {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐；图标默认灰度、hover 恢复彩色 */}
@@ -144,8 +186,8 @@ export default function FolderCard({
         )}
       </Button>
 
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPathIds([]) }}>
-        <DialogContent closeOnOutside className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
+      <Dialog open={open} onOpenChange={(o) => { if (o) setOpen(true); else closeWithFlip() }}>
+        <DialogContent closeOnOutside data-folder-dialog className="max-h-[84dvh] overflow-y-auto rounded-[22px] p-5 sm:max-w-[640px] max-sm:p-4"
           aria-label={current.title}>
           {/* 面包屑：分组 / 根文件夹 / … / 当前文件夹，点任意一层返回 */}
           <nav aria-label="文件夹路径" className="flex min-w-0 flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
