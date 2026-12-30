@@ -28,6 +28,10 @@ Navigation auto-hébergée où l'IA gère votre collection (favoris / prompts / 
 - 🐳 Supervision serveurs et Docker : état, logs, terminal, alertes, page de statut publique ; agent en connexion inverse, installation en une commande
 - 🔐 Isolation multi-utilisateur, connexion locale / Google / GitHub / Passkey / OIDC SSO
 - 🍉 UI minimaliste noir et blanc, clair/sombre, mobile, 9 langues
+- 🫧 **UI en verre liquide** : verre réfractif + fonds animés (aurore / pixels rétro / rayons / vagues / montagnes / couleur unie / votre image), verre désactivable pour économiser l'énergie ; préréglages Navigation seule / Navigation + contenu / Complet et guide de première visite
+- ⏰ **Rien n'est oublié** : rappels d'échéance des tâches (délai configurable, envoi unique via les canaux d'alerte) ; les moniteurs affichent les jours restants du certificat SSL, vérifié une fois par jour avec alerte d'expiration
+- 📱 **PWA installable** : « Installer l'app » dans les réglages, ajout à l'écran d'accueil en plein écran
+- 🛠️ **Administration découpée** : Site / Connexion / Courriel / Utilisateurs / Audit ; OIDC, Google/GitHub, envoi de courriel et inscription ouverte se règlent dans l'admin et s'appliquent à l'enregistrement, sans variables d'environnement
 - 🚀 Déploiement en une commande, zéro configuration : SQLite + Redis intégré, un seul conteneur
 
 ## 🖼️ Aperçu

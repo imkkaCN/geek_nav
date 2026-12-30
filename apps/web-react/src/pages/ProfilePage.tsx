@@ -1,8 +1,8 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Button/Input/Textarea/Badge 原语）
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { UserRound, KeyRound, Bot, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, ChevronUp, ChevronRight, Settings, Users, ScrollText, LogIn, Mail } from 'lucide-react'
+import { UserRound, KeyRound, Bot, Fingerprint, Bell, Globe, Database, Server, ArrowUpDown, ShieldCheck, Settings, Users, ScrollText, LogIn, Mail } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import { useTourDemo, useTourStore } from '@/stores/tour'
 import { demoServers } from '@/api/demo'
@@ -27,7 +27,7 @@ import { SiteSettings, AuthSettingsPanel, AdminUsersPanel, AdminAuditPanel } fro
 import { Spinner } from '@/components/ops/shared'
 import { cn } from '@/lib/utils'
 import SiteLogo from '@/components/common/SiteLogo'
-import LiquidGlassLayer from '@/components/feature/LiquidGlassLayer'
+import BubbleMenu, { type BubbleMenuItem } from '@/components/common/BubbleMenu'
 
 /**
  * 右侧面板壳。必须定义在组件外：定义在 ProfilePage 内部时每次 setState 都是新组件类型，
@@ -39,185 +39,6 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
       <h2 className="mb-3 text-[16px] font-semibold">{title}</h2>
       {children}
     </section>
-  )
-}
-
-interface ProfileMenuItem { id: string; label: string; icon: ComponentType<{ className?: string }> }
-
-/**
- * 个人中心左菜单液态气泡（同顶栏菜单）：按住选中块放大成玻璃气泡，
- * 纵向拖动跟手、最近项文字翻色放大，松手吸附切换；点按/键盘照常。
- * 气泡自绘定位（offset 布局坐标），常态为实心选中块；管理员子项
- * 展开时一并参与拖动，收起且当前在管理员页时气泡落在「管理员」行。
- * 纵向拖动与页面滚动冲突，菜单区 touch-none（从菜单外仍可滚页）。
- */
-function ProfileMenu({ items, adminItems, adminOpen, onAdminToggle, active, onPick }: {
-  items: ProfileMenuItem[]
-  adminItems?: ProfileMenuItem[]
-  adminOpen?: boolean
-  onAdminToggle?: () => void
-  active: string
-  onPick: (id: string) => void
-}) {
-  const navRef = useRef<HTMLElement>(null)
-  const itemRefs = useRef(new Map<string, HTMLButtonElement>())
-  const adminToggleRef = useRef<HTMLButtonElement>(null)
-  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
-  const [drag, setDrag] = useState<{ cy: number; nearest: string } | null>(null)
-  const dragRef = useRef<{ id: number; startY: number; moved: boolean; activeBefore: string } | null>(null)
-  const suppressClick = useRef(false)
-  const reduce = useState(() => typeof window !== 'undefined'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches)[0]
-  const adminIds = adminItems?.map((m) => m.id) ?? []
-  const visibleIds = [...items.map((m) => m.id), ...(adminOpen ? adminIds : [])]
-
-  const geom = useCallback((el: HTMLElement | null | undefined) => el
-    ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, cy: el.offsetTop + el.offsetHeight / 2 }
-    : null, [])
-  const syncPill = useCallback(() => {
-    const el = visibleIds.includes(active) ? itemRefs.current.get(active) : adminToggleRef.current
-    const g = geom(el)
-    if (g) setPill(g)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, adminOpen, items.length, adminIds.length, geom])
-  useLayoutEffect(syncPill, [syncPill])
-  useEffect(() => {
-    const nav = navRef.current
-    if (!nav) return
-    const ro = new ResizeObserver(syncPill)
-    ro.observe(nav)
-    itemRefs.current.forEach((el) => ro.observe(el))
-    let live = true
-    document.fonts?.ready.then(() => { if (live) syncPill() })
-    return () => { live = false; ro.disconnect() }
-  }, [syncPill])
-
-  const nearestAt = (clientY: number) => {
-    const nav = navRef.current!
-    const y = clientY - nav.getBoundingClientRect().top + nav.scrollTop
-    let best = visibleIds[0], bestD = Infinity, firstCy = y, lastCy = y
-    visibleIds.forEach((id, i) => {
-      const g = geom(itemRefs.current.get(id))
-      if (!g) return
-      if (i === 0) firstCy = g.cy
-      lastCy = g.cy
-      const d = Math.abs(g.cy - y)
-      if (d < bestD) { bestD = d; best = id }
-    })
-    return { id: best, cy: Math.min(Math.max(y, firstCy), lastCy) }
-  }
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    if (!(e.target as HTMLElement).closest('[data-profile-menu-item]')) return
-    dragRef.current = { id: e.pointerId, startY: e.clientY, moved: false, activeBefore: active }
-    navRef.current?.setPointerCapture(e.pointerId)
-    const n = nearestAt(e.clientY)
-    setDrag({ cy: n.cy, nearest: n.id })
-  }
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = dragRef.current
-    if (!d || e.pointerId !== d.id) return
-    if (Math.abs(e.clientY - d.startY) > 3) d.moved = true
-    const n = nearestAt(e.clientY)
-    setDrag({ cy: n.cy, nearest: n.id })
-  }
-  const endDrag = (e: React.PointerEvent, commit: boolean) => {
-    const d = dragRef.current
-    if (!d || e.pointerId !== d.id) return
-    dragRef.current = null
-    const { id } = nearestAt(e.clientY)
-    setDrag(null)
-    if (!commit) { suppressClick.current = true; return }
-    if (d.moved || id !== d.activeBefore) suppressClick.current = true
-    const g = geom(itemRefs.current.get(id))
-    if (g) setPill(g) // 先吸附，active 变化后 layout effect 再校准
-    if (id !== active) onPick(id)
-  }
-  const dragGeom = drag ? geom(itemRefs.current.get(drag.nearest)) : null
-
-  const itemClass = (id: string, indent = false) => cn(
-    'relative z-[1] flex shrink-0 items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-[color,background-color,transform] duration-200',
-    indent && 'pl-9 text-muted-foreground max-md:pl-2.5',
-    drag
-      ? drag.nearest === id
-        ? 'scale-[1.03] bg-transparent font-semibold text-foreground max-md:border-transparent'
-        : 'bg-transparent text-muted-foreground max-md:border-transparent'
-      : active === id
-        ? cn('font-semibold text-primary-foreground', !pill && 'bg-primary')
-        : cn('hover:bg-surface-2', indent && 'hover:text-foreground'),
-    'max-md:border max-md:border-border max-md:px-4 max-md:py-3.5 max-md:text-[14px]',
-    // 手机每行是卡片底：选中/拖动时让位给气泡，其余保留卡片底
-    !drag && active !== id && 'max-md:bg-card',
-  )
-  const renderItem = (m: ProfileMenuItem, indent = false) => (
-    <button key={m.id} type="button" data-profile-menu-item={m.id}
-      ref={(el) => { if (el) itemRefs.current.set(m.id, el); else itemRefs.current.delete(m.id) }}
-      aria-current={active === m.id ? 'page' : undefined}
-      onClick={() => onPick(m.id)} className={itemClass(m.id, indent)}>
-      <m.icon className="size-4 shrink-0" />{m.label}
-      {!indent && <ChevronRight className="ml-auto hidden size-4 shrink-0 text-muted-foreground max-md:block" />}
-    </button>
-  )
-
-  return (
-    <nav ref={navRef} aria-label="个人中心菜单" data-profile-menu
-      onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-      onPointerUp={(e) => endDrag(e, true)} onPointerCancel={(e) => endDrag(e, false)}
-      onDragStart={(e) => e.preventDefault()}
-      onClickCapture={(e) => {
-        if (suppressClick.current && e.isTrusted) { suppressClick.current = false; e.preventDefault(); e.stopPropagation() }
-      }}
-      className="relative flex touch-none flex-col gap-0.5 select-none max-md:gap-2">
-      {pill && (
-        <span aria-hidden data-nav-pill="profile" data-dragging={drag ? '' : undefined}
-          className="pointer-events-none absolute top-0 left-0 z-0 rounded-[14px]"
-          style={{
-            transform: `translate3d(${drag && dragGeom ? dragGeom.x : pill.x}px, ${drag && dragGeom ? drag.cy - dragGeom.h / 2 : pill.y}px, 0) scale(${drag && !reduce ? '1.04, 1.2' : '1, 1'})`,
-            width: dragGeom ? dragGeom.w : pill.w,
-            height: dragGeom ? dragGeom.h : pill.h,
-            willChange: 'transform',
-            backfaceVisibility: 'hidden',
-            // 松手后阴影/底色瞬时切换、只过渡位移（同顶栏，防 Safari 残影）
-            transition: reduce ? 'none'
-              : drag ? 'height .18s ease-out, transform .12s ease-out, border-radius .18s ease-out'
-              : 'transform .35s cubic-bezier(.22,1.25,.36,1), width .35s cubic-bezier(.22,1.25,.36,1), height .35s cubic-bezier(.22,1.25,.36,1)',
-            backgroundColor: drag ? 'rgba(165,165,178,.26)' : 'var(--foreground)',
-            boxShadow: drag
-              ? 'inset 0 1px 0 rgba(255,255,255,.35), inset 1px 0 0 rgba(255,255,255,.12), inset -1px 0 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.22), inset 2px 0 1px -1px rgba(255,96,96,.14), inset -2px 0 1px -1px rgba(96,220,255,.14), 0 12px 30px rgba(0,0,0,.32)'
-              : 'none',
-            backdropFilter: drag ? 'blur(6px) saturate(150%)' : undefined,
-            WebkitBackdropFilter: drag ? 'blur(6px) saturate(150%)' : undefined,
-          }}>
-          {drag && (
-            <span aria-hidden className="absolute inset-0 overflow-hidden rounded-[14px]">
-              <LiquidGlassLayer cornerRadius={14} displacementScale={26} aberrationIntensity={1} blurAmount={0.04} />
-            </span>
-          )}
-        </span>
-      )}
-      {items.map((m) => renderItem(m))}
-      {adminItems && (
-        <div className="flex flex-col gap-0.5 max-md:gap-2">
-          <button type="button" ref={adminToggleRef} onClick={onAdminToggle} aria-expanded={adminOpen}
-            className={cn('relative z-[1] flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-colors',
-              // 当前在管理员页且子菜单收起：气泡落在此行，文字翻色、底让位
-              !adminOpen && adminIds.includes(active)
-                ? 'bg-transparent font-semibold text-primary-foreground'
-                : drag ? 'bg-transparent max-md:border-transparent'
-                : adminOpen ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2',
-              'max-md:border max-md:border-border max-md:px-4 max-md:py-3.5',
-              (adminOpen || !adminIds.includes(active)) && !drag && 'max-md:bg-card')}>
-            <ShieldCheck className="size-4 shrink-0" />管理员
-            <ChevronUp className={cn('ml-auto size-4 shrink-0 transition-transform max-md:ml-1', !adminOpen && 'rotate-180')} />
-          </button>
-          <div className={cn('grid transition-[grid-template-rows] duration-200', adminOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
-            <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden max-md:gap-2">
-              {adminItems.map((m) => renderItem(m, true))}
-            </div>
-          </div>
-        </div>
-      )}
-    </nav>
   )
 }
 
@@ -361,7 +182,7 @@ export default function ProfilePage() {
       }} />
   )
 
-  const menu = [
+  const menu: BubbleMenuItem[] = [
     ...(oidcConfigured
       ? [{ id: 'account', label: '账号资料', icon: UserRound }]
       : [
@@ -376,7 +197,7 @@ export default function ProfilePage() {
     { id: 'backup', label: '导入 / 导出', icon: ArrowUpDown },
     { id: 'api-tokens', label: 'AI 接入', icon: Bot },
   ]
-  const adminMenu = [
+  const adminMenu: BubbleMenuItem[] = [
     { id: 'admin-site', label: '站点设置', icon: Settings },
     { id: 'admin-login', label: '登录配置', icon: LogIn },
     { id: 'admin-mail', label: '邮件配置', icon: Mail },
@@ -386,6 +207,19 @@ export default function ProfilePage() {
   const [adminOpen, setAdminOpen] = useState(() => window.location.hash.startsWith('#admin'))
   const allIds = [...menu.map((m) => m.id), ...(isAdmin ? adminMenu.map((m) => m.id) : [])]
   const active = allIds.includes(tab) ? tab : menu[0].id
+  // 管理员子项扁平进同一菜单：收起时不渲染（无多余边框/占位），
+  // 展开时紧跟「管理员」开关后，桌面缩进、手机横条分隔线+小一号显层级
+  const menuItems: BubbleMenuItem[] = [
+    ...menu,
+    ...(isAdmin ? [
+      { id: '__admin', label: '管理员', icon: ShieldCheck, toggle: true, expanded: adminOpen },
+      ...(adminOpen ? adminMenu.map((m, i) => ({ ...m, indent: true, groupStart: i === 0 })) : []),
+    ] : []),
+  ]
+  const pickMenu = (id: string) => {
+    if (id === '__admin') setAdminOpen((v) => !v)
+    else pick(id)
+  }
 
   // 页内/跨页 Link 改 hash（如 #alert-channels、#servers）时同步页签；
   // tab 初值只在挂载时读一次 hash，已在个人中心时点链接不会重挂载
@@ -398,12 +232,13 @@ export default function ProfilePage() {
 
   return (
     <main className="page flex max-w-[1220px] flex-col gap-2.5 text-[13.5px]">
-      <header className="pb-1">
+      {/* 页头不用 <header>：全站 header 玻璃规则是给顶栏的，会给页头套边框底色 */}
+      <div className="pb-1">
         <h1 className="text-[26px] font-bold tracking-[-0.01em]">个人中心</h1>
         <p className="mt-1 text-[13.5px] text-muted-foreground">
           {isLoggedIn && user ? `${user.nickname || ''}${user.email ? ` · ${user.email}` : ''}` : '账号、服务器、告警与数据'}
         </p>
-      </header>
+      </div>
       {!isLoggedIn && !checked ? (
         // 登录态还没校准完先转圈，不闪「登录后进入个人中心」卡
         <div className="nav-card-surface flex items-center justify-center gap-2 px-6 py-10 text-muted-foreground">
@@ -412,7 +247,7 @@ export default function ProfilePage() {
       ) : demoProfile ? (
         <div className="flex items-start gap-2.5 max-md:flex-col">
           <aside data-tour="profile" className="nav-card-surface w-[230px] shrink-0 self-start p-2 max-md:w-full max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none">
-            <ProfileMenu items={menu} active={active} onPick={pick} />
+            <BubbleMenu items={menu} active={active} onPick={pick} ariaLabel="个人中心菜单" pillId="profile" />
           </aside>
           <Panel title={menu.find((m) => m.id === active)?.label ?? '个人中心'}>
             {active === 'servers' ? (
@@ -456,10 +291,9 @@ export default function ProfilePage() {
       ) : (
         <div className="flex items-start gap-2.5 max-md:flex-col">
           {/* 左菜单 */}
-          <aside data-tour="profile" className="nav-card-surface sticky top-[72px] max-h-[calc(100dvh-88px)] max-md:top-0 w-[230px] shrink-0 self-start overflow-y-auto p-2 max-md:static max-md:max-h-none max-md:w-full max-md:overflow-visible max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none">
-            <ProfileMenu items={menu} active={active} onPick={pick}
-              adminItems={isAdmin ? adminMenu : undefined}
-              adminOpen={adminOpen} onAdminToggle={() => setAdminOpen((v) => !v)} />
+          <aside data-tour="profile" className="nav-card-surface sticky top-[72px] max-h-[calc(100dvh-88px)] max-md:top-0 w-[230px] shrink-0 self-start overflow-y-auto p-2 max-md:static max-md:max-h-none max-md:w-full max-md:min-w-0 max-md:overflow-visible max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none">
+            <BubbleMenu items={menuItems} active={active} onPick={pickMenu}
+              ariaLabel="个人中心菜单" pillId="profile" fallbackId="__admin" />
           </aside>
 
           {/* 右内容 */}

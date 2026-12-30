@@ -28,6 +28,10 @@ Navegación autoalojada donde la IA gestiona tu colección (marcadores / prompts
 - 🐳 Monitorización de servidores y Docker: estado, logs, terminal, alertas, página de estado pública; agente con conexión inversa, instalación con un comando
 - 🔐 Aislamiento multiusuario, inicio local / Google / GitHub / Passkey / OIDC SSO
 - 🍉 UI minimalista en blanco y negro, claro/oscuro, móvil, 9 idiomas
+- 🫧 **UI de cristal líquido**: cristal con refracción + fondos animados (aurora / píxeles retro / rayos / olas / montañas / color sólido / tu imagen), el cristal se puede apagar para ahorrar energía; preajustes Solo navegación / Navegación + contenido / Completo y guía inicial
+- ⏰ **Sin olvidos**: recordatorios de vencimiento de tareas (antelación configurable, un solo envío por los canales de alerta); los monitores muestran los días restantes del certificado SSL, comprobado una vez al día con aviso de caducidad
+- 📱 **PWA instalable**: «Instalar app» en ajustes, añádela a la pantalla de inicio a pantalla completa
+- 🛠️ **Panel de administración dividido**: Sitio / Acceso / Correo / Usuarios / Auditoría; OIDC, Google/GitHub, envío de correo y registro abierto se configuran en el panel y se aplican al guardar, sin variables de entorno
 - 🚀 Despliegue con un comando y cero configuración: SQLite + Redis integrado, un solo contenedor
 
 ## 🖼️ Vista previa

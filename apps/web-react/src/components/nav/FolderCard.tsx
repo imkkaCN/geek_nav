@@ -133,13 +133,13 @@ export default function FolderCard({
     ? 'h-full w-full gap-2.5 p-3 max-sm:px-[7px] max-sm:pt-2 max-sm:pb-2'
     : layout === 'list'
       ? 'h-full w-full px-3.5 py-2 max-sm:flex-row max-sm:justify-start max-sm:px-3 max-sm:text-left'
-      : 'h-full w-full p-2 max-sm:px-[7px] max-sm:pt-2.5 max-sm:pb-2.5 max-sm:text-center'
+      : 'h-full w-full p-2 max-sm:p-2.5 max-sm:text-left'
   // 宽松 B（iOS 文件夹风）：手机 3×3 图标组居中成簇放大，名称居中（宽松/紧凑不显示数量，数量只在文件夹视图）；PC 预览撑满卡高
   const previewCls = layout === 'compact'
     ? 'size-14 rounded-[13px] p-1 max-sm:size-[52px]'
     : layout === 'list'
       ? 'size-11 rounded-[12px] p-1 max-sm:size-10'
-      : 'size-[68px] rounded-[15px] p-[5px] max-sm:size-[76px] max-sm:gap-1 max-sm:rounded-[18px] max-sm:p-1.5'
+      : 'size-[68px] rounded-[15px] p-[5px] max-sm:size-14 max-sm:rounded-[13px] max-sm:p-1'
 
   // 文件夹视图导航栈（存 id 路径，数据刷新后按 id 重新解析节点，不拿旧对象）
   const [pathIds, setPathIds] = useState<string[]>(autoOpenPathIds ?? [])
@@ -165,7 +165,7 @@ export default function FolderCard({
       <Button type="button" variant="ghost" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
         onClick={(e) => { cardRectRef.current = e.currentTarget.getBoundingClientRect(); setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
         aria-label={`文件夹 ${item.title}，${totalLinks} 个链接，${totalSubs} 个子文件夹`}
-        className={`folder-card nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[13px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[translate,transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] ${layout !== 'list' && !editMode ? 'folder-card-bare' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+        className={`folder-card nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[13px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[translate,transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent ${layout === 'compact' ? 'max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px]' : 'max-sm:flex-row max-sm:items-center max-sm:justify-start max-sm:gap-2.5 max-sm:rounded-[var(--radius)]'} ${layout !== 'list' && !editMode ? 'folder-card-bare' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
         {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐；图标默认灰度、hover 恢复彩色 */}
         <span className={`folder-preview grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
           {previewLinks.length || item.folders.length ? (
@@ -182,9 +182,9 @@ export default function FolderCard({
             <span className="col-span-full row-span-full grid place-items-center text-[12.5px] text-faint">空</span>
           )}
         </span>
-        <span className={`flex min-w-0 flex-1 flex-col gap-0.5 max-sm:w-full ${layout === 'list' ? 'max-sm:w-auto' : ''}`}>
-          <span className={`flex w-full min-w-0 items-baseline gap-2 ${layout === 'list' ? '' : 'max-sm:justify-center'}`}>
-            <span data-no-i18n className={`min-w-0 flex-1 truncate font-semibold max-sm:text-[14px] ${layout === 'list' ? 'text-[14.5px]' : 'text-[15px] max-sm:flex-none'}`}>
+        <span className={`flex min-w-0 flex-1 flex-col gap-0.5 ${layout === 'compact' ? 'max-sm:w-full' : 'max-sm:w-auto'}`}>
+          <span className={`flex w-full min-w-0 items-baseline gap-2 ${layout === 'compact' ? 'max-sm:justify-center' : ''}`}>
+            <span data-no-i18n className={`min-w-0 flex-1 truncate font-semibold max-sm:text-[14px] ${layout === 'list' ? 'text-[14.5px]' : layout === 'compact' ? 'text-[15px] max-sm:flex-none' : 'text-[15px]'}`}>
               {item.title}
             </span>
             {/* 数量只在列表视图显示；宽松/紧凑只留图标组+名称（文件夹视图的数量在 FolderListView） */}
@@ -192,7 +192,7 @@ export default function FolderCard({
               <span aria-hidden className="shrink-0 text-[13px] text-faint tabular-nums">{totalLinks}</span>
             )}
           </span>
-          <span data-no-i18n className={`max-w-full truncate text-muted-foreground ${layout === 'list' ? 'text-[12.5px]' : 'text-[13px] max-sm:hidden'}`}>
+          <span data-no-i18n className={`max-w-full truncate text-muted-foreground ${layout === 'list' ? 'text-[12.5px]' : layout === 'compact' ? 'text-[13px] max-sm:hidden' : 'text-[13px]'}`}>
             {item.description || (totalSubs ? `${totalSubs} 个子文件夹` : '文件夹')}
           </span>
         </span>

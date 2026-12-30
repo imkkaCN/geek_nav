@@ -397,7 +397,7 @@ export default function FolderListView(props: FolderListViewProps) {
                         onClick={() => props.onHideGroup(group)}>隐藏分组</Button>
                     )}
                     {groupManageable && (
-                      <Button size="sm" variant="destructive" className="h-[26px] shrink-0 px-[9px] text-[12.5px] whitespace-nowrap"
+                      <Button size="sm" variant="destructive" className="h-[26px] shrink-0 rounded-md border-destructive/30 px-[9px] text-[12.5px] whitespace-nowrap"
                         onClick={() => props.onRemoveGroup(group)}>删除分组</Button>
                     )}
                   </div>
