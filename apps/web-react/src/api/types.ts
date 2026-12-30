@@ -39,7 +39,8 @@ export interface AuthProviders {
   google: { configured: boolean }
   github: { configured: boolean }
   passkey: { configured: boolean }
-  oidc?: { configured: boolean; accountUrl?: string | null }
+  oidc?: { configured: boolean; accountUrl?: string | null; displayName?: string }
+  registerEnabled?: boolean
 }
 
 /** ---- nav wire DTO（api 原样） ---- */

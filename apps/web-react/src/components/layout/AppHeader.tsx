@@ -57,8 +57,8 @@ export default function AppHeader() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
-  // OIDC 已配置直跳 auth，不开中间弹窗；本地模式才弹登录卡
-  const openLogin = () => { void authApi.startLogin().then((jumped) => { if (!jumped) setLoginOpen(true) }) }
+  // 点登录先弹选择框（统一账号/本站账号/Google/GitHub/Passkey），不直接跳转
+  const openLogin = () => setLoginOpen(true)
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
   const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to))

@@ -32,6 +32,8 @@ const SITE_META_KEYS = [
   'title', 'iconUrl', 'faviconUrl', 'footerName', 'footerIntro', 'footerLinks',
   'footerCopyright', 'hitokotoEnabled', 'hitokotoApi', 'icpBeian', 'policeBeian',
   'heroSubtitle', 'contactEmail', 'contactUrl',
+  'authOidcConfigured', 'authOidcName', 'authGoogleConfigured',
+  'authGithubConfigured', 'authEmailConfigured', 'registerEnabled',
 ] as const
 type SiteMetaRaw = Partial<Record<(typeof SITE_META_KEYS)[number], string>>
 interface SiteMetaCache { savedAt: number; meta: SiteMetaRaw }
@@ -110,6 +112,13 @@ interface SettingsState extends Persisted {
   contactEmail: string
   contactUrl: string
   heroSubtitle: string
+  /** 登录方式公开开关（服务端注入首帧，点登录零请求；secret 永不注入） */
+  authOidcConfigured: boolean
+  authOidcName: string
+  authGoogleConfigured: boolean
+  authGithubConfigured: boolean
+  authEmailConfigured: boolean
+  registerEnabled: boolean
   showClockWeather: boolean
   weatherCity: string
   featuresSynced: boolean
@@ -188,6 +197,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     hitokotoApi: preset.hitokotoApi || '', icpBeian: preset.icpBeian || '',
     policeBeian: preset.policeBeian || '', heroSubtitle: preset.heroSubtitle || '',
     contactEmail: preset.contactEmail || '', contactUrl: preset.contactUrl || '',
+    authOidcConfigured: preset.authOidcConfigured === '1',
+    authOidcName: preset.authOidcName || '统一账号',
+    authGoogleConfigured: preset.authGoogleConfigured === '1',
+    authGithubConfigured: preset.authGithubConfigured === '1',
+    authEmailConfigured: preset.authEmailConfigured === '1',
+    registerEnabled: preset.registerEnabled !== '0',
     showClockWeather: true,
     weatherCity: '北京',
     featuresSynced: false,

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { RefreshCw, Upload } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
-import { adminApi } from '@/api/admin'
+import { adminApi, authConfigApi, type AuthConfigView } from '@/api/admin'
 import { opsApi, type AuditLog } from '@/api/ops'
 import type { AuthUser, UserRole } from '@/api/types'
 import { errMsg } from '@/utils/permissions'
@@ -125,7 +125,221 @@ export function SiteSettings() {
       <div className="flex justify-end">
         <Button disabled={saving} onClick={() => void save()}>{saving ? <Spinner /> : null}保存全局设置</Button>
       </div>
+      <AuthSettingsPanel />
     </section>
+  )
+}
+
+/** 登录与发信配置：统一账号/Google/GitHub/SMTP/Resend/开放注册。
+ *  secret 只回掩码、留空保存不改；env 配了的项锁定只读；回调自动拼只读复制。 */
+const AUTH_GROUPS = [
+  {
+    id: 'oidc', title: '统一账号登录（OIDC）', enabledKey: 'oidcEnabled', configuredKey: 'oidc',
+    hint: '接 Logto 等 OIDC 身份服务。配好后登录框置顶「使用{显示名称}登录」，用户点了才跳转。',
+    fields: [
+      { key: 'oidcDisplayName', label: '显示名称', placeholder: '统一账号（留空默认）' },
+      { key: 'oidcIssuer', label: 'Issuer 地址', placeholder: 'https://auth.example.com/oidc' },
+      { key: 'oidcClientId', label: 'Client ID', placeholder: '在身份服务应用里查看' },
+      { key: 'oidcClientSecret', label: 'Client Secret', placeholder: '留空不改', secret: true },
+    ],
+    callbackKey: 'oidc', callbackLabel: '回调地址（填到身份服务的 Redirect URIs）',
+  },
+  {
+    id: 'google', title: 'Google 登录', enabledKey: 'googleEnabled', configuredKey: 'google',
+    hint: '在 Google Cloud 控制台建 OAuth 客户端后填入。',
+    fields: [
+      { key: 'googleClientId', label: 'Client ID', placeholder: 'xxxx.apps.googleusercontent.com' },
+      { key: 'googleClientSecret', label: 'Client Secret', placeholder: '留空不改', secret: true },
+    ],
+    callbackKey: 'google', callbackLabel: '回调地址（填到 Google 的已授权重定向 URI）',
+  },
+  {
+    id: 'github', title: 'GitHub 登录', enabledKey: 'githubEnabled', configuredKey: 'github',
+    hint: '在 GitHub Settings → Developer settings 建 OAuth App 后填入。',
+    fields: [
+      { key: 'githubClientId', label: 'Client ID', placeholder: 'Ov23li…' },
+      { key: 'githubClientSecret', label: 'Client Secret', placeholder: '留空不改', secret: true },
+    ],
+    callbackKey: 'github', callbackLabel: '回调地址（填到 GitHub OAuth App 的 Authorization callback URL）',
+  },
+  {
+    id: 'mail', title: '发信（邮箱验证码）', enabledKey: null, configuredKey: 'mail',
+    hint: '自建 SMTP 优先，未填 SMTP 时用 Resend。二选一即可，发件人必填。',
+    fields: [
+      { key: 'smtpHost', label: 'SMTP 主机', placeholder: 'smtp.example.com' },
+      { key: 'smtpPort', label: 'SMTP 端口', placeholder: '587（465 为隐式 TLS）' },
+      { key: 'smtpUser', label: 'SMTP 用户名', placeholder: '通常是邮箱地址' },
+      { key: 'smtpPassword', label: 'SMTP 密码', placeholder: '留空不改', secret: true },
+      { key: 'resendApiKey', label: 'Resend API Key', placeholder: 're_…（留空不改）', secret: true },
+      { key: 'mailFrom', label: '发件人', placeholder: 'noreply@example.com' },
+    ],
+    callbackKey: null, callbackLabel: '',
+  },
+] as const
+
+export function AuthSettingsPanel() {
+  const me = useAuthStore((s) => s.user)
+  const [view, setView] = useState<AuthConfigView | null>(null)
+  const [form, setForm] = useState<Record<string, string>>({})
+  const [enabled, setEnabled] = useState<Record<string, boolean>>({})
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState('')
+  const [testTo, setTestTo] = useState('')
+  const load = (v: AuthConfigView) => {
+    setView(v)
+    const next: Record<string, string> = {}
+    for (const g of AUTH_GROUPS) for (const f of g.fields)
+      next[f.key] = 'secret' in f && f.secret ? '' : (v.fields[f.key]?.value ?? '')
+    setForm(next)
+    setEnabled({ ...v.enabled })
+  }
+  useEffect(() => {
+    void authConfigApi.get().then(load).catch((e) => toast(errMsg(e, '登录配置加载失败'), 'error'))
+  }, [])
+  useEffect(() => { if (me?.email) setTestTo((t) => t || me.email!) }, [me])
+
+  async function save() {
+    if (!view) return
+    const patch: Record<string, string | boolean | null> = {}
+    for (const g of AUTH_GROUPS) for (const f of g.fields) {
+      if (view.fields[f.key]?.locked) continue
+      const value = (form[f.key] ?? '').trim()
+      if ('secret' in f && f.secret) { if (value) patch[f.key] = value }
+      else patch[f.key] = value
+    }
+    for (const k of ['oidcEnabled', 'googleEnabled', 'githubEnabled', 'registerEnabled'])
+      patch[k] = !!enabled[k]
+    setSaving(true)
+    try {
+      load(await authConfigApi.save(patch))
+      toast('登录与发信设置已保存')
+    } catch (e) { toast(errMsg(e, '保存失败'), 'error') } finally { setSaving(false) }
+  }
+  async function clearSecret(key: string, label: string) {
+    try {
+      load(await authConfigApi.save({ [key]: null }))
+      toast(`已清除${label}`)
+    } catch (e) { toast(errMsg(e, '清除失败'), 'error') }
+  }
+  async function testOidc() {
+    setTesting('oidc')
+    try {
+      const r = await authConfigApi.testOidc((form.oidcIssuer ?? '').trim())
+      toast(r.pathConvention
+        ? 'OIDC discovery 正常，可以保存启用'
+        : 'discovery 可达，但端点路径与本站约定（/auth、/token）不一致，请确认 IdP 类型')
+    } catch (e) { toast(errMsg(e, 'OIDC 测试失败'), 'error') } finally { setTesting('') }
+  }
+  async function testMail() {
+    setTesting('mail')
+    try {
+      const values: Record<string, string> = {}
+      for (const k of ['smtpHost', 'smtpPort', 'smtpUser', 'smtpPassword', 'resendApiKey', 'mailFrom'])
+        if ((form[k] ?? '').trim()) values[k] = form[k].trim()
+      const r = await authConfigApi.testMail(testTo.trim(), values)
+      toast(`测试邮件已通过 ${r.via === 'smtp' ? 'SMTP' : 'Resend'} 发送到 ${r.to}`)
+    } catch (e) { toast(errMsg(e, '测试邮件发送失败'), 'error') } finally { setTesting('') }
+  }
+  const copyText = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); toast('已复制') }
+    catch { toast('复制失败，请手动选中复制', 'error') }
+  }
+
+  if (!view)
+    return <div className="nav-card-surface p-4 text-[13.5px] text-muted-foreground">登录与发信配置加载中…</div>
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 items-start gap-3 max-md:grid-cols-1">
+        {AUTH_GROUPS.map((g) => (
+          <div key={g.id} className="nav-card-surface flex flex-col gap-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+                {g.title}
+                <Badge variant="outline" className={view.configured[g.configuredKey] ? 'border-foreground font-semibold' : 'text-muted-foreground'}>
+                  {view.configured[g.configuredKey] ? '已配置' : '未配置'}
+                </Badge>
+              </h2>
+              {g.enabledKey && (
+                <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                  启用
+                  <Switch aria-label={`${g.title}启用`} checked={!!enabled[g.enabledKey]}
+                    onCheckedChange={(v) => setEnabled({ ...enabled, [g.enabledKey!]: v })} />
+                </span>
+              )}
+            </div>
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">{g.hint}</p>
+            {g.fields.map((f) => {
+              const meta = view.fields[f.key]
+              const isSecret = 'secret' in f && f.secret
+              return (
+                <div key={f.key} className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={`auth-${f.key}`} className="flex items-center gap-2">
+                    {f.label}
+                    {meta?.locked && <Badge variant="outline" className="text-muted-foreground">已由环境变量锁定</Badge>}
+                    {isSecret && meta?.set && !meta.locked && (
+                      <button type="button" className="text-[12px] font-normal text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        onClick={() => void clearSecret(f.key, f.label)}>清除已存密钥</button>
+                    )}
+                  </Label>
+                  <Input id={`auth-${f.key}`}
+                    type={isSecret ? 'password' : 'text'} autoComplete="off"
+                    disabled={meta?.locked}
+                    value={meta?.locked ? meta.value : (form[f.key] ?? '')}
+                    placeholder={isSecret && meta?.set ? `已保存 ${meta.value}，留空不改` : f.placeholder}
+                    onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
+                </div>
+              )
+            })}
+            {g.callbackKey && (
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Label htmlFor={`auth-callback-${g.id}`}>{g.callbackLabel}</Label>
+                <div className="flex gap-2">
+                  <Input id={`auth-callback-${g.id}`} readOnly value={view.callbacks[g.callbackKey]} />
+                  <Button type="button" variant="outline" className="shrink-0"
+                    onClick={() => void copyText(view.callbacks[g.callbackKey!])}>复制</Button>
+                </div>
+              </div>
+            )}
+            {g.id === 'oidc' && (
+              <div>
+                <Button type="button" variant="outline" disabled={testing === 'oidc'} onClick={() => void testOidc()}>
+                  {testing === 'oidc' ? <Spinner /> : null}测试连接（discovery）
+                </Button>
+              </div>
+            )}
+            {g.id === 'mail' && (
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Label htmlFor="auth-test-to">测试收件邮箱</Label>
+                <div className="flex gap-2">
+                  <Input id="auth-test-to" type="email" value={testTo} placeholder="you@example.com"
+                    onChange={(e) => setTestTo(e.target.value)} />
+                  <Button type="button" variant="outline" className="shrink-0" disabled={testing === 'mail'}
+                    onClick={() => void testMail()}>
+                    {testing === 'mail' ? <Spinner /> : null}发送测试邮件
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="nav-card-surface flex flex-col gap-3 p-4">
+          <h2 className="text-[15px] font-semibold">账号</h2>
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex flex-col gap-0.5">
+              <Label htmlFor="auth-registerEnabled">开放注册</Label>
+              <span className="text-[12.5px] text-muted-foreground">
+                关闭后隐藏本站注册入口并拒绝新注册；统一账号/Google/GitHub 登录仍可自动建号。
+              </span>
+            </span>
+            <Switch id="auth-registerEnabled" checked={!!enabled.registerEnabled}
+              onCheckedChange={(v) => setEnabled({ ...enabled, registerEnabled: v })} />
+          </div>
+        </div>
+      </div>
+      <div className="flex justify-end">
+        <Button disabled={saving} onClick={() => void save()}>{saving ? <Spinner /> : null}保存登录与发信设置</Button>
+      </div>
+    </div>
   )
 }
 
