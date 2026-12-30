@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
-import { motion, useReducedMotion } from 'motion/react'
+import { useReducedMotion } from 'motion/react'
 import { Activity, Blocks, Bot, Compass, ListTodo, LogOut, Menu, NotebookPen, Settings, Sparkles, UserRound, X } from 'lucide-react'
 import { siDocker } from 'simple-icons'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
@@ -58,8 +58,6 @@ export default function AppHeader() {
   const location = useLocation()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  // 抽屉菜单按压效果：按下放大+底色，松手/移开还原（同气泡菜单的按压感）
-  const [drawerPressed, setDrawerPressed] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   // 菜单栏自动隐藏：默认收起，顶边/把手/下拉/上滑唤出；弹框与引导期间保持显示
@@ -222,11 +220,7 @@ export default function AppHeader() {
 
   const entries = allEntries.filter((e) => !e.feature || features[e.feature])
   const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to))
-  // 抽屉选中滑块（layoutId 跨路由平滑移动）
   const reduceMotion = useReducedMotion()
-  const pillTransition = reduceMotion
-    ? { duration: 0 }
-    : { type: 'spring' as const, stiffness: 500, damping: 40, mass: 0.8 }
   // 顶栏菜单液态气泡（参考 iOS 液态玻璃标签栏）：按住选中项放大成
   // 玻璃气泡（scale+折射亮边），拖动跟手、最近项文字翻色，松手吸附切换；
   // 点按照常。气泡自绘定位（left/width 过渡），常态为实心选中块。
@@ -473,21 +467,9 @@ export default function AppHeader() {
           <nav aria-label="抽屉菜单" className="flex flex-col gap-0.5 overflow-y-auto pt-2.5 [scrollbar-width:thin]">
             {entries.map((e) => (
               <NavLink key={e.to} to={e.to} draggable={false}
-                onClick={() => { setDrawerPressed(null); setDrawerOpen(false) }}
-                onPointerDown={() => setDrawerPressed(e.to)}
-                onPointerUp={() => setDrawerPressed(null)}
-                onPointerLeave={() => setDrawerPressed(null)}
-                onPointerCancel={() => setDrawerPressed(null)}
-                onContextMenu={(ev) => ev.preventDefault()}
-                style={{ WebkitTouchCallout: 'none' }}
-                className={`relative flex min-h-11 items-center rounded-md px-3 py-2 text-[15px] font-[550] select-none transition-[color,background-color,transform] duration-200 ${drawerPressed === e.to ? 'scale-[1.03] ' : ''}${isActive(e.to) ? 'font-semibold text-background' : drawerPressed === e.to ? 'bg-surface-2 text-foreground' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}>
-                {isActive(e.to) && (
-                  <motion.span aria-hidden data-nav-pill="drawer" layoutId="drawer-nav-pill" initial={false}
-                    transition={pillTransition}
-                    animate={{ scale: drawerPressed === e.to && !reduceMotion ? 1.05 : 1 }}
-                    className="absolute inset-0 rounded-md bg-foreground" />
-                )}
-                <span className={`relative z-[1] inline-flex items-center gap-2.5 transition-transform duration-200 ${drawerPressed === e.to ? 'scale-[1.04] font-semibold' : ''}`}>
+                onClick={() => setDrawerOpen(false)}
+                className={`relative flex min-h-11 items-center rounded-md px-3 py-2 text-[15px] font-[550] select-none transition-colors duration-200 ${isActive(e.to) ? 'bg-foreground font-semibold text-background' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground active:bg-surface-2'}`}>
+                <span className="relative z-[1] inline-flex items-center gap-2.5">
                   <e.icon size={17} strokeWidth={2} />{labelOf(e.label)}
                 </span>
               </NavLink>

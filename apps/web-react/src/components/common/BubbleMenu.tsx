@@ -21,11 +21,10 @@ export interface BubbleMenuItem {
 
 /**
  * 气泡菜单：桌面纵向列表，手机（max-md）顶部横向滚动条。
- * - 正常滑动 = 滚动（横条横滑 / 页面纵滑），不劫持；
- * - 触摸长按 300ms 后进入拖动气泡（放大液态玻璃、跟手、最近项翻色放大），
- *   松手吸附切换；移动超过阈值则取消长按、交回原生滚动，避免滑不动；
- * - 鼠标按住立即拖动（桌面纵向同旧行为）；
- * - 手机横条当前项自动滚到中间。
+ * - 手机端简单点击 + 正常横向滚动，无按压拖动气泡（2026-12-30 用户定版），
+ *   选中态直接黑底白字（深色反之）落在按钮本身；
+ * - 桌面鼠标按住拖动气泡（放大液态玻璃、跟手、最近项翻色放大），松手吸附；
+ * - 手机横条当前项自动滚到中间，管理员展开时滚到开关处露出子项。
  */
 export default function BubbleMenu({ items, active, onPick, ariaLabel, fallbackId, mobileStack, pillId }: {
   items: BubbleMenuItem[]
@@ -49,6 +48,14 @@ export default function BubbleMenu({ items, active, onPick, ariaLabel, fallbackI
   const suppressClick = useRef(false)
   const reduce = useState(() => typeof window !== 'undefined'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches)[0]
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined'
+    && window.matchMedia('(max-width: 767px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const on = () => { setIsMobile(mq.matches); setDrag(null); pressRef.current = null }
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const ids = items.map((m) => m.id)
 
   const geom = useCallback((el: HTMLElement | null | undefined) => el
@@ -94,6 +101,21 @@ export default function BubbleMenu({ items, active, onPick, ariaLabel, fallbackI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, fallbackId, items.length, reduce])
 
+  // 手机端管理员展开：把开关滚到横条左侧，子项紧跟其后露出来（点不开看不见的修复）
+  const toggleExpanded = items.find((m) => m.toggle)?.expanded
+  const prevExpanded = useRef(toggleExpanded)
+  useEffect(() => {
+    const was = prevExpanded.current
+    prevExpanded.current = toggleExpanded
+    if (!toggleExpanded || was) return
+    const nav = navRef.current
+    const toggle = items.find((m) => m.toggle)
+    const el = toggle ? itemRefs.current.get(toggle.id) : null
+    if (!nav || !el || !window.matchMedia('(max-width: 767px)').matches) return
+    nav.scrollTo({ left: Math.max(0, el.offsetLeft - 8), behavior: reduce ? 'auto' : 'smooth' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toggleExpanded, items.length, reduce])
+
   // 长按进入拖动后阻止原生滚动跟手（pointer 事件本身拦不住 touch 滚动）
   useEffect(() => {
     const nav = navRef.current
@@ -134,16 +156,15 @@ export default function BubbleMenu({ items, active, onPick, ariaLabel, fallbackI
   }, [nearestAt])
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
+    // 手机端不劫持指针：简单点击 + 原生横向滚动
+    if (isMobile || e.pointerType !== 'mouse' || e.button !== 0) return
     if (!(e.target as HTMLElement).closest('[data-bubble-menu-item]')) return
-    const axis = window.matchMedia('(max-width: 767px)').matches ? 'x' : 'y'
     pressRef.current = {
       id: e.pointerId, startX: e.clientX, startY: e.clientY,
-      lastX: e.clientX, lastY: e.clientY, axis,
+      lastX: e.clientX, lastY: e.clientY, axis: 'y',
       activated: false, moved: false, timer: 0,
     }
-    if (e.pointerType === 'mouse') activate()
-    else pressRef.current.timer = window.setTimeout(activate, 300)
+    activate()
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const d = pressRef.current
@@ -179,18 +200,19 @@ export default function BubbleMenu({ items, active, onPick, ariaLabel, fallbackI
 
   const itemClass = (m: BubbleMenuItem) => cn(
     'relative z-[1] flex shrink-0 items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13.5px] whitespace-nowrap transition-[color,background-color,transform,border-color] duration-200',
-    m.indent && 'pl-9 text-muted-foreground max-md:pl-3 max-md:text-[13px]',
+    m.indent && 'pl-9 text-muted-foreground max-md:pl-2.5 max-md:text-[12.5px]',
     drag
       ? drag.nearest === m.id
-        ? 'scale-[1.04] bg-transparent font-semibold text-foreground max-md:border-transparent'
-        : 'bg-transparent text-muted-foreground max-md:border-transparent'
+        ? 'scale-[1.04] bg-transparent font-semibold text-foreground'
+        : 'bg-transparent text-muted-foreground'
       : active === m.id
-        ? cn('font-semibold text-primary-foreground max-md:border-transparent', !pill && 'bg-primary')
+        // 手机无气泡，选中底直接落在按钮上；桌面靠 pill，pill 未量到时兜底
+        ? cn('font-semibold text-primary-foreground max-md:border-transparent max-md:bg-foreground max-md:text-background', !pill && 'bg-primary')
         : cn('hover:bg-surface-2', m.indent && 'hover:text-foreground'),
-    // 手机横条芯片：边框+卡片底，选中/拖动时让位给气泡
-    'max-md:border max-md:border-border max-md:px-3.5 max-md:py-2.5 max-md:text-[14px]',
-    !drag && active !== m.id && 'max-md:bg-card',
-    mobileStack && 'max-md:flex-col max-md:gap-1 max-md:px-3 max-md:py-2 max-md:text-[11px] max-md:leading-none',
+    // 手机横条芯片（紧凑）：边框+卡片底，选中黑底白字
+    'max-md:gap-1.5 max-md:border max-md:border-border max-md:px-2.5 max-md:py-1.5 max-md:text-[13px]',
+    active !== m.id && 'max-md:bg-card',
+    mobileStack && 'max-md:flex-col max-md:gap-0.5 max-md:px-2.5 max-md:py-1.5 max-md:text-[11px] max-md:leading-none',
   )
 
   return (
@@ -198,13 +220,13 @@ export default function BubbleMenu({ items, active, onPick, ariaLabel, fallbackI
       onPointerDown={onPointerDown} onPointerMove={onPointerMove}
       onPointerUp={(e) => endPress(e, true)} onPointerCancel={(e) => endPress(e, false)}
       onDragStart={(e) => e.preventDefault()}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => { if (!isMobile) e.preventDefault() }}
       onClickCapture={(e) => {
         if (suppressClick.current && e.isTrusted) { suppressClick.current = false; e.preventDefault(); e.stopPropagation() }
       }}
       style={{ touchAction: 'pan-x pan-y', WebkitTouchCallout: 'none' }}
-      className="relative flex flex-col gap-0.5 select-none max-md:flex-row max-md:items-center max-md:gap-2 max-md:overflow-x-auto max-md:overflow-y-hidden max-md:px-0.5 max-md:py-2.5 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
-      {pill && (
+      className="relative flex flex-col gap-0.5 select-none max-md:flex-row max-md:items-center max-md:gap-1.5 max-md:overflow-x-auto max-md:overflow-y-hidden max-md:px-0.5 max-md:py-1.5 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+      {!isMobile && pill && (
         <span aria-hidden data-nav-pill={pillId} data-dragging={drag ? '' : undefined}
           className="pointer-events-none absolute top-0 left-0 z-0 rounded-[14px]"
           style={{
@@ -242,7 +264,7 @@ export default function BubbleMenu({ items, active, onPick, ariaLabel, fallbackI
             aria-expanded={m.toggle ? m.expanded : undefined}
             aria-label={mobileStack ? m.label : undefined}
             onClick={() => onPick(m.id)} className={itemClass(m)}>
-            <m.icon className={cn('size-4 shrink-0', mobileStack && 'max-md:size-5')} />
+            <m.icon className={cn('size-4 shrink-0 max-md:size-3.5', mobileStack && 'max-md:size-[18px]')} />
             {mobileStack ? (
               <>
                 <span className="max-md:hidden">{m.label}</span>

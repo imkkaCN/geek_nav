@@ -53,8 +53,7 @@ export default function AiAccessDialog({ open, onClose }: { open: boolean; onClo
           <DialogDescription>让 AI 帮你整理书签、待办和文档。</DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 max-md:flex-col">
-          {/* 桌面左侧纵向菜单；手机顶部横向滚动条：正常滑动滚动，
-              长按 300ms 进拖动气泡松手吸附（同个人中心） */}
+          {/* 桌面左侧纵向菜单；手机顶部横向滚动条：简单点击+正常横滑（同个人中心） */}
           <aside className="w-[220px] shrink-0 overflow-y-auto overscroll-contain border-r border-border p-3 max-md:w-full max-md:min-w-0 max-md:overflow-visible max-md:border-r-0 max-md:border-b max-md:px-2 max-md:py-0">
             <BubbleMenu items={MENU} active={section} onPick={(id) => setSection(id as Section)}
               ariaLabel="AI 接入菜单" pillId="ai-access" mobileStack />

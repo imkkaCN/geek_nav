@@ -46,7 +46,7 @@ export default function LinkCard({
     ? 'h-full w-full p-3 max-sm:px-[5px] max-sm:py-2 max-sm:gap-1.5'
     : layout === 'list'
       ? 'h-full w-full px-3.5 py-2 max-sm:flex-row max-sm:justify-start max-sm:px-3 max-sm:py-2 max-sm:text-left max-sm:gap-3'
-      : 'h-full w-full p-[13px] max-sm:px-[7px] max-sm:pt-3 max-sm:pb-2.5'
+      : 'h-full w-full p-[13px] max-sm:p-3'
   return (
     <a href={editMode ? undefined : href} target="_blank" rel="noopener"
       data-card-id={inFolder ? undefined : item.id}
@@ -56,13 +56,13 @@ export default function LinkCard({
       data-manageable={manageable ? 1 : 0}
       onClick={(e) => { if (editMode) e.preventDefault() }}
       onDragStart={(e) => e.preventDefault()}
-      className={`nav-card-surface relative flex min-w-0 items-center gap-[11px] overflow-hidden transition-[translate,transform,border-color,background] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-brand/55 hover:bg-card-hover max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${inFolder ? 'inner-tile hover:translate-y-0' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+      className={`nav-card-surface relative flex min-w-0 items-center gap-[11px] overflow-hidden transition-[translate,transform,border-color,background] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-brand/55 hover:bg-card-hover ${inFolder || layout === 'compact' ? 'max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center' : 'max-sm:flex-row max-sm:justify-start max-sm:gap-2.5 max-sm:rounded-[var(--radius)] max-sm:text-left'} ${inFolder ? 'inner-tile hover:translate-y-0' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
       <ItemIcon title={item.title} icon={item.icon} url={item.url} size={layout === 'compact' || layout === 'list' ? 38 : 46} />
-      <span className={`flex min-w-0 flex-col gap-0.5 max-sm:w-full max-sm:items-center ${layout === 'list' ? 'max-sm:w-auto max-sm:items-start' : ''}`}>
-        <span className={`flex min-w-0 items-center gap-2 max-sm:max-w-full max-sm:justify-center ${layout === 'list' ? 'max-sm:justify-start' : ''}`}>
+      <span className={`flex min-w-0 flex-col gap-0.5 ${inFolder || layout === 'compact' ? 'max-sm:w-full max-sm:items-center' : 'max-sm:min-w-0 max-sm:flex-1 max-sm:items-start'}`}>
+        <span className={`flex min-w-0 items-center gap-2 max-sm:max-w-full ${inFolder || layout === 'compact' ? 'max-sm:justify-center' : 'max-sm:justify-start'}`}>
           <span data-no-i18n className={inFolder
             ? 'max-w-full truncate text-[12px] leading-[1.25] font-normal max-sm:text-[11.5px]'
-            : `truncate text-[15px] font-[650] max-sm:text-[13.5px] max-sm:leading-[1.3] max-sm:whitespace-normal max-sm:[display:-webkit-box] max-sm:[-webkit-box-orient:vertical] max-sm:[-webkit-line-clamp:2] max-sm:[word-break:break-all] ${layout === 'list' ? 'max-sm:block max-sm:truncate max-sm:text-[15px] max-sm:whitespace-nowrap' : ''}`}>
+            : `truncate text-[15px] font-[650] max-sm:text-[13.5px] max-sm:leading-[1.3] ${layout === 'compact' ? 'max-sm:whitespace-normal max-sm:[display:-webkit-box] max-sm:[-webkit-box-orient:vertical] max-sm:[-webkit-line-clamp:2] max-sm:[word-break:break-all]' : 'max-sm:block max-sm:truncate max-sm:whitespace-nowrap'}`}>
             {item.title}
           </span>
           {item.lanUrl && !editMode && !inFolder && (
@@ -74,7 +74,7 @@ export default function LinkCard({
           )}
         </span>
         {!inFolder && (item.description || host) && (
-          <span data-no-i18n className={`mt-px max-w-full truncate text-[13.5px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
+          <span data-no-i18n className={`mt-px max-w-full truncate text-[13.5px] text-muted-foreground ${layout === 'compact' ? 'max-sm:hidden' : ''}`}>
             {item.description || host}
           </span>
         )}

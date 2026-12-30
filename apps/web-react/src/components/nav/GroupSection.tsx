@@ -83,16 +83,16 @@ export default function GroupSection(props: GroupSectionProps) {
   const childIds = (item: NavItem) => new Set(collectFolderLinks(item).filter(manageable).map((c) => c.id))
   // auto-rows 固定行高：单链接卡与文件夹卡严格同宽同高
   const gridCls = layout === 'compact'
-    ? 'auto-rows-[88px] grid-cols-[repeat(auto-fill,minmax(190px,1fr))] max-sm:auto-rows-[96px] max-sm:grid-cols-4 max-sm:gap-2'
+    ? 'auto-rows-[88px] grid-cols-[repeat(auto-fill,minmax(190px,1fr))] max-sm:auto-rows-[100px] max-sm:grid-cols-4 max-sm:gap-1.5'
     : layout === 'list'
       ? 'auto-rows-[60px] grid-cols-1 gap-1.5 lg:grid-cols-2 max-sm:auto-rows-[58px]'
-      : 'auto-rows-[84px] grid-cols-[repeat(auto-fill,minmax(236px,1fr))] max-sm:auto-rows-[126px] max-sm:grid-cols-3 max-sm:gap-2'
+      : 'auto-rows-[84px] grid-cols-[repeat(auto-fill,minmax(236px,1fr))] max-sm:auto-rows-[84px] max-sm:grid-cols-2 max-sm:gap-2'
 
   return (
     <section className="mt-[30px] scroll-mt-[104px] max-sm:mt-4">
       <NavContextMenu target={{ kind: 'group', group }}>
       <div className="relative mb-3 flex min-h-[38px] flex-nowrap items-center gap-2.5">
-        <h2 className="flex min-h-[38px] min-w-0 items-center gap-1.5 text-[15.5px] font-semibold tracking-[-.01em]">
+        <h2 className="flex min-h-[38px] min-w-0 items-center gap-1.5 max-sm:gap-1 text-[15.5px] font-semibold tracking-[-.01em]">
           <Hint label="拖动调整分组顺序">
             <Button type="button" variant="ghost" ref={handleRef}
               disabled={!(editMode && groupManageable)}
@@ -106,14 +106,14 @@ export default function GroupSection(props: GroupSectionProps) {
           <Hint label={collapsed ? '展开分组' : '折叠分组'}>
             <Button type="button" size="icon" variant="ghost" data-group-collapse={group.id}
               aria-expanded={!collapsed} aria-label={collapsed ? '展开分组' : '折叠分组'}
-              className="hit-44 -ml-1.5 size-[28px] shrink-0 rounded-md text-faint hover:text-foreground"
+              className="hit-44 -ml-1.5 size-[28px] shrink-0 max-sm:size-6 rounded-md text-faint hover:text-foreground"
               onClick={() => toggleGroupCollapsed(Number(group.id))}>
               <ChevronDown size={16} className={`transition-transform duration-200 ${collapsed ? '-rotate-90' : ''}`} />
             </Button>
           </Hint>
-          <span className="max-sm:hidden"><GroupIcon icon={group.icon} /></span>
-          <span data-no-i18n className="min-w-[4em] truncate">{group.name}</span>
-          <span data-group-count={group.id} className="shrink-0 rounded-full border border-border px-[8px] py-px text-[12px] font-normal text-faint tabular-nums max-sm:px-[6px]">
+          <GroupIcon icon={group.icon} />
+          <span data-no-i18n className="min-w-[4em] truncate max-sm:shrink-0">{group.name}</span>
+          <span data-group-count={group.id} className="shrink-0 rounded-full border border-border px-[8px] py-px text-[12px] font-normal text-faint tabular-nums max-sm:px-1">
             {countGroupTags(group)}
           </span>
           {(group.visibility === 'public' || editMode) && (
@@ -139,7 +139,7 @@ export default function GroupSection(props: GroupSectionProps) {
                 onClick={() => props.onHideGroup(group)}>隐藏分组</Button>
             )}
             {groupManageable && (
-              <Button size="sm" variant="destructive" className="h-[26px] shrink-0 px-[9px] text-[12.5px] whitespace-nowrap"
+              <Button size="sm" variant="destructive" className="h-[26px] shrink-0 rounded-md border-destructive/30 px-[9px] text-[12.5px] whitespace-nowrap"
                 onClick={() => props.onRemoveGroup(group)}>删除分组</Button>
             )}
           </div>
