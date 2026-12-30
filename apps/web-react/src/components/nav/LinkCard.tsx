@@ -30,7 +30,8 @@ export default function LinkCard({
   item, editMode = false, manageable = false, dragState = '', inFolder = false, pinned = false,
   onEdit, onRemove, onHide, onEject, onTogglePin,
 }: LinkCardProps) {
-  const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
+  const homeView = useSettingsStore((s) => s.homeView)
+  const layout = homeView === 'compact' || homeView === 'list' ? homeView : 'comfortable'
   const linkMode = useSettingsStore((s) => s.linkMode)
   const href = linkMode === 'lan' ? item.lanUrl || item.url : item.url || item.lanUrl || ''
   const user = useAuthStore((s) => s.user)
@@ -56,7 +57,7 @@ export default function LinkCard({
       data-manageable={manageable ? 1 : 0}
       onClick={(e) => { if (editMode) e.preventDefault() }}
       onDragStart={(e) => e.preventDefault()}
-      className={`nav-card-surface relative flex min-w-0 items-center gap-[11px] overflow-hidden transition-[translate,transform,border-color,background] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-brand/55 hover:bg-card-hover ${inFolder || layout === 'compact' ? 'max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center' : 'max-sm:flex-row max-sm:justify-start max-sm:gap-2.5 max-sm:rounded-[var(--radius)] max-sm:text-left'} ${inFolder ? 'inner-tile hover:translate-y-0' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+      className={`nav-card-surface relative flex min-w-0 items-center gap-[11px] overflow-hidden transition-[translate,transform,border-color,background] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-brand/55 hover:bg-card-hover ${inFolder || layout === 'compact' ? 'max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center' : 'max-sm:flex-row max-sm:justify-start max-sm:gap-2.5 max-sm:rounded-[var(--radius)] max-sm:text-left'} ${inFolder ? 'inner-tile hover:translate-y-0' : ''} ${homeView === 'folder' && !inFolder && !editMode ? 'link-card-no-border' : ''} ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
       <ItemIcon title={item.title} icon={item.icon} url={item.url} size={layout === 'compact' || layout === 'list' ? 38 : 46} />
       <span className={`flex min-w-0 flex-col gap-0.5 ${inFolder || layout === 'compact' ? 'max-sm:w-full max-sm:items-center' : 'max-sm:min-w-0 max-sm:flex-1 max-sm:items-start'}`}>
         <span className={`flex min-w-0 items-center gap-2 max-sm:max-w-full ${inFolder || layout === 'compact' ? 'max-sm:justify-center' : 'max-sm:justify-start'}`}>

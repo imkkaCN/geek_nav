@@ -1,4 +1,6 @@
-export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || '/api'
+import { appBase } from '@/lib/base-path'
+
+export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || `${appBase()}/api`
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1'
 
 /** 后端错误体 { code?, message, statusCode }；code 为稳定错误码（如 EMAIL_NOT_CONFIGURED） */

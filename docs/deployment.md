@@ -77,6 +77,7 @@ sh install.sh
 | `MASTER_KEY` | 自动生成存 `/data/.master-key` | 凭据/密钥加密主密钥；自己配了要保存好，换了已存密钥解不开 |
 | `COOKIE_SECURE` / `TRUST_PROXY` | `false` / 无 | HTTPS 反代/CDN 后设 `true` / `1` |
 | `AGENT_PUBLIC_URL` | 无 | Agent 反连直连地址 `ws(s)://直连域名:端口`，必须直连不能走 CDN；内网地址用 `AGENT_LAN_URL`（仅管理员可见） |
+| `GEEKNAV_DIRECT_BASE_URL` | 无 | 网关入口（如飞牛桌面）时 Agent/Skill 命令默认直连基址 `http://NAS_IP:端口`，界面可切换外网域名；飞牛包自动注入 |
 | `OPS_ALLOW_LOCAL_SOCKET` | `false` | 管理部署机本机 Docker（还需把 docker.sock 挂进容器） |
 | `ANALYTICS_SCRIPT_URL` / `ANALYTICS_WEBSITE_ID` | 无（默认关） | 自有访问统计（如 Umami），两项都配才注入 |
 

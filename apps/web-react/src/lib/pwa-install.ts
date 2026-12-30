@@ -11,6 +11,8 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+import { appBase } from './base-path'
+
 const DISMISS_KEY = 'geeknav-pwa-guide-dismissed'
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
@@ -104,7 +106,7 @@ export function dismissIosGuide() {
 /** 注册 Service Worker（仅生产构建；失败静默，不影响正常使用） */
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
-  const register = () => { navigator.serviceWorker.register('/sw.js').catch(() => undefined) }
+  const register = () => { navigator.serviceWorker.register(`${appBase()}/sw.js`).catch(() => undefined) }
   if (document.readyState === 'complete') register()
   else window.addEventListener('load', register, { once: true })
 }

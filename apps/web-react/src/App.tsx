@@ -16,6 +16,7 @@ import LoginPage from '@/pages/LoginPage'
 import LoginModal from '@/components/auth/LoginModal'
 import { useLoginStore } from '@/stores/login'
 import { useNavigate } from 'react-router'
+import { appBase } from '@/lib/base-path'
 
 // 阶段 2：Docker/监控页懒加载（xterm 等重依赖不进首屏）
 const DockerPage = lazy(() => import('@/pages/DockerPage'))
@@ -154,8 +155,10 @@ function Shell() {
 }
 
 export default function App() {
+  // 双入口：直连根路径 basename=/；fnOS 网关 /app/geeknav 运行时识别。
+  // basename 不能带尾斜杠，否则 stripBasename 返回 null、路由全不匹配只剩背景。
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={appBase() || '/'}>
       <Shell />
     </BrowserRouter>
   )

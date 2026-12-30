@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "geeknav.main": {
+      "title": "GeekNav",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/geeknav",
+      "gatewaySocket": "app.sock",
+      "url": "/app/geeknav/",
+      "allUsers": true
+    }
+  }
+}

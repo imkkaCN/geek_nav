@@ -34,3 +34,8 @@ apps/web-react/public/icon-192.png
 apps/web-react/public/icon-512.png
 apps/web-react/public/icon-maskable-512.png
 apps/web-react/public/apple-touch-icon.png
+
+# 飞牛打包产物
+deploy/fnos/dist/
+*.fpk
+deploy/fnos-native/dist/

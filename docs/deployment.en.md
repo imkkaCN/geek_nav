@@ -75,6 +75,7 @@ Only for deployment-level concerns. Put them in compose `environment:` or a `.en
 | `MASTER_KEY` | auto-generated in `/data/.master-key` | Encryption master key; keep it safe, rotating breaks stored secrets |
 | `COOKIE_SECURE` / `TRUST_PROXY` | `false` / unset | Behind HTTPS reverse proxy/CDN set `true` / `1` |
 | `AGENT_PUBLIC_URL` | unset | Agent direct-connect URL `ws(s)://direct-domain:port`, must bypass CDN; LAN URL via `AGENT_LAN_URL` (admin only) |
+| `GEEKNAV_DIRECT_BASE_URL` | unset | Direct base URL `http://NAS_IP:port` used by default in Agent/Skill commands behind a gateway entry (e.g. fnOS desktop); external domain selectable in UI; auto-injected by the fnOS package |
 | `OPS_ALLOW_LOCAL_SOCKET` | `false` | Manage the host's Docker (also mount docker.sock) |
 | `ANALYTICS_SCRIPT_URL` / `ANALYTICS_WEBSITE_ID` | unset (off) | Your own analytics (e.g. Umami); both required |
 

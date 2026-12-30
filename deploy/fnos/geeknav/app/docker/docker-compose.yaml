@@ -1,0 +1,11 @@
+services:
+  geeknav:
+    image: ghcr.io/imkkacn/geek_nav:latest
+    container_name: geeknav
+    restart: unless-stopped
+    environment:
+      TZ: ${TRIM_SYS_TIMEZONE:-Asia/Shanghai}
+    ports:
+      - "${TRIM_SERVICE_PORT}:2027"
+    volumes:
+      - "${TRIM_PKGVAR}:/data"

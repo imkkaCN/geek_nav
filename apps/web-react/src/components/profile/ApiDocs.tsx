@@ -10,6 +10,9 @@ import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/common/CopyButton'
 import { Button } from '@/components/ui/button'
 import { translateText } from '@/lib/i18n'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { fetchDirectBaseUrl } from '@/lib/direct-base'
+import { appBase } from '@/lib/base-path'
 
 export const TOKEN_PLACEHOLDER = 'gk_你的令牌'
 
@@ -362,7 +365,12 @@ function CodeBlock({ label, code }: { label: string; code: string }) {
  * part=skill：下载 Skill + 一句话让 AI 自己装；part=all：全部（兼容旧用法）。
  */
 export default function ApiDocs({ part = 'all', onGoTokens }: { part?: 'docs' | 'skill' | 'all'; onGoTokens?: () => void }) {
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  const gatewayOrigin = typeof window !== 'undefined' ? window.location.origin : ''
+  const [directBase, setDirectBase] = useState<string | null>(null)
+  // 网关入口（如飞牛桌面）两地址可选：默认直连 NAS_IP:端口，外网域名为当前网关域名。
+  const [addrMode, setAddrMode] = useState<'direct' | 'public'>('direct')
+  useEffect(() => { void fetchDirectBaseUrl().then(setDirectBase) }, [])
+  const origin = directBase && addrMode === 'direct' ? directBase : gatewayOrigin
   const [tokenCount, setTokenCount] = useState<number | null>(null)
   useEffect(() => {
     if (part === 'docs') return
@@ -372,6 +380,21 @@ export default function ApiDocs({ part = 'all', onGoTokens }: { part?: 'docs' | 
   const [beforePh, afterPh] = instruction.split(TOKEN_PLACEHOLDER)
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-5">
+      {directBase && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs value={addrMode} onValueChange={(v) => setAddrMode(v as 'direct' | 'public')}>
+            <TabsList aria-label="连接地址" className="rounded-md">
+              <TabsTrigger value="direct" className="rounded-md px-4">直连地址（默认）</TabsTrigger>
+              <TabsTrigger value="public" className="rounded-md px-4">外网域名</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <span className="text-[12.5px] text-muted-foreground">
+            {addrMode === 'direct'
+              ? `命令走直连 ${directBase}，适合局域网内的机器。`
+              : `命令走外网域名 ${gatewayOrigin}，适合不在局域网的机器（需该域名能转发到本站）。`}
+          </span>
+        </div>
+      )}
       {part !== 'skill' && (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
           <p className="text-[14px] font-medium">复制后粘贴给 AI，再给它令牌，就能直接用。</p>
@@ -427,7 +450,7 @@ export default function ApiDocs({ part = 'all', onGoTokens }: { part?: 'docs' | 
                 <li>Windows PowerShell：<code className="font-mono break-all">$env:GEEKNAV_BASE_URL="{origin}"</code>、<code className="font-mono break-all">$env:GEEKNAV_TOKEN="你的令牌"</code>（长期生效用系统「环境变量」设置）</li>
               </ul>
               <Button variant="outline" size="lg" className="mt-auto" asChild>
-                <a href="/api/downloads/geeknav-skill.zip" download="geeknav-skill.zip">下载 Skill</a>
+                <a href={`${appBase()}/api/downloads/geeknav-skill.zip`} download="geeknav-skill.zip">下载 Skill</a>
               </Button>
             </div>
           </div>

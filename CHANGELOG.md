@@ -2,6 +2,21 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.6.2] - 2026-12-30
+
+### 新增
+- 飞牛 fnOS 原生版（非 Docker）：应用中心统一网关入口 + 直连 NAS_IP:端口双入口，安装向导可设置管理员邮箱/密码、访问端口与开放注册（默认关）；Agent/Skill 安装命令默认直连地址，可切换外网域名。
+- Docker 写操作与终端改管理员设置开关（管理后台 → 站点设置 → 运维功能，默认关，保存立即生效），不再需要改环境变量重启；旧环境变量仅作首次初始值。
+
+### 修复
+- 子路径部署（飞牛网关）路由、资源与 Service Worker 路径适配；iframe 嵌入安全头适配。
+- 文件夹视图单链接卡片去掉外边框。
+
+### English
+- Native fnOS package (no Docker): app-center gateway entry plus direct NAS_IP:port access, install wizard for admin account, port, and registration (off by default); Agent/Skill install commands default to the direct address with an external-domain option.
+- Docker write operations and terminal are now admin settings toggles (Admin → Site settings → Ops, off by default, effective immediately) instead of environment variables; legacy env vars only seed the initial value.
+- Fixed sub-path routing/assets/service-worker paths, iframe security headers, and the folder-view link card border.
+
 ## [0.6.1] - 2026-12-30
 
 ### 修复

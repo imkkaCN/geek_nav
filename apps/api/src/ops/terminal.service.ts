@@ -16,6 +16,7 @@ import { dockerEnabled, isMockMode, isWriteEnabled } from './docker-transport';
 import { requestTimeoutMs, shellQuote, sshConnect, sshExecOn } from './ssh';
 import { openDockerExec, probeDockerShell, terminalCmd, TERMINAL_ENV } from './docker-exec';
 import { AgentHubService } from './agent-hub.service';
+import { AuthConfigService } from '../auth/auth-config.service';
 
 /**
  * 容器终端 WebSocket 骨架（默认禁用，未真连生产验证）：
@@ -54,6 +55,7 @@ export class TerminalService implements OnModuleInit {
     private audit: AuditService,
     @Optional() private httpAdapterHost?: HttpAdapterHost,
     @Optional() private agentHub?: AgentHubService,
+    @Optional() private authConfig?: AuthConfigService,
   ) {}
 
   onModuleInit() {
@@ -87,14 +89,14 @@ export class TerminalService implements OnModuleInit {
     if (!containerId && server.connType !== 'agent') throw { status: 400, code: 'BAD_CONTAINER_ID' };
     if (!dockerEnabled(server)) throw { status: 403, code: 'DOCKER_DISABLED' };
     if (!(await this.features.getForUser(user.id)).terminal) throw { status: 403, code: 'FEATURE_DISABLED' };
-    if (this.cfg.get<string>('OPS_TERMINAL_ENABLED') !== 'true') throw { status: 403, code: 'TERMINAL_DISABLED' };
+    if (!(this.authConfig ? this.authConfig.opsTerminalEnabled : this.cfg.get<string>('OPS_TERMINAL_ENABLED') === 'true')) throw { status: 403, code: 'TERMINAL_DISABLED' };
     if (server.connType === 'agent') {
       // Agent 型：全局写开关以 env 为准（mock 不冒充）+ terminal 能力开关；
       // hub openTerminal 逐命令再查库校验，这里先给友好拒绝码
-      if (this.cfg.get<string>('OPS_WRITE_ENABLED') !== 'true') throw { status: 403, code: 'OPS_WRITE_DISABLED' };
+      if (!(this.authConfig ? this.authConfig.opsWriteEnabled : this.cfg.get<string>('OPS_WRITE_ENABLED') === 'true')) throw { status: 403, code: 'OPS_WRITE_DISABLED' };
       if (!(server as any).agentTerminal) throw { status: 403, code: 'AGENT_TERMINAL_DISABLED' };
       if (!this.agentHub) throw { status: 503, code: 'AGENT_NOT_CONFIGURED' };
-    } else if (!isWriteEnabled(this.cfg)) throw { status: 403, code: 'OPS_WRITE_DISABLED' };
+    } else if (!((this.authConfig ? this.authConfig.opsWriteEnabled : this.cfg.get<string>('OPS_WRITE_ENABLED') === 'true') || isMockMode(this.cfg))) throw { status: 403, code: 'OPS_WRITE_DISABLED' };
     return server;
   }
 

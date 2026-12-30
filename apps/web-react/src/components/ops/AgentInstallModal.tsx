@@ -25,8 +25,8 @@ export default function AgentInstallModal({ serverName, token, agentPublicUrl, a
   onClose: () => void
 }) {
   const [mode, setMode] = useState<'host' | 'container'>('host')
-  // 默认公网（外网机器可装）；内网仅管理员可选，普通用户只有公网，命令不含内网 IP。
-  const [net, setNet] = useState<'lan' | 'public'>('public')
+  // 两地址可选：有直连（内网）默认直连，外网域名供不在局域网的机器选。
+  const [net, setNet] = useState<'lan' | 'public'>(agentLanUrl ? 'lan' : 'public')
   const agentUrl = net === 'lan' && agentLanUrl ? agentLanUrl : agentPublicUrl
   const installBase = agentUrl ? agentUrl.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:') : agentInstallBaseUrl
   const configured = !!(agentUrl && installBase)
@@ -55,7 +55,7 @@ export default function AgentInstallModal({ serverName, token, agentPublicUrl, a
       {!configured ? (
         <Alert className="rounded-xl border-warn/55 bg-warn/[0.08] px-3.5 py-3">
           <AlertDescription className="text-[13.5px] text-foreground">
-            服务端未配置 Agent 直连地址（AGENT_PUBLIC_URL），配置并重启后重试。
+            服务端未配置 Agent 地址（直连或外网域名），配置并重启后重试。
           </AlertDescription>
         </Alert>
       ) : (
@@ -70,10 +70,17 @@ export default function AgentInstallModal({ serverName, token, agentPublicUrl, a
           {agentLanUrl && (
             <Tabs value={net} onValueChange={(v) => setNet(v as 'lan' | 'public')} className="mb-3">
               <TabsList aria-label="连接地址" className="rounded-md">
-                <TabsTrigger value="public" className="rounded-md px-4">公网</TabsTrigger>
-                <TabsTrigger value="lan" className="rounded-md px-4">内网</TabsTrigger>
+                <TabsTrigger value="lan" className="rounded-md px-4">直连地址（默认）</TabsTrigger>
+                {agentPublicUrl && <TabsTrigger value="public" className="rounded-md px-4">外网域名</TabsTrigger>}
               </TabsList>
             </Tabs>
+          )}
+          {agentLanUrl && (
+            <p className="mb-3 text-[12.5px] text-muted-foreground">
+              {net === 'lan'
+                ? '命令走直连地址，适合局域网内的机器。'
+                : '命令走外网域名，适合不在局域网的机器（需该域名能直连本站、不能走 CDN）。'}
+            </p>
           )}
           {/* 手动复制区常驻：只读文本框，点一下全选，Ctrl+C/⌘C 或长按复制 */}
           <Textarea readOnly spellCheck={false} aria-label="安装命令（点一下全选，手动复制）"

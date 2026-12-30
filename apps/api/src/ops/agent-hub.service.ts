@@ -12,6 +12,7 @@ import { sha256Hex } from '../common/crypto';
 import { apiError } from '../common/errors';
 import { publicAgentUrl } from '../common/agent-url';
 import { ServersService } from '../servers/servers.service';
+import { AuthConfigService } from '../auth/auth-config.service';
 import { AuditService } from './audit.service';
 import { MonitorService } from './monitor.service';
 import { MetricInput } from './metrics';
@@ -128,6 +129,7 @@ export class AgentHubService implements OnModuleInit {
     private monitor: MonitorService,
     private audit: AuditService,
     @Optional() private httpAdapterHost?: HttpAdapterHost,
+    @Optional() private authConfig?: AuthConfigService,
   ) {
     // token 轮换/删服务器即吊销在线连接（ServersService 回调，避免模块循环依赖）
     this.servers.onAgentTokenRotated = (serverId) => this.disconnect(serverId, 'token-rotated');
@@ -158,9 +160,9 @@ export class AgentHubService implements OnModuleInit {
     if (!u) return null;
     return u.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
   }
-  /** 全局开关（nav 服务端 env，默认关）：写操作 / 终端。 */
-  globalWriteEnabled(): boolean { return this.cfg.get<string>('OPS_WRITE_ENABLED') === 'true'; }
-  globalTerminalEnabled(): boolean { return this.cfg.get<string>('OPS_TERMINAL_ENABLED') === 'true'; }
+  /** 全局开关（管理员设置，默认关；env 仅首次初始值）：写操作 / 终端。 */
+  globalWriteEnabled(): boolean { return this.authConfig ? this.authConfig.opsWriteEnabled : this.cfg.get<string>('OPS_WRITE_ENABLED') === 'true'; }
+  globalTerminalEnabled(): boolean { return this.authConfig ? this.authConfig.opsTerminalEnabled : this.cfg.get<string>('OPS_TERMINAL_ENABLED') === 'true'; }
 
   isOnline(serverId: number): boolean {
     return this.conns.get(serverId)?.ws.readyState === WebSocket.OPEN;
@@ -440,10 +442,10 @@ export class AgentHubService implements OnModuleInit {
     }
     if ((capability === 'docker_write' || capability === 'terminal') && !this.globalWriteEnabled())
       return deny(HttpStatus.FORBIDDEN, 'OPS_WRITE_DISABLED',
-        '写操作已被 nav 服务端禁用（默认关闭，OPS_WRITE_ENABLED）：开启命令见 Docker 页横幅');
+        '写操作已被禁用（默认关闭）：管理员在「管理后台 → 站点设置 → 运维功能」开启');
     if (capability === 'terminal' && !this.globalTerminalEnabled())
       return deny(HttpStatus.FORBIDDEN, 'TERMINAL_DISABLED',
-        '终端已被 nav 服务端禁用（默认关闭，OPS_TERMINAL_ENABLED）：开启命令见 Docker 页横幅');
+        '终端已被禁用（默认关闭）：管理员在「管理后台 → 站点设置 → 运维功能」开启');
     const pre = preCheck?.();
     if (pre) return deny(HttpStatus.FORBIDDEN, pre.code, pre.message);
     if (!conn || conn.ws.readyState !== WebSocket.OPEN)
