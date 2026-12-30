@@ -1,0 +1,64 @@
+[
+  {
+    "stepTitle": "设置管理员",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "设置 GeekNav 管理员账号，安装后用这个邮箱和密码登录。只在首次安装时创建，之后可在个人中心修改密码。安装后除了飞牛桌面打开，也可在浏览器直连 http://NAS_IP:访问端口 使用（默认 http://NAS_IP:2027），Agent 也连这个端口。开放注册默认关闭，之后可在管理后台开启。"
+      },
+      {
+        "type": "text",
+        "field": "wizard_admin_email",
+        "label": "管理员邮箱",
+        "initValue": "",
+        "rules": [
+          {
+            "required": true,
+            "message": "请输入管理员邮箱"
+          },
+          {
+            "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+            "message": "邮箱格式不正确"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "field": "wizard_admin_password",
+        "label": "管理员密码",
+        "initValue": "",
+        "rules": [
+          {
+            "required": true,
+            "message": "请输入管理员密码"
+          },
+          {
+            "min": 8,
+            "message": "密码至少 8 位"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_port",
+        "label": "访问端口",
+        "initValue": "2027",
+        "rules": [
+          {
+            "required": true,
+            "message": "请输入访问端口"
+          },
+          {
+            "pattern": "^[0-9]{4,5}$",
+            "message": "端口为 1024-65535 的数字"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "field": "wizard_register_enabled",
+        "label": "开放注册"
+      }
+    ]
+  }
+]

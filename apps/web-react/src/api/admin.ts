@@ -14,7 +14,7 @@ export const adminApi = {
 export interface AuthConfigField { value: string; locked: boolean; set: boolean }
 export interface AuthConfigView {
   fields: Record<string, AuthConfigField>
-  enabled: { oidcEnabled: boolean; googleEnabled: boolean; githubEnabled: boolean; registerEnabled: boolean }
+  enabled: { oidcEnabled: boolean; googleEnabled: boolean; githubEnabled: boolean; registerEnabled: boolean; opsWriteEnabled: boolean; opsTerminalEnabled: boolean }
   configured: { oidc: boolean; google: boolean; github: boolean; mail: boolean }
   callbacks: { oidc: string; google: string; github: string }
 }

@@ -6,7 +6,7 @@ import { randomBytes } from 'crypto';
 import { Server, User } from '../entities';
 import { MasterKeyError, encryptSecret, sha256Hex } from '../common/crypto';
 import { notConfigured } from '../common/errors';
-import { publicAgentUrl } from '../common/agent-url';
+import { directBaseUrl, lanAgentUrl, publicAgentUrl } from '../common/agent-url';
 import { CreateServerDto, ReorderServersEntry, TestServerDto, UpdateServerDto } from './dto';
 import { createDockerTransport, usesDockerTcp } from '../ops/docker-transport';
 import { sshExec } from '../ops/ssh';
@@ -67,13 +67,20 @@ export class ServersService {
   agentPublicUrl(): string | null {
     return publicAgentUrl(this.cfg.get<string>('AGENT_PUBLIC_URL'));
   }
-  /** Agent 内网直连地址：AGENT_LAN_URL，仅管理员可见（公网域名在内网回环不通时用），普通用户永不下发。 */
+  /** Agent 内网直连地址：AGENT_LAN_URL / GEEKNAV_DIRECT_BASE_URL，仅管理员可见。 */
   agentLanUrl(user: User): string | null {
     if (user.role !== 'admin') return null;
-    const v = this.cfg.get<string>('AGENT_LAN_URL')?.trim();
-    return v ? v.replace(/\/+$/, '') : null;
+    return lanAgentUrl(this.cfg.get<string>('AGENT_LAN_URL'), this.cfg.get<string>('GEEKNAV_DIRECT_BASE_URL'));
   }
-  agentInstallBaseUrl(): string | null {
+  /** 已登录用户生成 AI/Skill 命令用的直连基址。仅部署方显式配置
+   *  GEEKNAV_DIRECT_BASE_URL（如飞牛包自动注入 NAS_IP:向导端口）时下发；
+   *  未配置返回 null，前端继续用当前域名，绝不猜内网地址。 */
+  directBaseUrl(): string | null {
+    return directBaseUrl(this.cfg.get<string>('GEEKNAV_DIRECT_BASE_URL'));
+  }
+  agentInstallBaseUrl(user?: User): string | null {
+    const lan = user ? this.agentLanUrl(user) : null;
+    if (lan) return lan.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
     const u = this.agentPublicUrl();
     return u ? u.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:') : null;
   }
@@ -295,7 +302,7 @@ export class ServersService {
       agentToken,
       agentPublicUrl: this.agentPublicUrl(),
       agentLanUrl: this.agentLanUrl(user),
-      agentInstallBaseUrl: this.agentInstallBaseUrl(),
+      agentInstallBaseUrl: this.agentInstallBaseUrl(user),
     };
   }
 }

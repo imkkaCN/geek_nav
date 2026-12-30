@@ -34,6 +34,8 @@ export const AUTH_CONFIG_FIELDS = [
   { key: 'mailFrom', env: 'MAIL_FROM' },
   { key: 'resendApiKey', env: 'RESEND_API_KEY', secret: true },
   { key: 'registerEnabled', bool: true },
+  { key: 'opsWriteEnabled', bool: true },
+  { key: 'opsTerminalEnabled', bool: true },
 ] as const;
 export type AuthConfigKey = (typeof AUTH_CONFIG_FIELDS)[number]['key'];
 const FIELD_MAP = new Map<string, (typeof AUTH_CONFIG_FIELDS)[number]>(
@@ -134,7 +136,18 @@ export class AuthConfigService implements OnModuleInit {
   get githubConfigured() {
     return this.githubEnabled && !!(this.get('githubClientId') && this.get('githubClientSecret'));
   }
-  get registerEnabled() { return this.boolValue('registerEnabled', true); }
+  get opsWriteEnabled() {
+    // OPS_WRITE_ENABLED 仅作首次初始值，后台保存后 DB 优先、不锁定；默认关
+    return this.boolValue('opsWriteEnabled', this.cfg.get<string>('OPS_WRITE_ENABLED') === 'true');
+  }
+  get opsTerminalEnabled() {
+    return this.boolValue('opsTerminalEnabled', this.cfg.get<string>('OPS_TERMINAL_ENABLED') === 'true');
+  }
+  get registerEnabled() {
+    // REGISTER_ENABLED 仅作首次初始值（如飞牛安装向导默认关），后台保存后 DB 优先、不锁定
+    const env = (this.cfg.get<string>('REGISTER_ENABLED') || '').trim();
+    return this.boolValue('registerEnabled', env ? env === '1' || env === 'true' : true);
+  }
 
   mailValues(overrides: Partial<MailValues> = {}): MailValues {
     const pick = (key: AuthConfigKey, override?: string) =>
@@ -203,6 +216,7 @@ export class AuthConfigService implements OnModuleInit {
       enabled: {
         oidcEnabled: this.oidcEnabled, googleEnabled: this.googleEnabled,
         githubEnabled: this.githubEnabled, registerEnabled: this.registerEnabled,
+        opsWriteEnabled: this.opsWriteEnabled, opsTerminalEnabled: this.opsTerminalEnabled,
       },
       configured: {
         oidc: this.oidcConfigured, google: this.googleConfigured,

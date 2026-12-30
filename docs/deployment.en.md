@@ -4,6 +4,16 @@
 
 Prerequisites: Docker + Docker Compose and a free port (default `2027`). Zero configuration by default: SQLite + built-in Redis, no environment variables required; the admin is auto-generated (`admin@example.com` + random password) and printed to the log. Data lives in the `geeknav-data` volume at `/data`.
 
+## Which package (Docker / fpk / spk / ipk)
+
+| Package | For | Status |
+|---|---|---|
+| Docker image (amd64 + arm64) | Any Docker host/NAS, including arm64 | ✅ Released; this document |
+| fpk (native fnOS, x86_64) | fnOS app center, gateway + direct entry, install wizard | ✅ Packaged, see `deploy/fnos-native/` |
+| spk (Synology) / ipk (OpenWrt) | — | 🚧 Not provided; use Docker on Synology |
+
+See [deploy/README.md](../deploy/README.md).
+
 ## Docker Compose (recommended)
 
 Save this as `compose.yml` — copy, paste, run:
@@ -75,6 +85,7 @@ Only for deployment-level concerns. Put them in compose `environment:` or a `.en
 | `MASTER_KEY` | auto-generated in `/data/.master-key` | Encryption master key; keep it safe, rotating breaks stored secrets |
 | `COOKIE_SECURE` / `TRUST_PROXY` | `false` / unset | Behind HTTPS reverse proxy/CDN set `true` / `1` |
 | `AGENT_PUBLIC_URL` | unset | Agent direct-connect URL `ws(s)://direct-domain:port`, must bypass CDN; LAN URL via `AGENT_LAN_URL` (admin only) |
+| `GEEKNAV_DIRECT_BASE_URL` | unset | Direct base URL `http://NAS_IP:port` used by default in Agent/Skill commands behind a gateway entry (e.g. fnOS desktop); external domain selectable in UI; auto-injected by the fnOS package |
 | `OPS_ALLOW_LOCAL_SOCKET` | `false` | Manage the host's Docker (also mount docker.sock) |
 | `ANALYTICS_SCRIPT_URL` / `ANALYTICS_WEBSITE_ID` | unset (off) | Your own analytics (e.g. Umami); both required |
 

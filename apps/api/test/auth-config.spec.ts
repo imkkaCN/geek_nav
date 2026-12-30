@@ -116,4 +116,17 @@ describe('开放注册开关', () => {
       { email: 'b@test.dev', password: 'password1', confirmPassword: 'password1' }, null, '1.1.1.1');
     expect(r.user.email).toBe('b@test.dev');
   });
+
+  it('运维写/终端开关默认关，env 仅初始值，后台保存后 DB 优先', async () => {
+    const a = setup(); await a.svc.ensureLoaded();
+    expect(a.svc.opsWriteEnabled).toBe(false);
+    expect(a.svc.opsTerminalEnabled).toBe(false);
+    await a.svc.save({ opsWriteEnabled: true, opsTerminalEnabled: true });
+    expect(a.svc.opsWriteEnabled).toBe(true);
+    expect((await a.svc.adminView('https://nav.example.com')).enabled.opsTerminalEnabled).toBe(true);
+    const b = setup({ OPS_WRITE_ENABLED: 'true' }); await b.svc.ensureLoaded();
+    expect(b.svc.opsWriteEnabled).toBe(true);
+    await b.svc.save({ opsWriteEnabled: false });
+    expect(b.svc.opsWriteEnabled).toBe(false);
+  });
 });

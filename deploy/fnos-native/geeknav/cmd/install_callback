@@ -1,0 +1,37 @@
+#!/bin/bash
+# 安装向导：wizard/install 的值以同名环境变量传入（官方用户向导文档）。
+# 管理员邮箱/密码存 TRIM_PKGVAR 临时文件（600），cmd/main 首启建号后删除；
+# 访问端口存 TRIM_PKGVAR/.port 长期保留，cmd/main 每次启动读取（默认 2027）。
+# 不写日志、不回显密码。无向导值时（如 CLI 未传 --env）放行，后端自动生成管理员、端口默认 2027。
+set -u
+umask 077
+email="${wizard_admin_email:-}"
+password="${wizard_admin_password:-}"
+port="${wizard_port:-}"
+register="${wizard_register_enabled:-}"
+fail() { echo "$1" > "${TRIM_TEMP_LOGFILE:-/dev/null}"; exit 1; }
+DATA_DIR="${TRIM_PKGVAR:-}"
+if [ -n "$port" ]; then
+  case "$port" in *[!0-9]*) fail "访问端口必须是数字（1024-65535）。";; esac
+  [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || fail "访问端口需在 1024-65535 之间。"
+  [ -n "$DATA_DIR" ] || fail "找不到应用数据目录，无法保存访问端口。"
+  mkdir -p "$DATA_DIR" || fail "无法创建应用数据目录。"
+  printf '%s' "$port" > "$DATA_DIR/.port" && chmod 600 "$DATA_DIR/.port" || fail "无法保存访问端口。"
+fi
+if [ -n "$register" ]; then
+  [ -n "$DATA_DIR" ] || fail "找不到应用数据目录，无法保存注册开关。"
+  mkdir -p "$DATA_DIR" || fail "无法创建应用数据目录。"
+  case "$register" in true|1|yes|on|True|TRUE) _r=1;; *) _r=0;; esac
+  printf '%s' "$_r" > "$DATA_DIR/.register-enabled" && chmod 600 "$DATA_DIR/.register-enabled" || fail "无法保存注册开关。"
+fi
+[ -z "$email" ] && [ -z "$password" ] && exit 0
+printf '%s' "$email" | grep -Eq '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' \
+  || fail "管理员邮箱格式不正确，请重新安装并填写有效邮箱。"
+[ "${#password}" -ge 8 ] || fail "管理员密码至少 8 位，请重新安装并设置。"
+[ -n "$DATA_DIR" ] || fail "找不到应用数据目录，无法保存管理员账号。"
+mkdir -p "$DATA_DIR" || fail "无法创建应用数据目录。"
+printf '%s' "$email" > "$DATA_DIR/.admin-email" && chmod 600 "$DATA_DIR/.admin-email" \
+  || fail "无法保存管理员邮箱。"
+printf '%s' "$password" > "$DATA_DIR/.admin-password" && chmod 600 "$DATA_DIR/.admin-password" \
+  || fail "无法保存管理员密码。"
+exit 0

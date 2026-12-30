@@ -18,7 +18,7 @@ import { Card } from '@/components/ui/card'
 import { Spinner as UiSpinner } from '@/components/ui/spinner'
 import { Hint } from '@/components/common/hint'
 import { CopyButton } from '@/components/common/CopyButton'
-import { OPS_ENABLE_COMMAND } from '@/api/ops'
+import { Link } from 'react-router'
 import type { PageView } from '@/stores/settings'
 import { cn } from '@/lib/utils'
 
@@ -104,25 +104,13 @@ export function Spinner() {
   return <UiSpinner aria-hidden className="size-3.5" />
 }
 
-/** 写操作/终端被服务端禁用时的开启提示：整段命令 + 一键复制（对齐 Vue OpsEnableHint） */
+/** 写操作/终端禁用提示：管理员去站点设置开启（不再改 env/重启） */
 export function OpsEnableHint() {
   return (
-    <div className="mt-1">
-      <p>
-        开启方法：在 GeekNav 部署机上整段粘贴执行下面这条命令（目录按实际部署路径）——
-        它会把 <code>OPS_WRITE_ENABLED=true</code> 与 <code>OPS_TERMINAL_ENABLED=true</code>
-        写进部署目录 <code>.env</code> 并重启容器，执行完刷新本页即可：
-      </p>
-      <div className="mt-2 flex flex-col items-start gap-2.5 sm:flex-row">
-        <pre className="w-full min-w-0 flex-1 overflow-wrap-anywhere rounded-[10px] border border-border bg-[#0a0b0e] px-3 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-[#d6d6de] select-text [overflow-wrap:anywhere]">
-          {OPS_ENABLE_COMMAND}
-        </pre>
-        <Hint label="复制开启命令">
-          <CopyButton size="sm" variant="outline" text={OPS_ENABLE_COMMAND} label="复制命令"
-            fallbackTitle="手动复制开启命令" className="min-h-11 w-full shrink-0 sm:w-auto" />
-        </Hint>
-      </div>
-    </div>
+    <p className="mt-1">
+      默认关闭。管理员在「管理后台 → 站点设置 → 运维功能」打开写操作/终端开关即可，保存后立即生效。
+      {' '}<Link to="/profile#admin-site" className="font-medium text-foreground underline underline-offset-4">去管理员设置</Link>
+    </p>
   )
 }
 
