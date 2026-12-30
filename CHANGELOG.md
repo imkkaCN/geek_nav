@@ -2,6 +2,20 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.6.3] - 2026-12-30
+
+### 修复
+- 宽松/紧凑布局单链接卡片去掉外边框，与文件夹卡一致（无填充、无阴影、无玻璃折射，悬停也不出框）。
+
+### 新增
+- Docker 镜像多架构构建真正落地：dev 与 release 镜像同时构建 linux/amd64 + linux/arm64，arm64 设备拉同一 tag 自动匹配。
+- 飞牛 fnOS 应用介绍最终版：个人工作台综合面板开头、功能详细分段，开源仓库与在线演示链接可点击，含交流群。
+
+### English
+- Fixed the border on single link cards in Relaxed/Compact layouts to match folder cards (no fill, shadow, or glass refraction, including on hover).
+- Multi-arch Docker images now actually build for linux/amd64 + linux/arm64 in both dev and release workflows.
+- Final fnOS store description with clickable repository/demo links.
+
 ## [0.6.2] - 2026-12-30
 
 ### 新增
