@@ -40,6 +40,7 @@ import {
 export const CHECKER_INTERVAL_MS = 30_000;
 export const OFFLINE_ALERT_AFTER_SEC = 300; // 离线超过 5 分钟告警（alert_configs 只开关，无阈值列）
 const CHECK_TIMEOUT_MS = 10_000;
+export const SSL_CERT_CHECK_INTERVAL_MS = 24 * 3600_000; // 证书到期日一天读一次，可用性检查仍按服务间隔
 
 const timeOf = (v: Date | string | null | undefined): number => {
   if (!v) return 0;
@@ -138,7 +139,8 @@ interface AlertValues {
 }
 /** 告警类别：server=服务器离线/阈值，service=服务 down/SSL 到期。 */
 export type AlertScope = 'server' | 'service';
-interface CheckResult { status: 'up' | 'down'; latencyMs: number | null; message: string; sslExpiresAt?: Date | null }
+interface CheckResult { status: 'up' | 'down'; latencyMs: number | null; message: string; sslExpiresAt?: Date | null; sslCheckedAt?: Date | null; sslCheckedTarget?: string | null }
+type SslCachePatch = Pick<CheckResult, 'sslExpiresAt' | 'sslCheckedAt' | 'sslCheckedTarget'>;
 
 @Injectable()
 export class NezhaService implements OnModuleInit, OnModuleDestroy {
@@ -253,7 +255,7 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
       if (downAlert && s.lastStatus === 'down')
         await this.alertOnce(`service:${s.id}:down`, s.userId, 'service', `服务不可用：${s.name}`,
           `${s.type} ${s.target}${s.port ? `:${s.port}` : ''}\n${s.lastMessage ?? ''}`.trim(), binding);
-      if (s.type === 'ssl' && s.sslExpiresAt && sslDays > 0) {
+      if ((s.type === 'ssl' || s.type === 'http') && s.sslExpiresAt && sslDays > 0) {
         const days = sslDaysLeft(s.sslExpiresAt, now);
         if (days <= sslDays) {
           const expiry = new Date(s.sslExpiresAt).toISOString().slice(0, 10);
@@ -371,6 +373,11 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
 
   /** 带 SSRF 校验的 fetch：逐跳校验重定向目标（防 302 跳元数据地址），统一超时。 */
   private async fetchGuarded(rawUrl: string, init: any = {}, timeoutMs = CHECK_TIMEOUT_MS): Promise<Response> {
+    return (await this.fetchGuardedFinal(rawUrl, init, timeoutMs)).res;
+  }
+
+  /** 同 fetchGuarded，另回重定向后的最终 URL（http 跳 https 时读最终站点的证书）。 */
+  private async fetchGuardedFinal(rawUrl: string, init: any = {}, timeoutMs = CHECK_TIMEOUT_MS): Promise<{ res: Response; url: string }> {
     let url = rawUrl;
     let method = (init.method ?? 'GET') as string;
     let body = init.body;
@@ -387,7 +394,7 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
         await res.body?.cancel().catch(() => {});
         continue;
       }
-      return res;
+      return { res, url };
     }
     throw new Error('重定向次数过多');
   }
@@ -424,7 +431,8 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
       userId: user.id, name: dto.name.trim(), iconUrl: dto.iconUrl?.trim() || null, type: dto.type, target: dto.target.trim(),
       port: dto.port ?? null, intervalSec: dto.intervalSec ?? 60, enabled: dto.enabled ?? true,
       isPublic: dto.isPublic ?? false, groupName: dto.groupName?.trim() || null, sortOrder: dto.sortOrder ?? 0,
-      lastStatus: 'unknown', lastLatencyMs: null, lastMessage: null, lastCheckedAt: null, sslExpiresAt: null,
+      lastStatus: 'unknown', lastLatencyMs: null, lastMessage: null, lastCheckedAt: null,
+      sslExpiresAt: null, sslCheckedAt: null, sslCheckedTarget: null,
     }));
     return publicService(row);
   }
@@ -435,6 +443,10 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
     const port = dto.port !== undefined ? dto.port : row.port;
     this.validateServiceTarget(type, target, port);
     if (dto.name !== undefined) row.name = dto.name.trim();
+    // 目标变了旧证书到期日即失效，清掉等下次检查重读，避免卡片显示上个站点的剩余天数
+    if (type !== row.type || target.trim() !== row.target || (port ?? null) !== (row.port ?? null)) {
+      row.sslExpiresAt = null; row.sslCheckedAt = null; row.sslCheckedTarget = null;
+    }
     row.type = type; row.target = target.trim(); row.port = port ?? null;
     if (dto.intervalSec !== undefined) row.intervalSec = dto.intervalSec;
     if (dto.enabled !== undefined) row.enabled = dto.enabled;
@@ -526,45 +538,85 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
     row.lastMessage = truncate(r.message, 512);
     row.lastCheckedAt = new Date();
     if (r.sslExpiresAt !== undefined) row.sslExpiresAt = r.sslExpiresAt;
+    if (r.sslCheckedAt !== undefined) row.sslCheckedAt = r.sslCheckedAt;
+    if (r.sslCheckedTarget !== undefined) row.sslCheckedTarget = r.sslCheckedTarget;
     row.recentChecks = JSON.stringify([...parseRecentChecks(row.recentChecks),
       { ts: row.lastCheckedAt.toISOString(), status: r.status, latencyMs: r.latencyMs }].slice(-30));
     row.hourlyChecks = mergeHourlyCheck(row.hourlyChecks, row.lastCheckedAt, r.status, r.latencyMs);
     return this.services.save(row);
   }
 
+  /** 证书缓存是否仍在 24 小时内（只节流读证书，不影响可用性检查频率）。 */
+  private sslCacheFresh(row: ServiceMonitor, now = Date.now()): boolean {
+    const checkedAt = timeOf(row.sslCheckedAt);
+    const age = now - checkedAt;
+    return checkedAt > 0 && age >= 0 && age < SSL_CERT_CHECK_INTERVAL_MS;
+  }
+
+  /** 24 小时内跳过读证书；最终目标变了则清掉旧目标到期日，避免误显。 */
+  private sslCacheSkipPatch(row: ServiceMonitor, target: string): SslCachePatch {
+    return row.sslCheckedTarget === target ? {} : { sslExpiresAt: null, sslCheckedTarget: target };
+  }
+
+  /**
+   * 同一服务证书到期日最多一天读一次：命中缓存直接用落库的 sslExpiresAt；
+   * 到期才读，并记录尝试时间/目标（失败也记，避免每次可用性检查都重试读证书）。
+   */
+  private async certExpiryDaily(row: ServiceMonitor, host: string, port: number): Promise<SslCachePatch> {
+    const target = `${host.toLowerCase()}:${port}`;
+    if (this.sslCacheFresh(row)) return this.sslCacheSkipPatch(row, target);
+    const expiresAt = await this.certExpiry(host, port).catch(() => null);
+    return {
+      ...(expiresAt ? { sslExpiresAt: expiresAt }
+        : row.sslCheckedTarget !== target ? { sslExpiresAt: null } : {}),
+      sslCheckedAt: new Date(), sslCheckedTarget: target,
+    };
+  }
+
   private async checkHttp(row: ServiceMonitor): Promise<CheckResult> {
     const url = this.normalizeHttpTarget(row.target);
     const started = Date.now();
-    // https 顺带读证书到期（与请求并行、失败不影响可用性判定），状态页显示剩余天数
-    let certPromise: Promise<Date | null> = Promise.resolve(null);
+    let initialHttps: { host: string; port: number } | null = null;
     try {
       const u = new URL(url);
       if (u.protocol === 'https:' && !isBlockedHost(u.hostname))
-        certPromise = this.certExpiry(u.hostname, Number(u.port) || 443).catch(() => null);
+        initialHttps = { host: u.hostname, port: Number(u.port) || 443 };
     } catch { /* URL 不合法时 fetchGuarded 会报 */ }
     try {
-      const res = await this.fetchGuarded(url, { method: 'GET', headers: { 'User-Agent': 'geeknav-monitor/1.0' } });
+      const { res, url: finalUrl } = await this.fetchGuardedFinal(url, { method: 'GET', headers: { 'User-Agent': 'geeknav-monitor/1.0' } });
       await res.body?.cancel().catch(() => {});
       const latencyMs = Date.now() - started;
-      const sslExpiresAt = await certPromise;
+      // 可用性每次都查；证书只在最终 https 目标上按天读（裸域名 301 跳 https 读最终站点）。
+      // 不再与请求并行预读初始证书，避免重定向换域名时同一服务一天读两次。
+      let sslPatch: SslCachePatch = { sslExpiresAt: null }; // 最终是 http：无证书，清旧到期日防误显
+      try {
+        const f = new URL(finalUrl);
+        if (f.protocol === 'https:' && !isBlockedHost(f.hostname))
+          sslPatch = await this.certExpiryDaily(row, f.hostname, Number(f.port) || 443);
+      } catch { /* finalUrl 必合法，忽略 */ }
       // 2xx/3xx 视为可用；4xx/5xx 判 down 并把状态码写进 message 供排查
-      return { status: res.status < 400 ? 'up' : 'down', latencyMs, message: `HTTP ${res.status}`,
-        ...(sslExpiresAt ? { sslExpiresAt } : {}) };
+      return { status: res.status < 400 ? 'up' : 'down', latencyMs, message: `HTTP ${res.status}`, ...sslPatch };
     } catch (e: any) {
-      const sslExpiresAt = await certPromise;
+      // 请求失败也按天补读初始 https 证书（失败不影响可用性判定）
+      const sslPatch = initialHttps
+        ? await this.certExpiryDaily(row, initialHttps.host, initialHttps.port) : {};
       return { status: 'down', latencyMs: Date.now() - started,
-        message: `请求失败：${truncate(String(e?.cause?.code ?? e?.message ?? e), 200)}`,
-        ...(sslExpiresAt ? { sslExpiresAt } : {}) };
+        message: `请求失败：${truncate(String(e?.cause?.code ?? e?.message ?? e), 200)}`, ...sslPatch };
     }
   }
 
-  /** 读 TLS 证书到期时间（rejectUnauthorized:false 只为读日期，不传凭据）。 */
+  /** TLS 连接（rejectUnauthorized:false 只为读日期/判连通，不传凭据）；抽出便于单测注入。 */
+  private tlsSocket(host: string, port: number): tls.TLSSocket {
+    return tls.connect({
+      host, port, servername: net.isIP(host) ? undefined : host,
+      rejectUnauthorized: false, timeout: CHECK_TIMEOUT_MS,
+    });
+  }
+
+  /** 读 TLS 证书到期时间。 */
   private certExpiry(host: string, port: number): Promise<Date | null> {
     return new Promise((resolve) => {
-      const socket = tls.connect({
-        host, port, servername: net.isIP(host) ? undefined : host,
-        rejectUnauthorized: false, timeout: CHECK_TIMEOUT_MS,
-      });
+      const socket = this.tlsSocket(host, port);
       const done = (v: Date | null) => { socket.destroy(); resolve(v); };
       socket.once('secureConnect', () => {
         const validTo = socket.getPeerCertificate()?.valid_to;
@@ -620,26 +672,40 @@ export class NezhaService implements OnModuleInit, OnModuleDestroy {
     const port = row.port ?? embedded ?? 443;
     if (isBlockedHost(host)) return Promise.resolve({ status: 'down', latencyMs: null, message: '目标被拦截（云元数据地址）' });
     const started = Date.now();
+    const target = `${host.toLowerCase()}:${port}`;
+    const fresh = this.sslCacheFresh(row);
     return new Promise((resolve) => {
-      // rejectUnauthorized:false 只为读证书到期日（自签/过期也要能报天数），不传任何凭据
-      const socket = tls.connect({
-        host, port, servername: net.isIP(host) ? undefined : host,
-        rejectUnauthorized: false, timeout: CHECK_TIMEOUT_MS,
-      });
+      // TLS 连通性每次都查；证书到期日 24 小时内用缓存，不重复解析/更新。
+      const socket = this.tlsSocket(host, port);
       const done = (r: CheckResult) => { socket.destroy(); resolve(r); };
+      const failPatch = (): SslCachePatch => fresh
+        ? this.sslCacheSkipPatch(row, target)
+        : {
+            sslCheckedAt: new Date(), sslCheckedTarget: target,
+            ...(row.sslCheckedTarget !== target ? { sslExpiresAt: null } : {}),
+          };
       socket.once('secureConnect', () => {
-        const cert = socket.getPeerCertificate();
-        const expiresAt = cert?.valid_to ? new Date(cert.valid_to) : null;
-        if (!expiresAt || Number.isNaN(expiresAt.getTime()))
-          return done({ status: 'down', latencyMs: Date.now() - started, message: '未取到证书到期时间', sslExpiresAt: null });
+        let expiresAt: Date | null;
+        let sslPatch: SslCachePatch;
+        if (fresh) {
+          expiresAt = row.sslCheckedTarget === target ? row.sslExpiresAt : null;
+          sslPatch = this.sslCacheSkipPatch(row, target);
+        } else {
+          const validTo = socket.getPeerCertificate()?.valid_to;
+          const parsed = validTo ? new Date(validTo) : null;
+          expiresAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+          sslPatch = { sslExpiresAt: expiresAt, sslCheckedAt: new Date(), sslCheckedTarget: target };
+        }
+        if (!expiresAt)
+          return done({ status: 'down', latencyMs: Date.now() - started, message: '未取到证书到期时间', ...sslPatch });
         const days = sslDaysLeft(expiresAt);
         done({
-          status: days >= 0 ? 'up' : 'down', latencyMs: Date.now() - started, sslExpiresAt: expiresAt,
+          status: days >= 0 ? 'up' : 'down', latencyMs: Date.now() - started, ...sslPatch,
           message: days >= 0 ? `证书剩余 ${days} 天（到期 ${expiresAt.toISOString().slice(0, 10)}）` : `证书已过期 ${-days} 天`,
         });
       });
-      socket.once('timeout', () => done({ status: 'down', latencyMs: Date.now() - started, message: `SSL ${host}:${port} 连接超时` }));
-      socket.once('error', (e: any) => done({ status: 'down', latencyMs: Date.now() - started, message: `SSL 连接失败：${e?.code ?? e?.message ?? '未知错误'}` }));
+      socket.once('timeout', () => done({ status: 'down', latencyMs: Date.now() - started, message: `SSL ${host}:${port} 连接超时`, ...failPatch() }));
+      socket.once('error', (e: any) => done({ status: 'down', latencyMs: Date.now() - started, message: `SSL 连接失败：${e?.code ?? e?.message ?? '未知错误'}`, ...failPatch() }));
     });
   }
 

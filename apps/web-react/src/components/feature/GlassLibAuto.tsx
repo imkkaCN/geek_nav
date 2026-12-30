@@ -93,11 +93,11 @@ export default function GlassLibAuto() {
       // 滚动面（弹框/下拉/设置）：层高跟内容走，滚到底也有折射；
       // 非弹层不跟（分段控件 scrollHeight 被按钮热区撑高，会错位）
       const { el, host } = entry
-      // 弹框内容只略超高时不延伸（延伸会让库层居中偏移出双边），真长内容才跟高
-      const slack = el.matches("[data-slot='dialog-content'],[data-slot='alert-dialog-content']") ? 48 : 4
-      const scrollable = el.matches(OVERLAY_SELECTOR) && el.scrollHeight > el.clientHeight + slack
-      // 折射层 inset:-1px 与边框盒外沿对齐（单层框），跟高时补上下各 1px
-      host.style.height = scrollable ? `${el.scrollHeight + 2}px` : ''
+      // 折射层 inset:0 与弹层外沿对齐（库版弹层已去 1px 边框，见 index.css
+      // 多余滚动条修复），跟高时高度恰为 scrollHeight，不再多撑 1px 冒滚动条；
+      // 1px 容差防亚像素取整误判可滚
+      const scrollable = el.matches(OVERLAY_SELECTOR) && el.scrollHeight > el.clientHeight + 1
+      host.style.height = scrollable ? `${el.scrollHeight}px` : ''
       host.style.bottom = scrollable ? 'auto' : ''
     }
 

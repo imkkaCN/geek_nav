@@ -78,10 +78,9 @@ export default function BackupPanel({ embedded = false }: { embedded?: boolean }
     <section className={embedded ? "flex flex-col items-start gap-[9px]" : "nav-card-surface flex flex-col items-start gap-[9px] p-4"}>
       {!embedded && <h2 className="text-[17px] font-semibold">导入 / 导出</h2>}
       <p className="text-[13.5px] leading-[1.7] text-muted-foreground">
-        导出自己的私有导航（分组/链接/文件夹）、提示词/Skill/知识库/待办与服务器配置为 JSON 备份。
-        <strong className="text-foreground">服务器凭据（密码/私钥/TLS 证书/agent token）不会导出</strong>，
-        导入后需重新填写；公共内容不导出。
-        导入一律建为私有，同名分组复用、同组同链接与同名服务器自动跳过。
+        备份你的私有导航、提示词/Skill/知识库/待办和服务器配置。
+        <strong className="text-foreground">服务器凭据不会导出</strong>
+        ，导入后需重新填写。导入均为私有，重复项自动跳过。
       </p>
       <div className="flex flex-wrap gap-2.5">
         <Button disabled={busy} onClick={exportBackup}>
@@ -105,7 +104,7 @@ export default function BackupPanel({ embedded = false }: { embedded?: boolean }
         </Label>
       </div>
       <p className="text-[13.5px] leading-[1.7] text-muted-foreground">
-        浏览器书签管理器导出 HTML 后选择文件：顶层文件夹转为分组、子文件夹转为文件夹，全部私有，同链接跳过。localhost、内网 IP 等地址照样导入，不校验能否访问；批量导入并显示进度。
+        书签 HTML：顶层文件夹→分组，子文件夹→文件夹，全部私有、重复跳过，内网地址照样导入。
       </p>
       {progress && <ImportProgressBar progress={progress} />}
       {result && (

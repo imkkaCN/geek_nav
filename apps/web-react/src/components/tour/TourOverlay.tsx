@@ -30,7 +30,7 @@ const STEPS: Step[] = [
   { route: '/docker', target: 'docker', title: 'Docker', body: '容器和 Compose 栈一屏看完：启动、停止、重启、详情、日志、终端都在卡片上。' },
   { route: '/monitor', target: 'monitor', title: '监控与告警', body: '服务器 CPU、内存、磁盘、网络实时刷新；服务监控盯 HTTP/TCP/SSL，异常会告警。' },
   { route: '/prompts', target: 'content', title: '提示词', body: '常用 AI 提示词收藏在这里，分类筛选、一键复制，公共的也能隐藏。' },
-  { route: '/skills', target: 'content', title: 'Skill', body: 'Muse 技能清单与来源，可从 GitHub 导入、检查更新、整包管理文件。' },
+  { route: '/skills', target: 'content', title: 'Skill', body: '技能清单与来源，可从 GitHub 导入、检查更新、整包管理文件。' },
   { route: '/notes', target: 'notes', title: '知识库', body: '分类、标签加 Markdown 条目，运维手册和故障记录都沉淀在这里。' },
   { route: '/todos', target: 'content', title: '待办', body: '待办事项带优先级和截止时间，点卡片展开备注，勾选完成。' },
   { route: '/', target: 'ai', title: 'AI 接入', body: '生成令牌后把文档发给 AI，它能帮你整理书签、待办和文档；纯聊天 AI 用粘贴导入，写前自动快照可回滚。' },
@@ -347,7 +347,7 @@ export default function TourOverlay() {
       {/* 跨页过渡层：盖住切路由与数据加载，稳定后淡出 */}
       <div aria-hidden className="tour-cover" style={{ opacity: cover ? 1 : 0 }} />
       <div aria-hidden={!demoActive || cover}
-        className="absolute top-[calc(62px+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 rounded-md border border-border bg-background/90 px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap shadow-lg backdrop-blur transition-opacity duration-300"
+        className="tour-demo-badge absolute top-[calc(62px+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 rounded-md border border-border bg-background/90 px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap shadow-lg backdrop-blur transition-opacity duration-300"
         style={{ opacity: demoActive && !cover ? 1 : 0 }}>
         演示数据 · 登录后换成你自己的
       </div>

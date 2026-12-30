@@ -209,6 +209,15 @@ export class ContentService {
       // 公共 owner 置空；转私有归当前管理员本人，避免无主私有行
       row.ownerId = dto.visibility === 'public' ? null : user.id;
     }
+    if (kind === 'todo') {
+      // 改了截止时间/提醒提前量才重置已发标记（只改标题等不重发）；完成状态不影响
+      const f = this.fields(dto);
+      const dueChanged = 'dueAt' in f
+        && (f.dueAt?.getTime() ?? null) !== (row.dueAt ? new Date(row.dueAt).getTime() : null);
+      const remindChanged = 'remindBeforeMin' in f
+        && (f.remindBeforeMin ?? null) !== (row.remindBeforeMin ?? null);
+      if (dueChanged || remindChanged) row.remindedAt = null;
+    }
     Object.assign(row, this.fields(dto));
     const saved = await this.repo(kind).save(row);
     if (kind === 'skill' && Array.isArray(dto.files)) {
@@ -489,6 +498,14 @@ export class ContentService {
       const exist = key ? byKey.get(key) : undefined;
       let row: any;
       if (exist) {
+        if (kind === 'todo') {
+          const f = this.fields(e);
+          const dueChanged = 'dueAt' in f
+            && (f.dueAt?.getTime() ?? null) !== (exist.dueAt ? new Date(exist.dueAt).getTime() : null);
+          const remindChanged = 'remindBeforeMin' in f
+            && (f.remindBeforeMin ?? null) !== (exist.remindBeforeMin ?? null);
+          if (dueChanged || remindChanged) exist.remindedAt = null;
+        }
         Object.assign(exist, this.fields(e));
         row = await repo.save(exist);
         updated++; ids.push(row.id);

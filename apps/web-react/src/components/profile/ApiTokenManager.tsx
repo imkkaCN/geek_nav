@@ -2,7 +2,7 @@
 // API token 管理：五类个人内容（知识库/书签/提示词/Skill/待办）读写勾选，默认全选；
 // 服务器相关永远不在选项里。明文创建时只显示一次，库里只有哈希。
 import { useCallback, useEffect, useId, useState } from 'react'
-import { KeyRound, Plus, Trash2 } from 'lucide-react'
+import { KeyRound, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { apiTokensApi } from '@/api/content'
 import type { ApiTokenDto } from '@/api/types'
 import { errMsg } from '@/utils/permissions'
@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ConfirmDialog, OpsDialog, Spinner } from '@/components/ops/shared'
 import ApiDocs, { API_RESOURCE_LABELS, buildAiInstruction, buildSkillInstallInstruction } from '@/components/profile/ApiDocs'
 
@@ -194,11 +193,10 @@ export default function ApiTokenManager({ hideDocs = false }: { hideDocs?: boole
             </>
           )}>
           <div className="flex flex-col gap-3">
-            <Alert className="border-border bg-surface-2 px-3.5 py-2.5">
-              <AlertDescription className="text-[13.5px]">
-                明文只显示这一次，记得保存。
-              </AlertDescription>
-            </Alert>
+            <p className="flex items-center justify-center gap-1.5 text-center text-[13.5px] font-medium text-amber-500">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
+              明文只显示这一次，记得保存。
+            </p>
             <code className="block rounded-md border border-border bg-surface-2 px-3.5 py-2.5 font-mono text-[13px] break-all">
               {created.token}
             </code>

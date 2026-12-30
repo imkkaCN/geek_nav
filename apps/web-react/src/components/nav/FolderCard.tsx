@@ -31,6 +31,10 @@ export interface FolderCardProps {
   /** 文件夹视图内新建子文件夹 / 在当前文件夹添加链接（编辑模式） */
   onAddSubfolder?: (folder: NavItem, group?: NavGroup) => void
   onAddLink?: (folder: NavItem, group?: NavGroup) => void
+  /** 挂载即打开弹框并定位到该子文件夹路径（搜索结果打开文件夹用）；undefined 不自动开 */
+  autoOpenPathIds?: string[]
+  /** 弹框关闭后回调（搜索侧卸载临时挂载的 FolderCard） */
+  onDialogClose?: () => void
 }
 
 const badgeBtn = 'size-[22px] bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3'
@@ -39,10 +43,10 @@ export default function FolderCard({
   item, group, editMode = false, manageable = false, dragState = '',
   manageableChildIds = new Set(),
   onEdit, onRemove, onHide, onEditChild, onRemoveChild, onHideChild, onEjectChild,
-  onAddSubfolder, onAddLink,
+  onAddSubfolder, onAddLink, autoOpenPathIds, onDialogClose,
 }: FolderCardProps) {
   const layout = useSettingsStore((s) => s.homeView === 'compact' || s.homeView === 'list' ? s.homeView : 'comfortable')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!autoOpenPathIds)
   // 打开动画 A 重做（iOS 式从卡片放大）：
   // 根源修复：① 关掉 animate-ui 自带翻转/模糊动画（transition 0），只留这一套 WAAPI，
   // 不再双动画叠加（旧版打开偏位、关闭先缩回再播退出翻转 = 跳动）；
@@ -51,11 +55,17 @@ export default function FolderCard({
   const cardRectRef = useRef<DOMRect | null>(null)
   const closingRef = useRef(false)
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const freshCardRect = () =>
-    document.querySelector<HTMLElement>(`[data-card-id="${item.id}"]`)?.getBoundingClientRect() ?? cardRectRef.current
+  const freshCardRect = () => {
+    // 搜索临时挂载的隐藏卡与首页真卡同 id：取第一个有尺寸的（真卡），都没有再用记录值
+    for (const el of document.querySelectorAll<HTMLElement>(`[data-card-id="${item.id}"]`)) {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0) return r
+    }
+    return cardRectRef.current
+  }
   const flipTransform = (el: HTMLElement) => {
     const c = freshCardRect()
-    if (!c) return null
+    if (!c || !c.width) return null
     const w = el.offsetWidth
     const h = el.offsetHeight
     if (!w || !h) return null
@@ -100,7 +110,7 @@ export default function FolderCard({
   const closeWithFlip = () => {
     const el = document.querySelector<HTMLElement>('[data-folder-dialog]')
     const to = el && !reducedMotion() && flipTransform(el)
-    if (!el || !to || closingRef.current) { setOpen(false); setPathIds([]); return }
+    if (!el || !to || closingRef.current) { setOpen(false); setPathIds([]); onDialogClose?.(); return }
     closingRef.current = true
     el.style.transformOrigin = 'center center'
     el.style.willChange = 'transform, opacity'
@@ -112,7 +122,7 @@ export default function FolderCard({
     ], { duration: 220, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' })
     anim.finished.catch(() => {}).finally(() => {
       closingRef.current = false
-      setOpen(false); setPathIds([])
+      setOpen(false); setPathIds([]); onDialogClose?.()
     })
   }
   const user = useAuthStore((s) => s.user)
@@ -132,7 +142,7 @@ export default function FolderCard({
       : 'size-[68px] rounded-[15px] p-[5px] max-sm:size-[76px] max-sm:gap-1 max-sm:rounded-[18px] max-sm:p-1.5'
 
   // 文件夹视图导航栈（存 id 路径，数据刷新后按 id 重新解析节点，不拿旧对象）
-  const [pathIds, setPathIds] = useState<string[]>([])
+  const [pathIds, setPathIds] = useState<string[]>(autoOpenPathIds ?? [])
   const resolvePath = (): NavItem[] => {
     const nodes: NavItem[] = [item]
     let cur = item

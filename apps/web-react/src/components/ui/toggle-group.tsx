@@ -147,12 +147,12 @@ function ToggleGroup({
   // 拖动态：滑块中心跟手、宽高取最近选项、放大 1.16
   const dragGeom = drag ? geom(items()[drag.nearest]) : null
   const pillStyle: React.CSSProperties | undefined = pill ? {
-    transform: `translate(${drag && dragGeom ? drag.cx - dragGeom.w / 2 : pill.x}px, ${pill.y}px) scale(${drag && !reduce ? 1.16 : 1})`,
+    transform: `translate(${drag && dragGeom ? drag.cx - dragGeom.w / 2 : pill.x}px, ${pill.y}px) scale(${drag && !reduce ? '1.12, 1.3' : '1, 1'})`,
     width: dragGeom ? dragGeom.w : pill.w,
     height: pill.h,
-    borderRadius: pill.r,
+    borderRadius: drag ? pill.r + 7 : pill.r,
     transition: reduce ? 'none'
-      : drag ? 'width .18s ease-out'
+      : drag ? 'width .18s ease-out, border-radius .18s ease-out'
       : 'transform .32s cubic-bezier(.22,1.25,.36,1), width .32s cubic-bezier(.22,1.25,.36,1)',
   } : undefined
 
@@ -182,7 +182,11 @@ function ToggleGroup({
     >
       {pill && (
         <span aria-hidden data-seg-pill className="pointer-events-none absolute top-0 left-0 z-0 bg-foreground"
-          style={{ ...pillStyle, boxShadow: drag ? '0 10px 28px rgba(0,0,0,.35)' : undefined }} />
+          style={{ ...pillStyle,
+            backgroundColor: drag ? 'rgba(165,165,178,.30)' : undefined,
+            backdropFilter: drag ? 'blur(6px) saturate(150%)' : undefined,
+            WebkitBackdropFilter: drag ? 'blur(6px) saturate(150%)' : undefined,
+            boxShadow: drag ? 'inset 0 1px 0 rgba(255,255,255,.35), inset 1px 0 0 rgba(255,255,255,.12), inset -1px 0 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.22), 0 12px 30px rgba(0,0,0,.32)' : undefined }} />
       )}
       <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
         {children}

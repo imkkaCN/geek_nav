@@ -120,7 +120,7 @@ export default function StatusPage() {
                       <b className="min-w-0 truncate text-[14.5px]">{s.name}</b>
                       <Badge variant="outline" className={cn('shrink-0 rounded-md', textCls[g])}>{gradeLabel[g]}</Badge>
                       {s.sslDaysLeft != null && (
-                        <Badge variant="outline" className={cn('shrink-0 rounded-md', s.sslDaysLeft <= 7 ? 'text-bad' : 'text-muted-foreground')}>
+                        <Badge variant="outline" className={cn('shrink-0 rounded-md', s.sslDaysLeft <= 7 ? 'text-bad' : s.sslDaysLeft <= 30 ? 'text-warn' : 'text-muted-foreground')}>
                           SSL {s.sslDaysLeft} 天
                         </Badge>
                       )}

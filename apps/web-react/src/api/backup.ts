@@ -58,7 +58,7 @@ export async function buildBackup(me: AuthUser): Promise<BackupFile> {
     prompts: strip(mine(prompts) as any, ['title', 'content', 'category', 'tags']),
     skills: strip(mine(skills) as any, ['title', 'content', 'description', 'sourceUrl', 'version', 'tags']),
     notes: strip(mine(notes) as any, ['title', 'content', 'pinned', 'remindAt', 'tags', 'lastVerifiedAt', 'sourcePath']),
-    todos: strip(mine(todos) as any, ['title', 'description', 'done', 'dueAt', 'priority']),
+    todos: strip(mine(todos) as any, ['title', 'description', 'done', 'dueAt', 'remindBeforeMin', 'priority']),
     // 服务器只导配置元数据，凭据字段（secret/TLS/token）不在响应里、也不会被导出
     servers: servers.map((s) => ({
       name: s.name, host: s.host, port: s.port, connType: s.connType,

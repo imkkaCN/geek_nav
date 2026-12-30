@@ -1988,3 +1988,259 @@ html[data-theme]:not([data-glass='off']) :is(
 ).has-liquid-lib-auto > .liquid-lib-host {
   inset: -1px;
 }
+
+/* 列表/文件夹视图大框与宽松/紧凑卡片同套面（.nav-card-surface 弱玻璃，
+ * 关玻璃实底、深浅自动跟随）；但整框不做卡片 hover 增强——鼠标在框内
+ * 任意行上整面变色/亮边会抢行 hover，只保留行自身 hover。 */
+html[data-theme='dark'] .list-view-box:hover {
+  background: var(--card-bg);
+  border-color: rgba(255,255,255,.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    inset 0 12px 18px -16px rgba(255,255,255,.05),
+    inset 1px 0 0 rgba(255,255,255,.04),
+    inset -1px 0 0 rgba(255,255,255,.04),
+    inset 0 -1px 0 rgba(0,0,0,.22),
+    0 1px 2px rgba(0,0,0,.16);
+}
+html[data-theme='light'] .list-view-box:hover {
+  background: var(--card-bg);
+  border-color: rgba(20,20,30,.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.48),
+    inset 0 12px 18px -16px rgba(255,255,255,.26),
+    inset 1px 0 0 rgba(255,255,255,.30),
+    inset -1px 0 0 rgba(255,255,255,.30),
+    inset 0 -1px 0 rgba(20,20,40,.07),
+    0 1px 3px rgba(20,20,30,.06);
+}
+/* 库版折射层 hover 染色/增亮同样抑制，保持与卡片静止态一致 */
+html[data-theme='dark'] .list-view-box.has-liquid-card:hover > .liquid-lib-host::after {
+  background: rgba(26,26,34,.26);
+}
+html[data-theme='light'] .list-view-box.has-liquid-card:hover > .liquid-lib-host::after {
+  background: rgba(255,255,255,.48);
+}
+.list-view-box.has-liquid-card:hover .liquid-lib-layer { filter: none; }
+/* 关玻璃实底：整框 hover 不变色（压过卡片 hover 实底规则） */
+html[data-glass='off'][data-theme='dark'] .list-view-box:hover {
+  background: #17171c !important;
+  border-color: rgba(255,255,255,.12);
+  box-shadow: 0 1px 2px rgba(0,0,0,.30);
+}
+html[data-glass='off'][data-theme='light'] .list-view-box:hover {
+  background: #ffffff !important;
+  border-color: rgba(20,20,30,.12);
+  box-shadow: 0 1px 3px rgba(20,20,30,.08);
+}
+
+/* ===== 玻璃开关一致性审计（2026-12-30，用户：开关前后有的地方效果不一样）=====
+ * 逐面对比开/关后补齐：
+ * 关漏网：搜索聚焦遮罩、引导遮罩/演示徽标仍 backdrop blur；顶栏拖动气泡
+ *   内联半透+色散影；输入框/Select 仍半透；--surface 系小面（chip/页签/
+ *   文件夹预览/骨架）仍半透 token。
+ * 开缺玻璃：分段控件（设置主题/地址、表单 SegControl、内容卡片列表）、
+ *   Docker/监控 Tabs 页签、置顶/最近/最常 chip 此前只有半透平底，
+ *   与布局分段（库折射）不一致，现补手搓玻璃（库版面底色仍让位折射层）。
+ * 页脚开/关同为普通页脚（用户定无玻璃），不在此列。 */
+/* 开：分段/页签/chip 玻璃 */
+html[data-theme='dark']:not([data-glass='off']) :is(.drag-seg, [data-slot='tabs-list']) {
+  background: rgba(24,24,30,.42);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
+  box-shadow: var(--glass-edge), 0 8px 24px -14px rgba(0,0,0,.35);
+}
+html[data-theme='light']:not([data-glass='off']) :is(.drag-seg, [data-slot='tabs-list']) {
+  background: rgba(250,250,252,.66);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
+  box-shadow: var(--glass-edge), 0 8px 24px -14px rgba(20,20,30,.18);
+}
+html[data-theme='dark']:not([data-glass='off']) .personal-chip {
+  background: rgba(24,24,30,.38);
+  -webkit-backdrop-filter: blur(4px) saturate(130%);
+  backdrop-filter: blur(4px) saturate(130%);
+}
+html[data-theme='light']:not([data-glass='off']) .personal-chip {
+  background: rgba(255,255,255,.55);
+  -webkit-backdrop-filter: blur(4px) saturate(130%);
+  backdrop-filter: blur(4px) saturate(130%);
+}
+/* 关：遮罩只压暗不模糊（与弹框遮罩关档一致），演示徽标实底 */
+html[data-glass='off'] :is(.search-focus-shade, .tour-shade, .tour-demo-badge) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-glass='off'] .search-focus-shade { background: rgba(0,0,0,.45) !important; }
+html[data-glass='off'][data-theme='dark'] .tour-demo-badge { background: #1b1b21 !important; }
+html[data-glass='off'][data-theme='light'] .tour-demo-badge { background: #ffffff !important; }
+/* 关：顶栏拖动气泡去半透/色散影，改不透灰底（拖动文字为前景色，底须可读） */
+html[data-glass='off'] [data-nav-pill][data-dragging] {
+  background: color-mix(in srgb, var(--foreground) 16%, var(--background)) !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.35) !important;
+}
+/* 关：--surface 系小面 token 改不透混色，chip/页签/预览/骨架/hover 全实底 */
+html[data-glass='off'][data-theme='dark'] {
+  --surface: #17171c; --surface-2: #1e1e24;
+  --secondary: #1e1e24; --muted: #17171c; --accent: #1e1e24;
+}
+html[data-glass='off'][data-theme='light'] {
+  --surface: #f2f2f4; --surface-2: #e9e9ec;
+  --secondary: #e9e9ec; --muted: #f2f2f4; --accent: #e9e9ec;
+}
+/* 弹层内 scoped token 曾把 --surface 写回半透，关时同步改回不透 */
+html[data-glass='off'][data-theme='dark'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='popover-content'],
+  [data-slot='sheet-content'], [data-login-card], header
+) { --surface: #22222a; --surface-2: #2a2a33; }
+html[data-glass='off'][data-theme='light'] :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='popover-content'],
+  [data-slot='sheet-content'], [data-login-card], header
+) { --surface: #f2f2f4; --surface-2: #e9e9ec; }
+/* 关：分段/页签/chip 实底（与卡片同档），无模糊无亮边 */
+html[data-glass='off'][data-theme='dark'] :is(.drag-seg, [data-slot='tabs-list'], .personal-chip) {
+  background: #17171c !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: none;
+}
+html[data-glass='off'][data-theme='light'] :is(.drag-seg, [data-slot='tabs-list'], .personal-chip) {
+  background: #f0f0f3 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: none;
+}
+/* 关：输入框/Textarea/Select 实底（搜索框内输入保持透明） */
+html[data-glass='off'][data-theme='dark'] :is(
+  [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']
+) { background: #121216 !important; }
+html[data-glass='off'][data-theme='light'] :is(
+  [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']
+) { background: #f4f4f6 !important; }
+html[data-glass='off'] .liquid-search [data-slot='input'] { background: transparent !important; }
+
+/* 全站滚动条统一美化：细、圆角、半透明（页面/弹框/列表一致）。
+   轨道透明，滑块用透明边框内缩，hover 时边框变窄+加深略明显；
+   深浅主题各一份。隐藏滚动条的横滚区（scrollbar-width:none 工具类）
+   特异性更高，不受影响。 */
+html {
+  --scrollbar-thumb: rgba(255,255,255,.18);
+  --scrollbar-thumb-hover: rgba(255,255,255,.34);
+  --scrollbar-thumb-active: rgba(255,255,255,.45);
+}
+html[data-theme='light'] {
+  --scrollbar-thumb: rgba(0,0,0,.18);
+  --scrollbar-thumb-hover: rgba(0,0,0,.34);
+  --scrollbar-thumb-active: rgba(0,0,0,.45);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  min-height: 40px;
+  min-width: 40px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+  border-width: 2px;
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+  border-width: 2px;
+}
+
+/* ===== 多余滚动条根源修复（2026-12-30，全站排查）=====
+ * 1) 弹层折射层原 inset:-1px 扩到边框盒外沿对齐单层框，但绝对定位层
+ *    会计入滚动容器的 scrollable overflow：内容明明显示完，scrollWidth/
+ *    scrollHeight 仍比 client 多 1px，于是设置框横竖双条、语言下拉、
+ *    弹框/抽屉/Select/右键等所有可滚弹层都冒一条粗滚动条。
+ *    改法：库版弹层去掉那 1px 透明边框本身，折射层 inset:0 与外沿
+ *    仍然严丝合缝（单层框不变），且不再撑大滚动区。降级/关玻璃无
+ *    折射层，保留原边框，本就没有此问题。
+ * 2) 只写 overflow-y:auto 时 overflow-x 计算值也是 auto，子元素 1px
+ *    溢出就冒横条（反之亦然）。全站单向滚动区统一锁另一轴为 hidden；
+ *    双向滚动的日志/命令文本域用 overflow-auto，不受影响。
+ * 3) 页面 scrollbar-gutter:stable 会在内容不溢出时也预留一条空槽，
+ *    改回 auto，不溢出不占位（弹层锁滚已有 padding 补偿防跳动）。 */
+html { scrollbar-gutter: auto; }
+.overflow-y-auto { overflow-x: hidden; }
+.overflow-x-auto { overflow-y: hidden; }
+@media (max-width: 767px) {
+  [class~='max-md:overflow-x-auto'] { overflow-y: hidden; }
+}
+html[data-theme]:not([data-glass='off']) :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-login-card]
+).has-liquid-lib-auto {
+  border-width: 0;
+}
+html[data-theme]:not([data-glass='off']) :is(
+  [data-slot='dialog-content'], [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'],
+  [data-slot='popover-content'], [data-slot='select-content'],
+  [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'],
+  [data-slot='sheet-content'], [data-slot='tooltip-content'],
+  [data-login-card]
+).has-liquid-lib-auto > .liquid-lib-host {
+  inset: 0;
+}
+
+/* ===== 按压气泡圆润化+无白边残留（2026-12-30）=====
+ * 分段控件 outline 变体选中项带 border-foreground（暗色即白边），
+ * 气泡拖走后原选中位置白框残留；拖动态统一隐去选项边框/底/影。
+ * 气泡拖动态改半透玻璃（同顶栏/个人中心），最近项文字翻回前景色。 */
+.drag-seg[data-dragging] [data-slot='toggle-group-item'] {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.drag-seg [data-slot='toggle-group-item'][data-drag-nearest] {
+  color: var(--foreground) !important;
+}
+html[data-glass='off'] .drag-seg[data-dragging] [data-seg-pill] {
+  background: color-mix(in srgb, var(--foreground) 16%, var(--background)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.35) !important;
+}
+/* 顶栏/个人中心拖动态：原选中项不留底/边/焦点框 */
+[data-nav-bubble-box] a { border-color: transparent; }
+[data-profile-menu] [data-profile-menu-item] { outline: none; }
+
+/* ===== Toast 真居中（2026-12-30）=====
+ * 根源：Sonner 容器内联 --width:356px（盖过本文件 --width:fit-content），
+ * 容器 left:50%+translateX(-50%) 本身居中；但 Toast 宽度 fit-content
+ * 且绝对定位 left/right 均为 auto，margin-inline:auto 在此情形计算为 0，
+ * 于是 Toast 贴容器左边缘，整体偏左 (356-实际宽)/2。
+ * 修法：Toast left/right 同时为 0 + margin-inline:auto，绝对定位下
+ * 左右自动外边距等分（含宽于容器时负边距等分），在容器内正中，
+ * PC/手机一致；Sonner 的 transform 动画/滑动不受影响。 */
+[data-sonner-toast].geek-toast {
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+}
+/* 手机端 Sonner 容器 left:16px 又 width:100%，整体右偏 16px；
+ * 改左右偏移+宽度自动，容器与屏幕同宽居中（特异性压过其注入样式） */
+@media (max-width: 600px) {
+  html[data-theme] [data-sonner-toaster][data-x-position='center'] {
+    left: var(--mobile-offset-left, 16px);
+    right: var(--mobile-offset-right, 16px);
+    width: auto;
+    transform: none;
+  }
+}

@@ -20,6 +20,7 @@ import type { NavGroup, NavItem } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
 import { collectFolderLinks, countFolderLinks, countSubFolders, findFolder, flattenFolders } from '@/utils/folder-tree'
 import { toast } from '@/components/common/toast'
+import { tryCopyText } from '@/components/common/CopyButton'
 import { Button } from '@/components/ui/button'
 import { Hint } from '@/components/common/hint'
 import {
@@ -527,24 +528,16 @@ export default function HomePage() {
       toast(`已移动「${src.item.title}」`)
     })
   }
-  async function menuCopyLink(item: NavItem) {
-    const href = itemHref(item)
-    try {
-      await navigator.clipboard.writeText(href)
-      toast('链接已复制')
-    } catch {
-      const ta = document.createElement('textarea')
-      ta.value = href; ta.style.position = 'fixed'; ta.style.opacity = '0'
-      document.body.appendChild(ta); ta.select()
-      const ok = document.execCommand('copy')
-      ta.remove()
-      toast(ok ? '链接已复制' : '复制失败，请手动复制', ok ? undefined : 'error')
-    }
+  async function menuCopyLink(item: NavItem): Promise<boolean> {
+    // 成功反馈在右键菜单项内动画显示，不弹 Toast；失败才提示
+    const ok = await tryCopyText(itemHref(item))
+    if (!ok) toast('复制失败，请手动复制', 'error')
+    return ok
   }
   const navMenuActions: NavMenuActions = {
     user, groups: nav.groups, pinnedIds, editMode: nav.editMode,
     openItem: (item) => window.open(itemHref(item), '_blank', 'noopener'),
-    copyLink: (item) => void menuCopyLink(item),
+    copyLink: menuCopyLink,
     togglePin: (item) => void togglePin(item),
     editItem: (item) => setEditState({ kind: item.type === 'folder' ? 'folder' : 'item', item }),
     editGroup: (group) => setEditState({ kind: 'group', group }),
@@ -1196,7 +1189,7 @@ export default function HomePage() {
                 const ownerGroup = nav.groups.find((g) => g.items.some((i) => i.id === item.id))
                 const chip = (
                 <span key={item.id}
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-surface py-0.5 pr-1 pl-3 text-[13px]">
+                  className="personal-chip inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-surface py-0.5 pr-1 pl-3 text-[13px]">
                   {item.status === 'online' && <span aria-hidden className="mr-0.5 size-1.5 rounded-full bg-ok" />}
                   {item.status === 'offline' && <span aria-hidden className="mr-0.5 size-1.5 rounded-full bg-bad" />}
                   <a href={itemHref(item)} target="_blank" rel="noopener" data-personal-id={item.id}

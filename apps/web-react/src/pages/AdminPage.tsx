@@ -12,6 +12,7 @@ import { errMsg } from '@/utils/permissions'
 import { fmtDateTime } from '@/utils/datetime'
 import { toast } from '@/components/common/toast'
 import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/common/CopyButton'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Hint } from '@/components/common/hint'
@@ -42,8 +43,8 @@ export function SiteSettings() {
       setHitokotoOn(m.hitokotoEnabled !== '0' && m.hitokotoEnabled !== 'false')
     })
   }, [])
-  const field = (key: keyof typeof form, label: string, placeholder: string) => (
-    <div className="flex min-w-0 flex-col gap-1.5">
+  const field = (key: keyof typeof form, label: string, placeholder: string, wide = false) => (
+    <div className={cn('flex min-w-0 flex-col gap-1.5', wide && 'sm:col-span-2')}>
       <Label htmlFor={`site-${key}`}>{label}</Label>
       <Input id={`site-${key}`} value={form[key]} placeholder={placeholder}
         onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
@@ -85,48 +86,51 @@ export function SiteSettings() {
     } catch (e) { toast(errMsg(e, '保存失败'), 'error') } finally { setSaving(false) }
   }
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-3">
-      <div className="grid grid-cols-2 items-start gap-3 max-md:grid-cols-1">
-        <div className="nav-card-surface flex flex-col gap-3 p-4">
-          <h2 className="text-[15px] font-semibold">站点</h2>
+    <section className="flex w-full min-w-0 flex-col gap-3">
+      <div className="nav-card-surface flex flex-col gap-4 p-5 max-md:p-4">
+        <h2 className="text-[16px] font-semibold">基本设置</h2>
+        <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
           {field('title', '站点标题', 'GeekNav')}
           {field('heroSubtitle', '问候副标题', '所有服务，一个入口。（留空跟随语言）')}
           {uploadField('icon', 'iconUrl', '图标 Icon')}
           {uploadField('favicon', 'faviconUrl', 'Favicon')}
           {(form.iconUrl || form.faviconUrl) && (
-            <div className="flex items-center gap-3 text-[13.5px] text-muted-foreground">
+            <div className="flex items-center gap-3 text-[13.5px] text-muted-foreground sm:col-span-2">
               {form.iconUrl && <img src={form.iconUrl} alt="" className="size-[42px] object-contain" />}
               {form.faviconUrl && <img src={form.faviconUrl} alt="" className="size-6 object-contain" />}
               <span>预览</span>
             </div>
           )}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor="site-hitokotoEnabled">每日一言</Label>
-            <Switch id="site-hitokotoEnabled" checked={hitokotoOn} onCheckedChange={setHitokotoOn} />
+            <div className="flex h-9 items-center">
+              <Switch id="site-hitokotoEnabled" checked={hitokotoOn} onCheckedChange={setHitokotoOn} />
+            </div>
           </div>
           {field('hitokotoApi', '一言 API', '留空用一言 v1.hitokoto.cn')}
         </div>
-        <div className="nav-card-surface flex flex-col gap-3 p-4">
-          <h2 className="text-[15px] font-semibold">页脚</h2>
+      </div>
+      <div className="nav-card-surface flex flex-col gap-4 p-5 max-md:p-4">
+        <h2 className="text-[16px] font-semibold">页脚与备案</h2>
+        <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
           {field('footerName', '页脚名称', 'GeekNav')}
           {field('footerIntro', '页脚介绍', '一句话介绍')}
           {field('footerCopyright', '页脚版权', '© 2026 …（留空自动）')}
           {field('icpBeian', 'ICP 备案号', '京ICP备…号（留空不显示）')}
           {field('policeBeian', '公安备案号', '京公网安备…号（留空不显示）')}
           {field('contactEmail', '联系邮箱', 'support@example.com（留空不显示）')}
-          {field('contactUrl', '联系链接', 'https://…（留空不显示）')}
-          <div className="flex flex-col gap-1.5">
+          {field('contactUrl', '联系链接', 'https://…（留空不显示）', true)}
+          <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="site-footerLinks">页脚链接</Label>
-            <Textarea id="site-footerLinks" rows={4} value={form.footerLinks}
+            <Textarea id="site-footerLinks" rows={3} value={form.footerLinks}
               placeholder={'每行一条：名称|https://example.com'}
               onChange={(e) => setForm({ ...form, footerLinks: e.target.value })} />
           </div>
         </div>
       </div>
       <div className="flex justify-end">
-        <Button disabled={saving} onClick={() => void save()}>{saving ? <Spinner /> : null}保存全局设置</Button>
+        <Button disabled={saving} onClick={() => void save()} className="min-w-32 max-sm:w-full">{saving ? <Spinner /> : null}保存站点设置</Button>
       </div>
-      <AuthSettingsPanel />
     </section>
   )
 }
@@ -139,8 +143,8 @@ const AUTH_GROUPS = [
     hint: '接 Logto 等 OIDC 身份服务。配好后登录框置顶「使用{显示名称}登录」，用户点了才跳转。',
     fields: [
       { key: 'oidcDisplayName', label: '显示名称', placeholder: '统一账号（留空默认）' },
-      { key: 'oidcIssuer', label: 'Issuer 地址', placeholder: 'https://auth.example.com/oidc' },
       { key: 'oidcClientId', label: 'Client ID', placeholder: '在身份服务应用里查看' },
+      { key: 'oidcIssuer', label: 'Issuer 地址', placeholder: 'https://auth.example.com/oidc' },
       { key: 'oidcClientSecret', label: 'Client Secret', placeholder: '留空不改', secret: true },
     ],
     callbackKey: 'oidc', callbackLabel: '回调地址（填到身份服务的 Redirect URIs）',
@@ -178,7 +182,12 @@ const AUTH_GROUPS = [
   },
 ] as const
 
-export function AuthSettingsPanel() {
+const AUTH_WIDE_FIELDS = new Set(['oidcIssuer', 'oidcClientSecret'])
+
+/** section=login 只渲染统一账号/Google/GitHub/开放注册；section=mail 只渲染发信。
+ *  保存只提交本页字段，不覆盖另一页配置。 */
+export function AuthSettingsPanel({ section = 'login' }: { section?: 'login' | 'mail' }) {
+  const groups = AUTH_GROUPS.filter((g) => section === 'mail' ? g.id === 'mail' : g.id !== 'mail')
   const me = useAuthStore((s) => s.user)
   const [view, setView] = useState<AuthConfigView | null>(null)
   const [form, setForm] = useState<Record<string, string>>({})
@@ -202,18 +211,19 @@ export function AuthSettingsPanel() {
   async function save() {
     if (!view) return
     const patch: Record<string, string | boolean | null> = {}
-    for (const g of AUTH_GROUPS) for (const f of g.fields) {
+    for (const g of groups) for (const f of g.fields) {
       if (view.fields[f.key]?.locked) continue
       const value = (form[f.key] ?? '').trim()
       if ('secret' in f && f.secret) { if (value) patch[f.key] = value }
       else patch[f.key] = value
     }
-    for (const k of ['oidcEnabled', 'googleEnabled', 'githubEnabled', 'registerEnabled'])
+    for (const k of section === 'login'
+      ? ['oidcEnabled', 'googleEnabled', 'githubEnabled', 'registerEnabled'] : [])
       patch[k] = !!enabled[k]
     setSaving(true)
     try {
       load(await authConfigApi.save(patch))
-      toast('登录与发信设置已保存')
+      toast(section === 'mail' ? '邮件配置已保存' : '登录配置已保存')
     } catch (e) { toast(errMsg(e, '保存失败'), 'error') } finally { setSaving(false) }
   }
   async function clearSecret(key: string, label: string) {
@@ -241,20 +251,14 @@ export function AuthSettingsPanel() {
       toast(`测试邮件已通过 ${r.via === 'smtp' ? 'SMTP' : 'Resend'} 发送到 ${r.to}`)
     } catch (e) { toast(errMsg(e, '测试邮件发送失败'), 'error') } finally { setTesting('') }
   }
-  const copyText = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); toast('已复制') }
-    catch { toast('复制失败，请手动选中复制', 'error') }
-  }
-
   if (!view)
-    return <div className="nav-card-surface p-4 text-[13.5px] text-muted-foreground">登录与发信配置加载中…</div>
+    return <div className="nav-card-surface w-full min-w-0 p-5 text-[13.5px] text-muted-foreground max-md:p-4">{section === 'mail' ? '邮件配置加载中…' : '登录配置加载中…'}</div>
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 items-start gap-3 max-md:grid-cols-1">
-        {AUTH_GROUPS.map((g) => (
-          <div key={g.id} className="nav-card-surface flex flex-col gap-3 p-4">
+    <section className="flex w-full min-w-0 flex-col gap-3">
+        {groups.map((g) => (
+          <div key={g.id} className="nav-card-surface flex flex-col gap-4 p-5 max-md:p-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+              <h2 className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
                 {g.title}
                 <Badge variant="outline" className={view.configured[g.configuredKey] ? 'border-foreground font-semibold' : 'text-muted-foreground'}>
                   {view.configured[g.configuredKey] ? '已配置' : '未配置'}
@@ -268,12 +272,13 @@ export function AuthSettingsPanel() {
                 </span>
               )}
             </div>
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">{g.hint}</p>
+            <p className="-mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{g.hint}</p>
+            <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
             {g.fields.map((f) => {
               const meta = view.fields[f.key]
               const isSecret = 'secret' in f && f.secret
               return (
-                <div key={f.key} className="flex min-w-0 flex-col gap-1.5">
+                <div key={f.key} className={cn('flex min-w-0 flex-col gap-1.5', AUTH_WIDE_FIELDS.has(f.key) && 'sm:col-span-2')}>
                   <Label htmlFor={`auth-${f.key}`} className="flex items-center gap-2">
                     {f.label}
                     {meta?.locked && <Badge variant="outline" className="text-muted-foreground">已由环境变量锁定</Badge>}
@@ -292,24 +297,24 @@ export function AuthSettingsPanel() {
               )
             })}
             {g.callbackKey && (
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
                 <Label htmlFor={`auth-callback-${g.id}`}>{g.callbackLabel}</Label>
                 <div className="flex gap-2">
                   <Input id={`auth-callback-${g.id}`} readOnly value={view.callbacks[g.callbackKey]} />
-                  <Button type="button" variant="outline" className="shrink-0"
-                    onClick={() => void copyText(view.callbacks[g.callbackKey!])}>复制</Button>
+                  <CopyButton variant="outline" className="shrink-0" label="复制"
+                    text={view.callbacks[g.callbackKey!]} fallbackTitle="复制回调地址" />
                 </div>
               </div>
             )}
             {g.id === 'oidc' && (
-              <div>
+              <div className="sm:col-span-2">
                 <Button type="button" variant="outline" disabled={testing === 'oidc'} onClick={() => void testOidc()}>
                   {testing === 'oidc' ? <Spinner /> : null}测试连接（discovery）
                 </Button>
               </div>
             )}
             {g.id === 'mail' && (
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
                 <Label htmlFor="auth-test-to">测试收件邮箱</Label>
                 <div className="flex gap-2">
                   <Input id="auth-test-to" type="email" value={testTo} placeholder="you@example.com"
@@ -321,10 +326,12 @@ export function AuthSettingsPanel() {
                 </div>
               </div>
             )}
+            </div>
           </div>
         ))}
-        <div className="nav-card-surface flex flex-col gap-3 p-4">
-          <h2 className="text-[15px] font-semibold">账号</h2>
+        {section === 'login' && (
+        <div className="nav-card-surface flex flex-col gap-4 p-5 max-md:p-4">
+          <h2 className="text-[16px] font-semibold">账号</h2>
           <div className="flex items-center justify-between gap-3">
             <span className="flex flex-col gap-0.5">
               <Label htmlFor="auth-registerEnabled">开放注册</Label>
@@ -336,11 +343,11 @@ export function AuthSettingsPanel() {
               onCheckedChange={(v) => setEnabled({ ...enabled, registerEnabled: v })} />
           </div>
         </div>
-      </div>
+        )}
       <div className="flex justify-end">
-        <Button disabled={saving} onClick={() => void save()}>{saving ? <Spinner /> : null}保存登录与发信设置</Button>
+        <Button disabled={saving} onClick={() => void save()} className="min-w-32 max-sm:w-full">{saving ? <Spinner /> : null}{section === 'mail' ? '保存邮件配置' : '保存登录配置'}</Button>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -362,13 +369,13 @@ export function AdminUsersPanel() {
     setBusy(true)
     try { await confirmState.run(); setConfirmState(null) } catch (e) { toast(errMsg(e, '操作失败'), 'error'); setConfirmState(null) } finally { setBusy(false) }
   }
-  if (loading) return <section className="nav-card-surface min-w-0 flex-1 p-4 text-[13.5px] text-muted-foreground">加载中…</section>
+  if (loading) return <section className="nav-card-surface w-full min-w-0 p-5 text-[13.5px] text-muted-foreground max-md:p-4">加载中…</section>
   return (<>
-  <section className="nav-card-surface flex min-w-0 flex-1 flex-col gap-[9px] p-4">
-    <h2 className="text-[17px] font-semibold">用户（{users.length}）</h2>
+  <section className="nav-card-surface flex w-full min-w-0 flex-col gap-2.5 p-5 max-md:p-4">
+    <h2 className="text-[16px] font-semibold">用户（{users.length}）</h2>
     {users.map((u) => (
       <article key={u.id}
-        className="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-[13px]">
+        className="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3">
         <Avatar className="size-[42px] shrink-0 border border-border">
           {u.avatarUrl && <AvatarImage src={u.avatarUrl} alt="" className="object-cover" />}
           <AvatarFallback className="bg-primary font-bold text-primary-foreground">
@@ -425,8 +432,8 @@ export function AdminAuditPanel() {
   const [audit, setAudit] = useState<AuditLog[]>([])
   useEffect(() => { void opsApi.audit(30).then((r) => setAudit(r.logs)).catch(() => setAudit([])) }, [])
   return (
-  <section className="nav-card-surface flex min-w-0 flex-1 flex-col gap-[9px] p-4">
-    <h2 className="text-[17px] font-semibold">我的操作审计（最近 {audit.length} 条）</h2>
+  <section className="nav-card-surface flex w-full min-w-0 flex-col gap-2.5 p-5 max-md:p-4">
+    <h2 className="text-[16px] font-semibold">我的操作审计（最近 {audit.length} 条）</h2>
     {!audit.length && (
       <p className="text-[13.5px] text-muted-foreground">
         暂无写操作/终端审计记录（启停、部署、终端开/关会记录在这里）。
@@ -456,15 +463,17 @@ export function AdminAuditPanel() {
   )
 }
 
-/** 管理后台：站点设置 / 用户管理 / 操作审计三模块页签（与个人中心管理员组共用面板） */
+/** 管理后台：站点设置 / 登录配置 / 邮件配置 / 用户管理 / 操作审计（与个人中心管理员组共用面板） */
 export default function AdminPage() {
   const checked = useAuthStore((s) => s.checked)
   const isLoggedIn = useIsLoggedIn()
   const isAdmin = useIsAdmin()
-  const [tab, setTab] = useState<'site' | 'users' | 'audit'>('site')
+  const [tab, setTab] = useState<'site' | 'login' | 'mail' | 'users' | 'audit'>('site')
   const [refreshKey, setRefreshKey] = useState(0)
   const tabs = [
     { id: 'site', label: '站点设置' },
+    { id: 'login', label: '登录配置' },
+    { id: 'mail', label: '邮件配置' },
     { id: 'users', label: '用户管理' },
     { id: 'audit', label: '操作审计' },
   ] as const
@@ -473,7 +482,7 @@ export default function AdminPage() {
       <div className="flex flex-wrap items-start justify-between gap-3.5">
         <div>
           <h1 className="text-[26px] font-bold tracking-[-0.01em]">管理后台</h1>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">站点设置、用户管理与操作审计</p>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">站点、登录、邮件、用户与操作审计</p>
         </div>
         <Button variant="outline" onClick={() => setRefreshKey((k) => k + 1)}>
           <RefreshCw />刷新
@@ -504,6 +513,8 @@ export default function AdminPage() {
           </div>
           <div key={refreshKey} className="flex min-w-0">
             {tab === 'site' && <SiteSettings />}
+            {tab === 'login' && <AuthSettingsPanel section="login" />}
+            {tab === 'mail' && <AuthSettingsPanel section="mail" />}
             {tab === 'users' && <AdminUsersPanel />}
             {tab === 'audit' && <AdminAuditPanel />}
           </div>

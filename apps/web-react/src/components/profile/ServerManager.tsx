@@ -129,6 +129,9 @@ export default function ServerManager({ embedded = false }: { embedded?: boolean
             仅本人可见，管理员也无特权；凭据加密存储、永不回显。
           </p>
         </div>
+        <Button size="sm" className="shrink-0" onClick={() => { setEditing(null); setShowForm(true) }}>
+          ＋ 添加服务器
+        </Button>
       </div>
       {loading ? (
         <p className="text-muted-foreground">加载中…</p>
@@ -193,14 +196,9 @@ export default function ServerManager({ embedded = false }: { embedded?: boolean
         </DragDropProvider>
       )}
 
-      <div className="flex flex-wrap items-center gap-3.5">
-        <span className="text-[13.5px] text-muted-foreground">
-          Agent：一键命令安装；SSH：填账号即可。不懂命令不要复制执行。
-        </span>
-        <Button size="sm" onClick={() => { setEditing(null); setShowForm(true) }}>
-          ＋ 添加服务器
-        </Button>
-      </div>
+      <p className="text-[13.5px] text-muted-foreground">
+        Agent：一键命令安装；SSH：填账号即可。不懂命令不要复制执行。
+      </p>
 
       {showForm && (
         <ServerFormModal server={editing} busy={busy}

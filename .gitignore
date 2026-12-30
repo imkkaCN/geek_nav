@@ -28,3 +28,9 @@ screenshots*/
 !.vscode/extensions.json
 __pycache__/
 *.pyc
+
+# PWA 图标构建时生成（scripts/gen-pwa-icons.mjs），仓库不存二进制
+apps/web-react/public/icon-192.png
+apps/web-react/public/icon-512.png
+apps/web-react/public/icon-maskable-512.png
+apps/web-react/public/apple-touch-icon.png
