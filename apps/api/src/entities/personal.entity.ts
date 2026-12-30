@@ -10,7 +10,11 @@ import { NavItem } from './nav.entity';
  * 见 scripts/migrate-hn-to-v2.mjs）；item 删除由外键 CASCADE 清理个人痕迹。
  */
 
-export const WALLPAPERS = ['none', 'aurora', 'grid', 'sunset', 'ocean', 'custom'] as const;
+export const WALLPAPERS = ['none', 'aurora', 'grid', 'sunset', 'ocean', 'custom',
+  'rays', 'waves', 'peaks',
+  // 复古像素颜色编码进壁纸值（retro-<color>），免加列即可跨设备同步
+  'retro-mustard', 'retro-gray', 'retro-cream', 'retro-blue',
+  'retro-red', 'retro-purple', 'retro-green', 'retro-orange'] as const;
 export type WallpaperKind = (typeof WALLPAPERS)[number];
 export const PREF_LAYOUTS = ['cozy', 'compact', 'list'] as const;
 export type PrefLayout = (typeof PREF_LAYOUTS)[number];
@@ -20,7 +24,7 @@ export type PrefLayout = (typeof PREF_LAYOUTS)[number];
 export class UserPref {
   @PrimaryColumn({ name: 'user_id', type: 'int', comment: '用户ID' }) userId: number;
   @OneToOne(() => User, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'user_id' }) user: User;
-  @Column({ type: 'varchar', length: 20, default: 'aurora', comment: '壁纸类型(none/aurora/grid/sunset/ocean/custom)' }) wallpaper: WallpaperKind;
+  @Column({ type: 'varchar', length: 20, default: 'aurora', comment: '壁纸类型(none/aurora/grid/sunset/ocean/custom/rays/waves/peaks/retro-<color>/solid-<rrggbb>)' }) wallpaper: string;
   /** 自定义壁纸外链或 /api/users/me/wallpaper?v=…；空 = 无 */
   @Column({ name: 'wallpaper_url', type: 'varchar', length: 2048, nullable: true, comment: '自定义壁纸链接' }) wallpaperUrl: string | null;
   @Column({ type: 'varchar', length: 20, default: 'cozy', comment: '布局(cozy/compact/list)' }) layout: PrefLayout;
@@ -38,6 +42,10 @@ export class UserPref {
   @Column({ name: 'search_engine', type: 'varchar', length: 32, default: 'google', comment: '搜索引擎' }) searchEngine: string;
   /** 折叠的导航分组 ID，逗号分隔（MySQL 5.7 不用 JSON 列）；空 = 全部展开 */
   @Column({ name: 'collapsed_group_ids', type: 'text', nullable: true, comment: '折叠的导航分组ID(逗号分隔)' }) collapsedGroupIds: string | null;
+  @Column({ name: 'show_search', type: 'tinyint', width: 1, default: 1, comment: '是否显示首页搜索(1是/0否)' }) showSearch: boolean;
+  @Column({ name: 'auto_hide_header', type: 'tinyint', width: 1, default: 0, comment: '菜单栏自动隐藏(1是/0否)' }) autoHideHeader: boolean;
+  @Column({ name: 'show_ai_access', type: 'tinyint', width: 1, default: 1, comment: '是否显示AI接入入口(1是/0否)' }) showAiAccess: boolean;
+  @Column({ name: 'liquid_glass', type: 'tinyint', width: 1, default: 1, comment: '液态玻璃效果(1开/0关)' }) liquidGlass: boolean;
   @CreateDateColumn({ name: 'created_at', comment: '创建时间' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', comment: '更新时间' }) updatedAt: Date;
 }

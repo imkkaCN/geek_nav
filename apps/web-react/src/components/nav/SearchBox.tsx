@@ -15,6 +15,7 @@ import {
 import { Hint } from '@/components/common/hint'
 import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import LiquidGlassLayer, { liquidLibEnabled } from '@/components/feature/LiquidGlassLayer'
 
 /**
  * Spotlight 式搜索：聚焦放大 + 背景虚化，输入即在玻璃浮层里出收藏结果
@@ -31,12 +32,14 @@ const engines = [
 
 export default function SearchBox() {
   const engineId = useSettingsStore((s) => s.engine)
+  const glassOn = useSettingsStore((s) => s.liquidGlass)
   const linkMode = useSettingsStore((s) => s.linkMode)
   const update = useSettingsStore((s) => s.update)
   const query = useNavStore((s) => s.searchQuery)
   const setQuery = useNavStore((s) => s.setSearchQuery)
   const groups = useNavStore((s) => s.groups)
   const [focused, setFocused] = useState(false)
+  const [engineOpen, setEngineOpen] = useState(false)
   const [sel, setSel] = useState(-1) // -1 未选（回车网页搜索），0..n-1 收藏，n 网页行
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -77,6 +80,22 @@ export default function SearchBox() {
   }, [groups, q])
 
   useEffect(() => { setSel(-1) }, [q])
+  // 聚焦浮层打开时锁背景滚动（滚轮/触摸/拖滚动条都动不了底部页面），关闭恢复。
+  // 锁在 html 上：引擎下拉（Radix modal）只动 body，关下拉不会把这层锁解掉。
+  useEffect(() => {
+    if (!focused) return
+    const html = document.documentElement
+    const prevOverflow = html.style.overflow
+    const prevPad = document.body.style.paddingRight
+    const scrollbarW = window.innerWidth - html.clientWidth
+    html.style.overflow = 'hidden'
+    if (scrollbarW > 0 && !document.body.hasAttribute('data-scroll-locked'))
+      document.body.style.paddingRight = `${scrollbarW}px`
+    return () => {
+      html.style.overflow = prevOverflow
+      document.body.style.paddingRight = prevPad
+    }
+  }, [focused])
   // 键盘上下选择时把选中行滚进可视区（网页行固定底部，无需滚）
   const listRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -115,14 +134,37 @@ export default function SearchBox() {
   return (
     <>
       {focused && (
-        <div aria-hidden className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[3px]"
-          onMouseDown={() => inputRef.current?.blur()} />
+        <div aria-hidden className="fixed inset-0 z-40 touch-none bg-black/35 backdrop-blur-[3px]"
+          onPointerDown={() => { setFocused(false); inputRef.current?.blur() }} />
       )}
-      {focused && <div aria-hidden className="mx-auto mt-6 mb-1.5 h-[68px] w-full max-w-[680px]" />}
-      <div ref={rootRef}
+      {focused && <div aria-hidden className="mx-auto mt-5 mb-1.5 h-[66px] w-full max-w-[760px]" />}
+      <div ref={rootRef} data-tour="search"
+        onKeyDown={(e) => {
+          // 引擎下拉是 portal，React 事件仍冒泡到这里；只处理 DOM 真在框内的按键
+          if (!rootRef.current?.contains(e.target as Node)) return
+          // 焦点陷阱：Tab 只在搜索框内循环，不落到底部页面
+          if (e.key === 'Tab' && focused) {
+            const els = [...(rootRef.current?.querySelectorAll<HTMLElement>(
+              'input, button:not([disabled])') ?? [])]
+              .filter((el) => el.offsetParent !== null)
+            if (!els.length) return
+            const idx = els.indexOf(document.activeElement as HTMLElement)
+            const next = e.shiftKey
+              ? els[idx <= 0 ? els.length - 1 : idx - 1]
+              : els[idx === els.length - 1 || idx === -1 ? 0 : idx + 1]
+            e.preventDefault()
+            next.focus()
+          } else if (e.key === 'Escape' && focused && document.activeElement !== inputRef.current) {
+            e.preventDefault()
+            setFocused(false)
+            ;(document.activeElement as HTMLElement)?.blur()
+          }
+        }}
         className={cn(
-          'glass-panel relative z-[45] mx-auto mt-6 mb-1.5 w-full max-w-[680px] rounded-2xl transition-[transform,box-shadow,border-color] duration-200',
-          focused && 'fixed inset-x-0 top-[12vh] z-50 mt-0 w-[min(680px,92vw)] scale-[1.02] border-foreground shadow-2xl ring-[3px] ring-brand-soft max-sm:scale-100')}>
+          'liquid-search relative z-[45] mx-auto mt-5 mb-1.5 w-full max-w-[760px] rounded-2xl transition-[transform,box-shadow,border-color] duration-200',
+          liquidLibEnabled && glassOn && 'has-liquid-lib',
+          focused && 'fixed inset-x-0 top-[12vh] z-50 mt-0 w-[min(760px,92vw)] scale-[1.02] shadow-2xl ring-[3px] ring-brand-soft max-sm:scale-100')}>
+        <LiquidGlassLayer cornerRadius={16} displacementScale={64} />
         <div className="flex items-center gap-2 px-2 py-1">
           <Search size={19} className="ml-2 shrink-0 text-muted-foreground" />
           <Input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
@@ -130,7 +172,13 @@ export default function SearchBox() {
             placeholder={t('searchPlaceholder')}
             className="h-12 min-w-0 flex-1 border-0 bg-transparent px-1 text-base shadow-none outline-none focus-visible:ring-0 md:text-[16px] [&::-webkit-search-cancel-button]:hidden"
             onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            // 焦点移到框内（结果行/引擎按钮）或引擎下拉（portal）不关闭；真正离开才收起
+            onBlur={(e) => {
+              const rt = e.relatedTarget as HTMLElement | null
+              if (!engineOpen && !rootRef.current?.contains(rt)
+                && !rt?.closest?.('[data-slot="dropdown-menu-content"]'))
+                setFocused(false)
+            }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return // 中文输入法选词不误触发
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -158,12 +206,21 @@ export default function SearchBox() {
           ) : (
             <kbd aria-hidden className="mr-1 shrink-0 rounded-md border border-border px-[7px] py-0.5 text-[12.5px] text-faint max-sm:hidden">/</kbd>
           )}
-          <DropdownMenu>
+          <DropdownMenu open={engineOpen} onOpenChange={(o) => {
+            setEngineOpen(o)
+            // 关下拉后焦点回输入框，搜索浮层保持打开；点遮罩关下拉时随后 blur 会收起
+            if (!o && focused) requestAnimationFrame(() => {
+              if (document.activeElement !== inputRef.current
+                && rootRef.current?.contains(document.activeElement))
+                inputRef.current?.focus()
+            })
+          }}>
             <Hint label={engine.name}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" aria-label={`搜索引擎：${engine.name}，点击切换`}
-                  className="min-h-11 shrink-0 gap-0.5 border-0 bg-transparent px-1.5 py-1.5 text-foreground shadow-none hover:bg-transparent hover:text-foreground">
-                  <EngineLogo id={engine.id} size={21} />
+                  className="min-h-9 shrink-0 gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-[12.5px] text-muted-foreground shadow-none hover:bg-surface-2 hover:text-foreground">
+                  <EngineLogo id={engine.id} size={16} />
+                  <span className="max-sm:hidden">{engine.name.split(' ')[0]}</span>
                   <ChevronDown size={12} strokeWidth={2.4} />
                 </Button>
               </DropdownMenuTrigger>

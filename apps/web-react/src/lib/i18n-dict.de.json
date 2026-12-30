@@ -1135,6 +1135,8 @@
 "定期复盘待办": "Todos regelmäßig überprüfen",
 "宫格": "Raster",
 "宫格视图": "Rasteransicht",
+"宽松": "Locker",
+"宽松视图": "Lockere Ansicht",
 "家庭 NAS": "Heim-NAS",
 "容器": "Container",
 "容器 labels": "Container-labels",
@@ -2798,5 +2800,14 @@
 "：看容器/日志/Compose": ": Container/Logs/Compose ansehen",
 "；保存前自动备份原文件（.bak.时间戳），保存并部署会执行 docker compose up -d。": "; die Originaldatei wird vor dem Speichern automatisch gesichert (.bak.Zeitstempel), und Speichern & bereitstellen führt docker compose up -d aus.",
 "；编辑模式可新建子文件夹、添加链接、拖动排序": "; im Bearbeitungsmodus können Sie Unterordner erstellen, Links hinzufügen und per Ziehen sortieren",
-"Skill": "Skills"
+"Skill": "Skills",
+"复古像素": "Retro-Pixel",
+"流光": "Strahlen",
+"波浪": "Wellen",
+"山峦": "Gipfel",
+"芥末黄": "Senf",
+"米白": "Creme",
+"深灰": "Dunkelgrau",
+"复古像素颜色": "Retro-Pixel-Farbe",
+"液态玻璃": "Liquid Glass"
 }

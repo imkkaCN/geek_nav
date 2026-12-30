@@ -23,12 +23,14 @@ export interface PrefsDto {
   weatherCity: string; weatherMode: string; weatherLat: number | null;
   weatherLon: number | null; weatherPlace: string;
   theme: string; linkMode: string; searchEngine: string; collapsedGroupIds: number[];
+  showSearch: boolean; autoHideHeader: boolean; showAiAccess: boolean; liquidGlass: boolean;
 }
 export const PREF_DEFAULTS: PrefsDto = {
   wallpaper: 'aurora', wallpaperUrl: null, layout: 'cozy',
   dockerView: 'card', monitorView: 'card', showClockWeather: true,
   weatherCity: '北京', weatherMode: 'city', weatherLat: null, weatherLon: null,
   weatherPlace: '', theme: 'dark', linkMode: 'lan', searchEngine: 'google', collapsedGroupIds: [],
+  showSearch: true, autoHideHeader: false, showAiAccess: true, liquidGlass: true,
 };
 
 @Injectable()
@@ -56,6 +58,10 @@ export class PersonalService {
       weatherPlace: row.weatherPlace ?? '', theme: row.theme ?? 'dark',
       linkMode: row.linkMode ?? 'lan', searchEngine: row.searchEngine ?? 'google',
       collapsedGroupIds: (row.collapsedGroupIds ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0),
+      showSearch: row.showSearch == null ? true : !!row.showSearch,
+      autoHideHeader: !!row.autoHideHeader,
+      showAiAccess: row.showAiAccess == null ? true : !!row.showAiAccess,
+      liquidGlass: row.liquidGlass == null ? true : !!row.liquidGlass,
     };
   }
   async getPrefs(user: User) {
@@ -69,7 +75,8 @@ export class PersonalService {
     for (const [k, v] of Object.entries(patch ?? {})) {
       switch (k) {
         case 'wallpaper':
-          if (!(WALLPAPERS as readonly string[]).includes(v as string)) throw bad(k);
+          if (!(WALLPAPERS as readonly string[]).includes(v as string) &&
+            !(typeof v === 'string' && /^solid-[0-9a-f]{6}$/.test(v))) throw bad(k);
           next.wallpaper = v as string; break;
         case 'wallpaperUrl':
           if (v !== null && (typeof v !== 'string' || v.length > 2048 ||
@@ -83,9 +90,9 @@ export class PersonalService {
         case 'dockerView': case 'monitorView':
           if (v !== 'card' && v !== 'list') throw bad(k);
           next[k] = v; break;
-        case 'showClockWeather':
+        case 'showClockWeather': case 'showSearch': case 'autoHideHeader': case 'showAiAccess': case 'liquidGlass':
           if (typeof v !== 'boolean') throw bad(k);
-          next.showClockWeather = v; break;
+          next[k] = v; break;
         case 'weatherCity': case 'weatherPlace':
           if (typeof v !== 'string' || v.length > 60) throw bad(k);
           next[k] = v.trim(); break;
