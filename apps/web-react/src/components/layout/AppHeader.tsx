@@ -355,12 +355,18 @@ export default function AppHeader() {
             <span aria-hidden data-nav-pill="header"
               className="pointer-events-none absolute top-0 left-0 z-0 rounded-[10px]"
               style={{
-                transform: `translate(${navDrag && navDragGeom ? navDrag.cx - navDragGeom.w / 2 : navPill.x}px, ${navPill.y}px) scale(${navDrag && !reduceMotion ? '1.14, 1.3' : '1, 1'})`,
+                // translate3d+will-change 提升独立合成层：顶栏 backdrop-blur 下
+                // Safari 气泡滑走后旧位置会留黑弧残影（用户截图 Docker 两侧）
+                transform: `translate3d(${navDrag && navDragGeom ? navDrag.cx - navDragGeom.w / 2 : navPill.x}px, ${navPill.y}px, 0) scale(${navDrag && !reduceMotion ? '1.14, 1.3' : '1, 1'})`,
                 width: navDragGeom ? navDragGeom.w : navPill.w,
                 height: navPill.h,
+                willChange: 'transform',
+                backfaceVisibility: 'hidden',
+                // 松手后阴影/底色瞬时切换、只过渡位移：box-shadow 过渡在
+                // Safari 会把气泡旧位置的阴影边缘残留成黑弧
                 transition: reduceMotion ? 'none'
-                  : navDrag ? 'width .18s ease-out, transform .12s ease-out, background-color .15s ease, box-shadow .15s ease'
-                  : 'transform .35s cubic-bezier(.22,1.25,.36,1), width .35s cubic-bezier(.22,1.25,.36,1), background-color .2s ease, box-shadow .2s ease',
+                  : navDrag ? 'width .18s ease-out, transform .12s ease-out'
+                  : 'transform .35s cubic-bezier(.22,1.25,.36,1), width .35s cubic-bezier(.22,1.25,.36,1)',
                 backgroundColor: navDrag ? 'rgba(165,165,178,.26)' : 'var(--foreground)',
                 boxShadow: navDrag
                   ? 'inset 0 1px 0 rgba(255,255,255,.55), inset 1px 0 0 rgba(255,255,255,.22), inset -1px 0 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.35), inset 2px 0 1px -1px rgba(255,96,96,.25), inset -2px 0 1px -1px rgba(96,220,255,.25), 0 12px 30px rgba(0,0,0,.40)'

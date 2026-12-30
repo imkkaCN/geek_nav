@@ -4,17 +4,21 @@ import { createPortal } from 'react-dom'
 import LiquidGlassLayer, { liquidLibEnabled } from './LiquidGlassLayer'
 
 /**
- * 玻璃面自动接入 liquid-glass-react。范围（用户三轮反馈收拢）：
- * 只保留搜索框（单独接入）、顶栏菜单气泡（单独接入）、弹框、设置面板、
- * 下拉、抽屉、Toast、Dock、分段控件；卡片（首页文件夹卡/内容/Docker/
- * 监控/个人中心卡）不再注入折射层，只留半透淡底+细边框，避免满屏玻璃边。
+ * 玻璃面自动接入 liquid-glass-react。范围：搜索框（单独接入）、顶栏菜单
+ * 气泡（单独接入）、弹框、设置面板、下拉、抽屉、Toast、Dock、分段控件，
+ * 以及卡片弱版（首页文件夹卡/内容/Docker/监控/个人中心卡，用户要求加回）：
+ * 卡片折射参数减半、无强色散（paramsFor），亮边/染色在 index.css 弱版层
+ * 同步减弱，hover 才增强——有玻璃感但不密集。文件夹弹框内层磁贴
+ * （.inner-tile）不挂，避免一个个小框框。
  * 扫描玻璃面选择器往内部注入折射背景层（portal），原手搓底色/模糊让位
  * （.has-liquid-lib-auto），亮边阴影保留。Safari/Firefox 不启用
  * （liquidLibEnabled 判定），自动保持手搓版，范围一致。
  * 弹层内嵌套的小面（弹框里的磁贴等）不叠第二层滤镜，避免双重折射发糊；
- * 离屏面由 LiquidGlassLayer 的 IntersectionObserver 卸载滤镜。
+ * 离屏面由 LiquidGlassLayer 的 IntersectionObserver 卸载滤镜（可见区挂载）。
  */
+const CARD_SELECTOR = ".nav-card-surface:not(.inner-tile),[data-slot='card']"
 const SURFACE_SELECTOR = [
+  CARD_SELECTOR,
   '.glass-panel',
   '.glass-edge',
   "[data-slot='dialog-content']",
@@ -55,6 +59,8 @@ interface Entry {
 }
 
 function paramsFor(el: HTMLElement, w: number, h: number) {
+  // 卡片弱版：折射减半、无色散、模糊小，满屏卡也不抢眼/不糊字
+  if (el.matches(CARD_SELECTOR)) return { displacement: 20, aberration: 0, blur: 0.04 }
   const min = Math.min(w, h)
   // 小面降折射：磁贴/分段/提示气泡折射太强会糊字
   if (min < 56) return { displacement: 22, aberration: 1, blur: 0.05 }
@@ -110,6 +116,7 @@ export default function GlassLibAuto() {
         host.setAttribute('aria-hidden', 'true')
         el.appendChild(host)
         el.classList.add('has-liquid-lib-auto')
+        if (el.matches(CARD_SELECTOR)) el.classList.add('has-liquid-card')
         const radius = parseFloat(cs.borderTopLeftRadius) || 0
         entries.set(el, { el, host, radius, ...paramsFor(el, rect.width, rect.height) })
         syncHostHeight(entries.get(el)!)
