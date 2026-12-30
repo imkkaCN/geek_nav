@@ -118,11 +118,11 @@ export default function SearchBox() {
         <div aria-hidden className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[3px]"
           onMouseDown={() => inputRef.current?.blur()} />
       )}
-      {focused && <div aria-hidden className="mx-auto mt-6 mb-1.5 h-[68px] w-full max-w-[680px]" />}
-      <div ref={rootRef}
+      {focused && <div aria-hidden className="mx-auto mt-5 mb-1.5 h-[66px] w-full max-w-[760px]" />}
+      <div ref={rootRef} data-tour="search"
         className={cn(
-          'glass-panel relative z-[45] mx-auto mt-6 mb-1.5 w-full max-w-[680px] rounded-2xl transition-[transform,box-shadow,border-color] duration-200',
-          focused && 'fixed inset-x-0 top-[12vh] z-50 mt-0 w-[min(680px,92vw)] scale-[1.02] border-foreground shadow-2xl ring-[3px] ring-brand-soft max-sm:scale-100')}>
+          'liquid-search relative z-[45] mx-auto mt-5 mb-1.5 w-full max-w-[760px] rounded-2xl transition-[transform,box-shadow,border-color] duration-200',
+          focused && 'fixed inset-x-0 top-[12vh] z-50 mt-0 w-[min(760px,92vw)] scale-[1.02] shadow-2xl ring-[3px] ring-brand-soft max-sm:scale-100')}>
         <div className="flex items-center gap-2 px-2 py-1">
           <Search size={19} className="ml-2 shrink-0 text-muted-foreground" />
           <Input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
@@ -162,8 +162,9 @@ export default function SearchBox() {
             <Hint label={engine.name}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" aria-label={`搜索引擎：${engine.name}，点击切换`}
-                  className="min-h-11 shrink-0 gap-0.5 border-0 bg-transparent px-1.5 py-1.5 text-foreground shadow-none hover:bg-transparent hover:text-foreground">
-                  <EngineLogo id={engine.id} size={21} />
+                  className="min-h-9 shrink-0 gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-[12.5px] text-muted-foreground shadow-none hover:bg-surface-2 hover:text-foreground">
+                  <EngineLogo id={engine.id} size={16} />
+                  <span className="max-sm:hidden">{engine.name.split(' ')[0]}</span>
                   <ChevronDown size={12} strokeWidth={2.4} />
                 </Button>
               </DropdownMenuTrigger>

@@ -4,8 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { intlLocale } from '@/utils/datetime'
 import { Link } from 'react-router'
 import { motion, useReducedMotion } from 'motion/react'
+import NumberFlow from '@number-flow/react'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth'
+import { useTourDemo, useTourStore } from '@/stores/tour'
+import { demoMonitorServers } from '@/api/demo'
 import { useSettingsStore } from '@/stores/settings'
 import {
   opsApi, type MonitorHistoryPoint, type MonitorRange, type MonitorServer,
@@ -97,8 +100,8 @@ function Sparkline({ history }: { history: MonitorServer['history'] }) {
   const seriesDef: Array<{ name: string; color: string; vals: (number | null)[]; fmt: (v: number) => string }> =
     metric === 'net'
       ? [
-          { name: '下载', color: '#38bdf8', vals: pts.map((p) => p.netRxBps ?? null), fmt: fmtRate },
-          { name: '上传', color: '#f472b6', vals: pts.map((p) => p.netTxBps ?? null), fmt: fmtRate },
+          { name: '下载', color: 'var(--foreground)', vals: pts.map((p) => p.netRxBps ?? null), fmt: fmtRate },
+          { name: '上传', color: '#737373', vals: pts.map((p) => p.netTxBps ?? null), fmt: fmtRate },
         ]
       : [{
           name: SPARK_TABS.find((x) => x.v === metric)!.l, color: 'var(--brand)',
@@ -132,8 +135,8 @@ function Sparkline({ history }: { history: MonitorServer['history'] }) {
         <span className="flex-1" />
         {metric === 'net' && (
           <span className="text-[12.5px] text-faint">
-            <i aria-hidden className="mr-1 inline-block h-[3px] w-3 rounded-sm align-middle" style={{ background: '#38bdf8' }} />下载
-            <i aria-hidden className="mx-1 ml-2 inline-block h-[3px] w-3 rounded-sm align-middle" style={{ background: '#f472b6' }} />上传
+            <i aria-hidden className="mr-1 inline-block h-[3px] w-3 rounded-sm align-middle" style={{ background: 'var(--foreground)' }} />下载
+            <i aria-hidden className="mx-1 ml-2 inline-block h-[3px] w-3 rounded-sm align-middle" style={{ background: '#737373' }} />上传
           </span>
         )}
       </div>
@@ -179,6 +182,7 @@ function Sparkline({ history }: { history: MonitorServer['history'] }) {
 
 export default function MonitorPage() {
   const user = useAuthStore((s) => s.user)
+  const tourDemo = useTourDemo()
   const checked = useAuthStore((s) => s.checked)
   const view = useSettingsStore((s) => s.monitorView)
   const updateSettings = useSettingsStore((s) => s.update)
@@ -199,6 +203,7 @@ export default function MonitorPage() {
   tabRef.current = tab
   const userId = user?.id
 
+  const demoSeededRef = useRef(false)
   const loadBindings = useCallback(async () => {
     if (!userId) { setServerBindings({}); return }
     try {
@@ -225,6 +230,26 @@ export default function MonitorPage() {
   }, [userId])
 
   useEffect(() => { void load(); void loadBindings() }, [load, loadBindings])
+  // 引导演示：未登录/无服务器时注入演示监控数据，结束恢复
+  useEffect(() => {
+    if (!tourDemo) {
+      if (demoSeededRef.current) {
+        demoSeededRef.current = false
+        useTourStore.getState().setDemoActive(false)
+        setServers([]); void load()
+      }
+      return
+    }
+    if (!loading && !servers.length && !demoSeededRef.current) {
+      demoSeededRef.current = true
+      setTab('server')
+      setServers(demoMonitorServers)
+      setLoadError('')
+      setUpdatedAt(new Date().toLocaleTimeString(intlLocale(), { hour12: false }))
+      useTourStore.getState().setDemoActive(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourDemo, loading, servers.length])
   useEffect(() => {
     localStorage.setItem(TAB_KEY, tab)
     if (tab === 'server') void load()
@@ -236,6 +261,7 @@ export default function MonitorPage() {
   const lastAutoCollect = useRef(new Map<number, number>())
   useEffect(() => {
     const tick = async () => {
+      if (demoSeededRef.current) return // 演示数据不被轮询冲掉
       const list = await load(true)
       for (const s of list) {
         const stale = !s.metrics?.ts || Date.now() - new Date(s.metrics.ts).getTime() > 60000
@@ -340,10 +366,17 @@ export default function MonitorPage() {
       className={cn('my-1 h-1.5 bg-surface [&_[data-slot=progress-indicator]]:bg-gradient-to-r [&_[data-slot=progress-indicator]]:from-foreground [&_[data-slot=progress-indicator]]:to-muted-foreground',
         (value ?? 0) >= 85 && '[&_[data-slot=progress-indicator]]:from-warn [&_[data-slot=progress-indicator]]:to-bad')} />
   )
-  const stat = (label: string, value: string, bar: number | null, sub: string, subTitle?: string) => (
+  const stat = (label: string, value: string, bar: number | null, sub: string, subTitle?: string,
+    flow?: { value: number; suffix: string; decimals?: number }) => (
     <div className="min-w-0">
       <div className="text-[12.5px] text-faint">{label}</div>
-      <div className="text-[17px] leading-[1.25] font-bold tabular-nums">{value}</div>
+      <div className="text-[20px] leading-[1.25] font-bold tabular-nums">
+        {flow
+          ? <NumberFlow value={flow.value} suffix={flow.suffix}
+              format={{ minimumFractionDigits: flow.decimals ?? 0, maximumFractionDigits: flow.decimals ?? 0 }}
+              animated={!reduceMotion} respectMotionPreference />
+          : value}
+      </div>
       {bar == null ? <div className="my-1 h-1.5" /> : meter(bar)}
       <Hint label={subTitle || sub}>
         <div className="truncate text-[12.5px] text-faint">{sub}</div>
@@ -379,11 +412,14 @@ export default function MonitorPage() {
         {s.metrics ? <>
           <div className="mt-2.5 grid grid-cols-2 gap-2.5 min-[641px]:grid-cols-4">
             {stat('CPU', cpuOf(s) == null ? '—' : `${Math.round(cpuOf(s)! * 10) / 10}%`,
-              cpuOf(s), `负载 ${s.metrics.load1 ?? '—'}`)}
+              cpuOf(s), `负载 ${s.metrics.load1 ?? '—'}`, undefined,
+              cpuOf(s) == null ? undefined : { value: Math.round(cpuOf(s)! * 10) / 10, suffix: '%', decimals: 1 })}
             {stat('内存', memOf(s) == null ? '—' : `${memOf(s)}%`, memOf(s),
-              `${fmtBytes(s.metrics.memUsedMb)} / ${fmtBytes(s.metrics.memTotalMb)}`)}
+              `${fmtBytes(s.metrics.memUsedMb)} / ${fmtBytes(s.metrics.memTotalMb)}`, undefined,
+              memOf(s) == null ? undefined : { value: memOf(s)!, suffix: '%' })}
             {stat('磁盘', diskOf(s) == null ? '—' : `${diskOf(s)}%`, diskOf(s),
-              `${fmtBytes(s.metrics.diskUsedMb)} / ${fmtBytes(s.metrics.diskTotalMb)}`)}
+              `${fmtBytes(s.metrics.diskUsedMb)} / ${fmtBytes(s.metrics.diskTotalMb)}`, undefined,
+              diskOf(s) == null ? undefined : { value: diskOf(s)!, suffix: '%' })}
             {stat('运行时间', s.metrics.uptimeSec ? `${Math.floor(s.metrics.uptimeSec / 86400)} 天` : '—', null,
               `收 ${fmtShort(s.metrics.netRxBytes)} · 发 ${fmtShort(s.metrics.netTxBytes)}` +
               (s.metrics.containerRunning != null
@@ -440,9 +476,9 @@ export default function MonitorPage() {
     <main className="page">
       <div className="mb-3 flex flex-wrap items-start gap-3">
         <div className="min-w-[220px] flex-1">
-          <h1 className="text-[17px] font-bold">监控</h1>
+          <h1 className="text-[26px] leading-tight font-bold">监控</h1>
           <h2 className="sr-only">{tab === 'server' ? '服务器列表' : '服务列表'}</h2>
-          <p className="text-[13.5px] text-muted-foreground">
+          <p className="mt-1 text-[13.5px] text-muted-foreground">
             {tab === 'server'
               ? '全部服务器一屏看完，实时刷新（5 秒轮询，agent 每 10 秒上报）。'
               : 'HTTP / TCP / Ping / SSL 证书检查，服务不可用与证书临期单独告警。'}
@@ -458,14 +494,16 @@ export default function MonitorPage() {
         )}
       </div>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as 'server' | 'service')} className="mb-3.5">
-        <TabsList aria-label="监控类型" className="h-11 max-w-full">
-          <TabsTrigger value="server" className="rounded-md px-[18px] text-[13.5px]">服务器监控</TabsTrigger>
-          <TabsTrigger value="service" className="rounded-md px-[18px] text-[13.5px]">服务监控</TabsTrigger>
-        </TabsList>
-      </Tabs>
 
-      {!user && checked ? (
+      {(tab === 'service' || !servers.length) && (
+        <Tabs data-tour="monitor" value={tab} onValueChange={(v) => setTab(v as 'server' | 'service')} className="mb-3.5">
+          <TabsList aria-label="监控类型" className="h-9 max-w-full">
+            <TabsTrigger value="server" className="rounded-md px-3.5 text-[13.5px]">服务器监控</TabsTrigger>
+            <TabsTrigger value="service" className="rounded-md px-3.5 text-[13.5px]">服务监控</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+      {!user && checked && !tourDemo ? (
         <StateBox title="登录后查看监控">
           <p className="text-muted-foreground">服务器是私有资产，仅本人可见，管理员也无特权。</p>
           <Button asChild className="mt-2"><Link to="/login?redirect=/monitor">去登录</Link></Button>
@@ -484,15 +522,15 @@ export default function MonitorPage() {
           <p className="text-muted-foreground [overflow-wrap:anywhere]">{loadError}</p>
           <Button className="mt-2" onClick={() => void load()}>重试</Button>
         </StateBox>
-      ) : !servers.length && user ? (
+      ) : !servers.length && (user || tourDemo) ? (
         <StateBox title="还没有启用监控的服务器">
           <p className="text-muted-foreground">去「个人中心 → 服务器管理」添加。</p>
           <Button asChild className="mt-2"><Link to="/profile#servers">去个人中心添加服务器</Link></Button>
         </StateBox>
       ) : servers.length ? (
         <>
-          <section aria-label="监控概览" className="nav-card-surface mb-3 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13.5px]">
+          <section aria-label="监控概览" data-tour="monitor" className="nav-card-surface mb-3 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px]">
               {[
                 <>在线 <b className="text-foreground tabular-nums">{onlineCount}/{servers.length}</b></>,
                 <>平均 CPU <b className="text-foreground tabular-nums">{avgOf(cpuOf) ?? '—'}%</b></>,
@@ -506,6 +544,13 @@ export default function MonitorPage() {
                   {node}
                 </span>
               ))}
+              <span className="flex-1" />
+              <Tabs value={tab} onValueChange={(v) => setTab(v as 'server' | 'service')}>
+                <TabsList aria-label="监控类型" className="h-9 max-w-full">
+                  <TabsTrigger value="server" className="rounded-md px-3.5 text-[13.5px]">服务器监控</TabsTrigger>
+                  <TabsTrigger value="service" className="rounded-md px-3.5 text-[13.5px]">服务监控</TabsTrigger>
+                </TabsList>
+              </Tabs>
             </div>
           </section>
           <div className={cn('grid items-start gap-2.5',

@@ -9,6 +9,7 @@ import { toast } from '@/components/common/toast'
 import { errMsg } from '@/utils/permissions'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
+import { useTourStore } from '@/stores/tour'
 import { LOCALES, useT } from '@/lib/i18n'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -160,6 +161,10 @@ export default function SettingsMenu({ onClose }: { onClose: () => void }) {
         </AccordionContent>
       </AccordionItem>
       </Accordion>
+      <Button type="button" variant="outline" className="mt-2.5 min-h-10 w-full"
+        onClick={() => { onClose(); useTourStore.getState().start() }}>
+        重新查看功能引导
+      </Button>
     </div>
   )
 }

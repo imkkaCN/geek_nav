@@ -95,15 +95,16 @@ export default function AppHeader() {
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button type="button" variant="outline" aria-label="AI 接入"
-            className="ai-accent-btn min-h-9 gap-1.5 px-3 py-1.5 font-medium max-md:size-10 max-md:px-0"
+          {/* v2：顶栏 AI 接入改黑白描边，去掉彩虹流光边框（弹窗内按钮的 ai-accent-btn 不动） */}
+          <Button type="button" variant="outline" aria-label="AI 接入" data-tour="ai"
+            className="min-h-9 gap-1.5 border-border-strong bg-transparent px-3 py-1.5 font-medium hover:bg-surface-2 max-md:px-2.5"
             onClick={() => { if (isLoggedIn) setAiOpen(true); else openLogin() }}>
-            <Bot size={17} strokeWidth={2} />
-            <span className="max-md:hidden">AI 接入</span>
+            <Bot size={17} strokeWidth={2} className="max-md:hidden" />
+            <span>AI 接入</span>
           </Button>
           <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
             <PopoverTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label={t('settings')}
+              <Button type="button" variant="ghost" size="icon" aria-label={t('settings')} data-tour="settings"
                 aria-expanded={settingsOpen} className={iconBtn}>
                 <Settings size={19} strokeWidth={1.8}
                   className={`transition-transform duration-300 [transition-timing-function:cubic-bezier(.34,1.4,.64,1)] motion-reduce:transition-none ${settingsOpen ? 'rotate-[120deg]' : ''}`} />

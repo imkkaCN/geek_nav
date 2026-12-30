@@ -25,11 +25,13 @@ import { SegControl } from '@/components/common/form'
  * 本地模式忘记密码走邮箱验证码重置（/auth/password/reset）。
  * initialMode='register' 时直接打开注册表单。
  */
-export default function LoginCard({ initialMode = 'login', onDone, className = '', redirect }: {
+export default function LoginCard({ initialMode = 'login', onDone, className = '', redirect, hideHeading = false }: {
   initialMode?: 'login' | 'register'
   onDone: () => void
   className?: string
   redirect?: string
+  /** 登录页已有页头标题时隐藏卡内「登录」标题，避免重复 */
+  hideHeading?: boolean
 }) {
   const setUser = useAuthStore((s) => s.setUser)
   const refresh = useAuthStore((s) => s.refresh)
@@ -325,7 +327,7 @@ export default function LoginCard({ initialMode = 'login', onDone, className = '
 
   return (
     <section className={`flex flex-col gap-3.5 px-9 py-10 max-md:px-[18px] max-md:py-[22px] ${className}`}>
-      <h2 className="text-center text-[22px] font-semibold text-foreground">登录</h2>
+      {!hideHeading && <h2 className="text-center text-[22px] font-semibold text-foreground">登录</h2>}
       <p className={`${subCls} text-center`}>登录已有账号，或注册新账号</p>
       {step === 1 ? (
         <>

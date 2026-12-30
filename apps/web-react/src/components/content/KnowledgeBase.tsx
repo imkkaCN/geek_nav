@@ -7,6 +7,8 @@ import {
   ArrowLeft, ChevronRight, Eye, Folder, FolderOpen, Menu, Pencil, Pin, Plus, Search, Trash2,
 } from 'lucide-react'
 import { useAuthStore, useIsLoggedIn } from '@/stores/auth'
+import { useTourDemo, useTourStore } from '@/stores/tour'
+import { demoNoteCats, demoNotes } from '@/api/demo'
 import { knowledgeApi, notesApi } from '@/api/content'
 import type { NoteCategoryDto, NoteDto } from '@/api/types'
 import { canManage, errMsg } from '@/utils/permissions'
@@ -21,7 +23,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { ConfirmDialog, OpsDialog, StateBox } from '@/components/ops/shared'
+import { ConfirmDialog, OpsDialog, StateBox, ViewToggle } from '@/components/ops/shared'
+import type { PageView } from '@/stores/settings'
 import Markdown from './Markdown'
 import { cn } from '@/lib/utils'
 
@@ -383,6 +386,7 @@ export default function KnowledgeBase() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const isLoggedIn = useIsLoggedIn()
+  const tourDemo = useTourDemo()
   const [notes, setNotes] = useState<NoteDto[]>([])
   const [cats, setCats] = useState<NoteCategoryDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -392,6 +396,13 @@ export default function KnowledgeBase() {
   const [selected, setSelected] = useState<CatSel>('all')
   const [tag, setTag] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [view, setView] = useState<PageView>(() => {
+    try { return localStorage.getItem('content-view-notes') === 'list' ? 'list' : 'card' } catch { return 'card' }
+  })
+  const changeView = (v: PageView) => {
+    setView(v)
+    try { localStorage.setItem('content-view-notes', v) } catch { /* 忽略 */ }
+  }
   const [busy, setBusy] = useState(false)
   const [editor, setEditor] = useState<{ note: NoteDto | null; form: NoteForm } | null>(null)
   const [catEditor, setCatEditor] = useState<{ cat: NoteCategoryDto | null; name: string; parentId: string } | null>(null)
@@ -419,6 +430,24 @@ export default function KnowledgeBase() {
   }, [debouncedQ, selected, tag])
   useEffect(() => { void loadCats() }, [loadCats, user?.id])
   useEffect(() => { void load() }, [load, user?.id])
+  // 引导演示：无真实条目时注入演示分类与条目，结束恢复
+  const demoSeeded = useRef(false)
+  useEffect(() => {
+    if (!tourDemo) {
+      if (demoSeeded.current) {
+        demoSeeded.current = false
+        useTourStore.getState().setDemoActive(false)
+        setNotes([]); setCats([]); void load(); void loadCats()
+      }
+      return
+    }
+    if (!loading && !notes.length && !query && !tag && selected === 'all' && !demoSeeded.current) {
+      demoSeeded.current = true
+      setNotes(demoNotes); setCats(demoNoteCats); setError('')
+      useTourStore.getState().setDemoActive(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourDemo, loading, notes.length])
 
   const allTags = useMemo(() => {
     const set = new Set<string>()
@@ -457,14 +486,15 @@ export default function KnowledgeBase() {
 
   return (
     <main className="page">
-      <div className="flex flex-wrap items-start justify-between gap-3.5">
+      <div data-tour="notes" className="flex flex-wrap items-start justify-between gap-3.5">
         <div>
-          <h1 className="text-[17px] font-bold tracking-[-0.01em]">知识库</h1>
-          <p className="mt-0.5 max-w-[640px] text-[13.5px] text-muted-foreground">
+          <h1 className="text-[26px] leading-tight font-bold tracking-[-0.01em]">知识库</h1>
+          <p className="mt-1.5 max-w-[640px] text-[13.5px] text-muted-foreground">
             分类、标签与 Markdown 条目，沉淀基础设施、部署运维与故障手册。条目一律私有。
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ViewToggle value={view} onChange={changeView} />
           <Button variant="outline" className="md:hidden" onClick={() => setDrawerOpen(true)}>
             <Menu />分类
           </Button>
@@ -499,7 +529,7 @@ export default function KnowledgeBase() {
             <label className="relative max-w-[420px] flex-[1_1_220px] max-sm:max-w-none">
               <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[17px] -translate-y-1/2 text-faint" />
               <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索知识库…" aria-label="搜索知识库" className="rounded-md pl-10" />
+                placeholder="搜索知识库…" aria-label="搜索知识库" className="h-11 rounded-md pl-10" />
             </label>
             <span className="text-[13px] text-muted-foreground">{notes.length} 条</span>
           </div>
@@ -513,7 +543,7 @@ export default function KnowledgeBase() {
           )}
 
           {loading ? (
-            <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1" aria-busy="true">
+            <div className="mt-4 grid gap-3.5 md:grid-cols-2" aria-busy="true">
               {Array.from({ length: 6 }, (_, i) => (
                 <Skeleton key={i} className="min-h-[140px] rounded-[var(--radius)] bg-surface" />
               ))}
@@ -544,11 +574,14 @@ export default function KnowledgeBase() {
               </StateBox>
             </div>
           ) : (
-            <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-sm:grid-cols-1">
+            <div className={view === 'list'
+              ? 'mt-4 flex flex-col gap-2.5'
+              : 'mt-4 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3'}>
               {notes.map((n) => (
                 <article key={n.id} title="点击查看条目详情"
                   onClick={() => navigate(`/notes/${n.id}`)}
-                  className="nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-[7px] p-3.5 transition-colors hover:border-border-strong">
+                  className={cn('nav-card-surface group flex min-w-0 cursor-pointer flex-col gap-2 p-4 transition-colors hover:border-border-strong',
+                    view === 'card' && 'min-h-[168px]')}>
                   <div className="flex items-start gap-2">
                     <button type="button" onClick={() => navigate(`/notes/${n.id}`)}
                       className="min-w-0 flex-1 text-left">
@@ -559,7 +592,7 @@ export default function KnowledgeBase() {
                     {n.pinned && <Pin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="置顶" />}
                   </div>
                   {n.excerpt && (
-                    <p className="line-clamp-4 text-[13.5px] text-muted-foreground [overflow-wrap:anywhere]">{n.excerpt}</p>
+                    <p className="line-clamp-2 text-[13.5px] text-muted-foreground [overflow-wrap:anywhere]">{n.excerpt}</p>
                   )}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="outline">{catPath(cats, n.categoryId)}</Badge>
@@ -570,11 +603,12 @@ export default function KnowledgeBase() {
                       </button>
                     ))}
                     {n.visibility === 'public' && <Badge variant="outline">公共（旧备忘）</Badge>}
+                    {n.remindAt && <Badge variant="outline">提醒 {fmtDateTimeShort(n.remindAt)}</Badge>}
                   </div>
                   <div onClick={(e) => e.stopPropagation()}
                     className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-[12.5px] text-faint">
                     <Button variant="outline" size="sm" onClick={() => navigate(`/notes/${n.id}`)}>
-                      <Eye />查看
+                      <Eye />打开
                     </Button>
                     <span>更新 {fmtDateTimeShort(n.updatedAt)}</span>
                     {n.lastVerifiedAt && <span>验证 {fmtDateTimeShort(n.lastVerifiedAt)}</span>}

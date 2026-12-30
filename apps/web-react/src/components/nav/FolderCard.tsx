@@ -82,9 +82,9 @@ export default function FolderCard({
       <Button type="button" variant="ghost" data-card-id={item.id} data-card-type="folder" data-group-id={item.groupId}
         onClick={() => { setPathIds([]); setOpen(true) }} onDragStart={(e) => e.preventDefault()}
         aria-label={`文件夹 ${item.title}，${totalLinks} 个链接，${totalSubs} 个子文件夹`}
-        className={`nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[11px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:justify-center max-sm:gap-[7px] max-sm:rounded-[18px] max-sm:text-center ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
-        {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐 */}
-        <span className={`grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
+        className={`folder-card nav-card-surface relative flex w-full min-w-0 cursor-pointer items-center justify-start gap-[13px] overflow-hidden rounded-[var(--radius)] text-left font-normal whitespace-normal text-foreground transition-[transform,border-color] duration-150 select-none [-webkit-touch-callout:none] hover:-translate-y-0.5 hover:border-border-strong hover:bg-transparent max-sm:flex-col max-sm:items-start max-sm:justify-between max-sm:gap-[7px] max-sm:rounded-[18px] ${layoutCls} ${editMode ? 'editing-card hover:translate-y-0' : ''} ${dragState === 'placeholder' ? 'drag-placeholder' : ''} ${dragState === 'target' ? 'drop-target' : ''}`}>
+        {/* 3×3 预览：1-9 个统一三列三行，不足留空位保持对齐；图标默认灰度、hover 恢复彩色 */}
+        <span className={`folder-preview grid shrink-0 grid-cols-3 grid-rows-3 gap-[3px] overflow-hidden border border-border bg-surface-2 ${previewCls}`}>
           {previewLinks.length || item.folders.length ? (
             Array.from({ length: 9 }, (_, i) => {
               const c = previewLinks[i]
@@ -99,14 +99,16 @@ export default function FolderCard({
             <span className="col-span-full row-span-full grid place-items-center text-[12.5px] text-faint">空</span>
           )}
         </span>
-        <span className={`flex min-w-0 flex-col gap-0.5 max-sm:w-full max-sm:items-center ${layout === 'list' ? 'max-sm:w-auto max-sm:items-start' : ''}`}>
-          <span className="flex min-w-0 items-center gap-1.5 max-sm:justify-center">
-            <span data-no-i18n className="truncate text-[15px] font-semibold max-sm:max-w-full max-sm:text-[13.5px]">
+        <span className={`flex min-w-0 flex-1 flex-col gap-0.5 max-sm:w-full ${layout === 'list' ? 'max-sm:w-auto' : ''}`}>
+          <span className="flex w-full min-w-0 items-baseline gap-2">
+            <span data-no-i18n className="min-w-0 flex-1 truncate text-[15px] font-semibold max-sm:text-[14px]">
               {item.title}
             </span>
+            {/* v2：数量右对齐填满卡片空白 */}
+            <span aria-hidden className="shrink-0 text-[13px] text-faint tabular-nums">{totalLinks}</span>
           </span>
-          <span data-no-i18n className={`max-w-full truncate text-[13.5px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
-            {item.description || `${totalLinks} 个链接${totalSubs ? ` · ${totalSubs} 个文件夹` : ''}`}
+          <span data-no-i18n className={`max-w-full truncate text-[13px] text-muted-foreground ${layout === 'list' ? '' : 'max-sm:hidden'}`}>
+            {item.description || (totalSubs ? `${totalSubs} 个子文件夹` : '文件夹')}
           </span>
         </span>
         {editMode && (manageable || showHide) && (

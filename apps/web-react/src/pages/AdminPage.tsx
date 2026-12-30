@@ -1,12 +1,11 @@
 'use client'
 // base: shadcn/ui + animate-ui motion（Button/Badge 原语）
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { RefreshCw, Upload } from 'lucide-react'
 import { useAuthStore, useIsAdmin, useIsLoggedIn } from '@/stores/auth'
 import { adminApi } from '@/api/admin'
 import { opsApi, type AuditLog } from '@/api/ops'
-import { ApiError } from '@/api/client'
 import type { AuthUser, UserRole } from '@/api/types'
 import { errMsg } from '@/utils/permissions'
 import { fmtDateTime } from '@/utils/datetime'
@@ -85,48 +84,50 @@ export function SiteSettings() {
     } catch (e) { toast(errMsg(e, '保存失败'), 'error') } finally { setSaving(false) }
   }
   return (
-    <section className="nav-card-surface flex min-w-0 flex-1 flex-col gap-3 p-4">
-      <h2 className="text-[17px] font-semibold">站点设置</h2>
-      <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
-        {field('title', '站点标题', 'GeekNav')}
-        {field('heroSubtitle', '问候副标题', '所有服务，一个入口。（留空跟随语言）')}
-        {field('footerName', '页脚名称', 'GeekNav')}
-        {uploadField('icon', 'iconUrl', '图标 Icon')}
-        {uploadField('favicon', 'faviconUrl', 'Favicon')}
-        {field('footerIntro', '页脚介绍', '一句话介绍')}
-        {field('footerCopyright', '页脚版权', '© 2026 …（留空自动）')}
-        {field('icpBeian', 'ICP 备案号', '京ICP备…号（留空不显示）')}
-        {field('policeBeian', '公安备案号', '京公网安备…号（留空不显示）')}
-        {field('contactEmail', '联系邮箱', 'support@example.com（留空不显示）')}
-        {field('contactUrl', '联系链接', 'https://…（留空不显示）')}
-      </div>
-      {(form.iconUrl || form.faviconUrl) && (
-        <div className="flex items-center gap-3 text-[13.5px] text-muted-foreground">
-          {form.iconUrl && <img src={form.iconUrl} alt="" className="size-[42px] object-contain" />}
-          {form.faviconUrl && <img src={form.faviconUrl} alt="" className="size-6 object-contain" />}
-          <span>预览</span>
+    <section className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="grid grid-cols-2 items-start gap-3 max-md:grid-cols-1">
+        <div className="nav-card-surface flex flex-col gap-3 p-4">
+          <h2 className="text-[15px] font-semibold">站点</h2>
+          {field('title', '站点标题', 'GeekNav')}
+          {field('heroSubtitle', '问候副标题', '所有服务，一个入口。（留空跟随语言）')}
+          {uploadField('icon', 'iconUrl', '图标 Icon')}
+          {uploadField('favicon', 'faviconUrl', 'Favicon')}
+          {(form.iconUrl || form.faviconUrl) && (
+            <div className="flex items-center gap-3 text-[13.5px] text-muted-foreground">
+              {form.iconUrl && <img src={form.iconUrl} alt="" className="size-[42px] object-contain" />}
+              {form.faviconUrl && <img src={form.faviconUrl} alt="" className="size-6 object-contain" />}
+              <span>预览</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="site-hitokotoEnabled">每日一言</Label>
+            <Switch id="site-hitokotoEnabled" checked={hitokotoOn} onCheckedChange={setHitokotoOn} />
+          </div>
+          {field('hitokotoApi', '一言 API', '留空用一言 v1.hitokoto.cn')}
         </div>
-      )}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex items-center gap-2 pb-2">
-          <Switch id="site-hitokotoEnabled" checked={hitokotoOn} onCheckedChange={setHitokotoOn} />
-          <Label htmlFor="site-hitokotoEnabled">每日一言</Label>
+        <div className="nav-card-surface flex flex-col gap-3 p-4">
+          <h2 className="text-[15px] font-semibold">页脚</h2>
+          {field('footerName', '页脚名称', 'GeekNav')}
+          {field('footerIntro', '页脚介绍', '一句话介绍')}
+          {field('footerCopyright', '页脚版权', '© 2026 …（留空自动）')}
+          {field('icpBeian', 'ICP 备案号', '京ICP备…号（留空不显示）')}
+          {field('policeBeian', '公安备案号', '京公网安备…号（留空不显示）')}
+          {field('contactEmail', '联系邮箱', 'support@example.com（留空不显示）')}
+          {field('contactUrl', '联系链接', 'https://…（留空不显示）')}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="site-footerLinks">页脚链接</Label>
+            <Textarea id="site-footerLinks" rows={4} value={form.footerLinks}
+              placeholder={'每行一条：名称|https://example.com'}
+              onChange={(e) => setForm({ ...form, footerLinks: e.target.value })} />
+          </div>
         </div>
-        <div className="min-w-[240px] flex-1">{field('hitokotoApi', '一言 API', '留空用一言 v1.hitokoto.cn')}</div>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="site-footerLinks">页脚链接</Label>
-        <Textarea id="site-footerLinks" rows={4} value={form.footerLinks}
-          placeholder={'每行一条：名称|https://example.com'}
-          onChange={(e) => setForm({ ...form, footerLinks: e.target.value })} />
-      </div>
-      <div>
-        <Button disabled={saving} onClick={() => void save()}>{saving ? <Spinner /> : null}保存站点设置</Button>
+      <div className="flex justify-end">
+        <Button disabled={saving} onClick={() => void save()}>{saving ? <Spinner /> : null}保存全局设置</Button>
       </div>
     </section>
   )
 }
-
 
 export function AdminUsersPanel() {
   const user = useAuthStore((s) => s.user)
@@ -240,122 +241,59 @@ export function AdminAuditPanel() {
   )
 }
 
-/** 管理员面板（对齐 Vue AdminView）：用户列表/角色/删除 + 自己的 ops 审计 */
+/** 管理后台：站点设置 / 用户管理 / 操作审计三模块页签（与个人中心管理员组共用面板） */
 export default function AdminPage() {
-  const user = useAuthStore((s) => s.user)
   const checked = useAuthStore((s) => s.checked)
   const isLoggedIn = useIsLoggedIn()
   const isAdmin = useIsAdmin()
-  const [users, setUsers] = useState<AuthUser[]>([])
-  const [audit, setAudit] = useState<AuditLog[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [confirmState, setConfirmState] = useState<{
-    title: string; body: string; label: string; danger: boolean
-    run: () => Promise<void>
-  } | null>(null)
-
-  const load = useCallback(async () => {
-    setLoading(true); setLoadError('')
-    try {
-      setUsers(await adminApi.listUsers())
-      setAudit((await opsApi.audit(30).catch(() => ({ logs: [] }))).logs)
-    } catch (e) {
-      setLoadError(e instanceof ApiError && e.status === 403
-        ? '只有管理员可以访问此面板。' : errMsg(e, '用户列表加载失败'))
-    } finally { setLoading(false) }
-  }, [])
-  useEffect(() => { void load() }, [load])
-
-  function askRole(u: AuthUser, role: UserRole) {
-    setConfirmState({
-      title: role === 'admin' ? '设为管理员？' : '降为普通用户？',
-      body: `「${u.nickname}」（${u.email}）将${role === 'admin' ? '获得管理员权限，可管理公共内容与全部用户' : '失去管理员权限'}。`,
-      label: '确认', danger: role !== 'admin',
-      run: async () => {
-        const { user: updated } = await adminApi.setRole(u.id, role)
-        setUsers((list) => list.map((x) => (x.id === u.id ? updated : x)))
-        toast('角色已更新')
-      },
-    })
-  }
-  function askDelete(u: AuthUser) {
-    setConfirmState({
-      title: '删除用户？',
-      body: `「${u.nickname}」（${u.email}）及其私有导航、内容与服务器配置将被一并删除，此操作不可恢复。`,
-      label: '确认删除', danger: true,
-      run: async () => {
-        await adminApi.removeUser(u.id)
-        setUsers((list) => list.filter((x) => x.id !== u.id))
-        toast('用户已删除')
-      },
-    })
-  }
-  async function runConfirm() {
-    if (!confirmState || busy) return
-    setBusy(true)
-    try { await confirmState.run(); setConfirmState(null) }
-    catch (e) { toast(errMsg(e, '操作失败'), 'error'); setConfirmState(null) }
-    finally { setBusy(false) }
-  }
-
+  const [tab, setTab] = useState<'site' | 'users' | 'audit'>('site')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const tabs = [
+    { id: 'site', label: '站点设置' },
+    { id: 'users', label: '用户管理' },
+    { id: 'audit', label: '操作审计' },
+  ] as const
   return (
-    <main className="page flex max-w-[900px] flex-col gap-3">
+    <main className="page flex max-w-[1220px] flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3.5">
         <div>
-          <h1 className="text-[17px] font-bold tracking-[-0.01em]">管理员面板</h1>
-          <p className="mt-0.5 max-w-[640px] text-[13.5px] text-muted-foreground">
-            用户与角色管理。服务器等私有资产管理员也无特权，不在此展示。
-          </p>
+          <h1 className="text-[26px] font-bold tracking-[-0.01em]">管理后台</h1>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">站点设置、用户管理与操作审计</p>
         </div>
-        <Button variant="outline" disabled={loading} onClick={load}>
-          {loading ? <Spinner /> : <RefreshCw />}刷新
+        <Button variant="outline" onClick={() => setRefreshKey((k) => k + 1)}>
+          <RefreshCw />刷新
         </Button>
       </div>
-
       {!isLoggedIn && checked ? (
         <StateBox title="登录后访问">
-          <Button asChild className="mt-1.5">
-            <Link to="/login?redirect=/admin">去登录</Link>
-          </Button>
+          <Button asChild className="mt-1.5"><Link to="/login?redirect=/admin">去登录</Link></Button>
         </StateBox>
       ) : checked && !isAdmin ? (
         <StateBox title="无管理员权限">
-          <p className="text-[13.5px] text-muted-foreground">
-            当前账号是普通用户，此面板仅管理员可用。
-          </p>
-          <Button asChild variant="outline" className="mt-1.5">
-            <Link to="/profile">回个人中心</Link>
-          </Button>
+          <p className="text-[13.5px] text-muted-foreground">当前账号是普通用户，此面板仅管理员可用。</p>
+          <Button asChild variant="outline" className="mt-1.5"><Link to="/profile">回个人中心</Link></Button>
         </StateBox>
-      ) : loading ? (
-        <StateBox>
-          <p className="text-[13.5px] text-muted-foreground">加载中…</p>
-        </StateBox>
-      ) : loadError ? (
-        <StateBox title="加载失败">
-          <p className="text-[13.5px] text-muted-foreground">{loadError}</p>
-          <Button className="mt-1.5" onClick={load}>重试</Button>
-        </StateBox>
+      ) : !checked ? (
+        <StateBox><p className="text-[13.5px] text-muted-foreground">加载中…</p></StateBox>
       ) : (
         <>
-          <SiteSettings />
-          <AdminUsersPanel />
-          <AdminAuditPanel />
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="管理后台模块">
+            {tabs.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+                className={cn('inline-flex min-h-10 items-center rounded-md border px-4 text-[13.5px] transition-colors',
+                  tab === t.id ? 'border-foreground bg-foreground font-semibold text-background'
+                    : 'border-border text-muted-foreground hover:text-foreground')}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div key={refreshKey} className="flex min-w-0">
+            {tab === 'site' && <SiteSettings />}
+            {tab === 'users' && <AdminUsersPanel />}
+            {tab === 'audit' && <AdminAuditPanel />}
+          </div>
         </>
       )}
-
-      <ConfirmDialog
-        open={!!confirmState}
-        title={confirmState?.title || ''}
-        body={confirmState?.body || ''}
-        label={confirmState?.label || ''}
-        danger={confirmState?.danger}
-        busy={busy}
-        onClose={() => setConfirmState(null)}
-        onConfirm={runConfirm}
-      />
     </main>
   )
 }
