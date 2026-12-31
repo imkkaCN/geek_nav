@@ -18,7 +18,9 @@
 令牌只从环境变量读，绝不写进文件或日志。
 """
 import argparse
+import gzip
 import hashlib
+import http.client
 import json
 import time
 import uuid
@@ -68,18 +70,23 @@ def request(method, path, body=None, idempotency_key=None):
     """批量导入带幂等键：网络中断/5xx 自动重试（同一键），服务端返回第一次结果，不重复创建。"""
     url = base_url() + path
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
-    attempts = 3 if idempotency_key else 1
+    # GET 与带幂等键的导入可安全重试；大列表走 gzip，避免代理截断未压缩的 chunked 响应
+    attempts = 3 if (idempotency_key or method == "GET") else 1
     for attempt in range(attempts):
         headers = {
             "Authorization": f"Bearer {token()}",
             "Content-Type": "application/json",
+            "Accept-Encoding": "gzip",
         }
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
-                text = resp.read().decode("utf-8")
+                raw = resp.read()
+                if resp.headers.get("Content-Encoding", "").lower() == "gzip":
+                    raw = gzip.decompress(raw)
+                text = raw.decode("utf-8")
                 return json.loads(text) if text else {"ok": True}
         except urllib.error.HTTPError as e:
             if e.code >= 500 and attempt < attempts - 1:
@@ -96,7 +103,8 @@ def request(method, path, body=None, idempotency_key=None):
                 404: "内容不存在或不属于你",
             }
             fail(hints.get(e.code, f"请求失败 HTTP {e.code}"), status=e.code, detail=detail)
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                http.client.IncompleteRead) as e:
             if attempt < attempts - 1:
                 time.sleep(1 + attempt)
                 continue

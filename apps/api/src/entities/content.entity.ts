@@ -64,8 +64,10 @@ export class SkillFile {
   @ManyToOne(() => Skill, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'skill_id' }) skill: Skill;
   @Column({ type: 'varchar', length: 512, comment: '相对路径(如scripts/run.py)' }) path: string;
   @Column({ name: 'path_hash', type: 'varchar', length: 64, comment: '路径SHA-256(唯一索引用)' }) pathHash: string;
-  // MySQL 迁移建 MEDIUMTEXT；实体用 text 兼容 SQLite
-  @Column({ type: 'text', nullable: true, comment: '文本内容(二进制为空)' }) content: string | null;
+  // 旧版文本内容列：2026-12-31 起文件本体落盘（storage_key 引用），此列迁移后清空保留兼容
+  @Column({ type: 'text', nullable: true, comment: '旧版文本内容(已迁移落盘,新写入为空)' }) content: string | null;
+  /** 内容寻址文件存储引用（SHA-256，文件在 DATA_DIR/skill-files）；二进制为空 */
+  @Column({ name: 'storage_key', type: 'varchar', length: 80, nullable: true, comment: '文件存储引用(SHA-256)' }) storageKey: string | null;
   @Column({ type: 'int', default: 0, comment: '文件大小(字节)' }) size: number;
   @Column({ type: 'varchar', length: 80, comment: '内容哈希(SHA-256,大二进制为git:前缀)' }) hash: string;
   @Column({ name: 'is_binary', type: 'tinyint', width: 1, default: 0, comment: '是否二进制(1是/0否)' }) isBinary: boolean;
