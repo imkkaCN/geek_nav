@@ -280,7 +280,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "sync-skills":
-        paths = ([args.resource] if args.resource else []) + list(args.paths)
+        paths = ([args.resource] if args.resource else []) + ([args.arg] if args.arg else []) + list(args.paths)
         print(json.dumps(sync_skills(paths), ensure_ascii=False, indent=2))
         return
     if args.resource not in RESOURCES:
