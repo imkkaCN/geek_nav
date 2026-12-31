@@ -4,6 +4,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { ApiToken, HiddenTarget, Note, NoteCategory, Prompt, Skill, SkillFile, Todo, User, UserHiddenPublic, Visibility } from '../entities';
 import { sha256Hex } from '../common/crypto';
+import { gcSkillFileBlobs, getBlob, putBlob } from '../common/skill-file-storage';
 import { normalizeScopes } from '../common/api-scopes';
 import { ContentReorderEntry } from './dto';
 import {
@@ -125,21 +126,33 @@ export class ContentService {
     return { files: limited.files, skipped: [...skipped, ...limited.skipped] };
   }
 
-  /** 整包替换某 Skill 的文件（先删后建）；files 为空数组即清空 */
+  /**
+   * 整包替换某 Skill 的文件（先删后建）；files 为空数组即清空。
+   * 文件本体按内容哈希落盘（DATA_DIR/skill-files），DB 只存元数据+storageKey；
+   * 二进制只记录路径/大小/哈希。被替换掉的旧文件由 GC 在宽限期后回收。
+   */
   async replaceSkillFiles(skillId: number, files: SkillPackageFile[], m?: EntityManager | null) {
     const repo = this.filesRepo(m);
     await repo.delete({ skillId });
     for (const f of files) {
+      const storageKey = f.content != null ? await putBlob(f.content) : null;
       await repo.save(repo.create({
         skillId, path: f.path, pathHash: sha256(f.path),
-        content: f.content, size: f.size, hash: f.hash, isBinary: f.binary,
+        content: null, storageKey, size: f.size, hash: f.hash, isBinary: f.binary,
       } as Partial<SkillFile>));
     }
+    if (!m) await gcSkillFileBlobs(this.ds);
   }
 
-  async skillFilesOf(skillId: number, m?: EntityManager | null): Promise<SkillFile[]> {
+  /** 整包文件行；hydrate=true 时把落盘内容读回 content（旧行 content 直读兼容） */
+  async skillFilesOf(skillId: number, m?: EntityManager | null, hydrate = false): Promise<SkillFile[]> {
     try {
-      return await this.filesRepo(m).find({ where: { skillId }, order: { path: 'ASC' } });
+      const rows = await this.filesRepo(m).find({ where: { skillId }, order: { path: 'ASC' } });
+      if (hydrate) {
+        for (const r of rows)
+          if (r.content == null && r.storageKey) r.content = await getBlob(r.storageKey);
+      }
+      return rows;
     } catch { return []; } // 旧库/单测无表时按无整包处理，不报错
   }
 
@@ -230,7 +243,8 @@ export class ContentService {
   async remove(kind: ContentKind, user: User, id: number, viaToken = false) {
     const row = await this.getVisible(kind, user, id);
     this.assertCanManage(row, user, viaToken);
-    await this.repo(kind).remove(row);
+    await this.repo(kind).remove(row); // Skill 级联删文件行；落盘文件由 GC 回收（快照引用不误删）
+    if (kind === 'skill') await gcSkillFileBlobs(this.ds);
     return { ok: true };
   }
 
@@ -480,7 +494,7 @@ export class ContentService {
    * 命中更新、未命中新建；重复导入不产生重复。visibility 传 public 直接 403。
    */
   async importContent(kind: 'prompt' | 'skill' | 'todo', user: User, entries: Array<Record<string, any>>) {
-    return this.tx(async (m) => {
+    const result = await this.tx(async (m) => {
     const repo = this.repoTx(kind, m);
     const mine: any[] = await repo.find({ where: { ownerId: user.id, visibility: 'private' } });
     const keyOf = (r: any) => kind === 'skill'
@@ -529,6 +543,8 @@ export class ContentService {
     }
     return { ok: true, created, updated, ids, ...(fileReports.length ? { files: fileReports } : {}) };
     });
+    if (kind === 'skill') await gcSkillFileBlobs(this.ds);
+    return result;
   }
 
   /* ---- Skill 开源导入 / 更新检查 / 导出 ---- */
@@ -699,7 +715,7 @@ export class ContentService {
     const files = stored.length
       ? stored.map((f) => ({
         id: f.id, path: f.path, size: f.size, hash: f.hash, binary: !!f.isBinary,
-        hasContent: f.content != null,
+        hasContent: f.content != null || f.storageKey != null,
       }))
       : [{ id: 0, path: 'SKILL.md', size: Buffer.byteLength(row.content, 'utf8'), hash: sha256(row.content), binary: false, hasContent: true }];
     return { files, hasPackage: stored.length > 0 };
@@ -710,7 +726,7 @@ export class ContentService {
     const row: Skill = await this.getVisible('skill', user, id);
     if (/^skill\.md$/i.test(path))
       return { path: 'SKILL.md', content: row.content, size: Buffer.byteLength(row.content, 'utf8'), binary: false };
-    const stored = await this.skillFilesOf(row.id);
+    const stored = await this.skillFilesOf(row.id, null, true);
     const hit = stored.find((f) => f.path === path);
     if (!hit) throw new NotFoundException('文件不存在');
     return { path: hit.path, content: hit.content, size: hit.size, binary: !!hit.isBinary };
@@ -720,7 +736,7 @@ export class ContentService {
   async exportSkill(user: User | null, id: number) {
     const row: Skill = await this.getVisible('skill', user, id);
     const md = buildSkillMd(row);
-    const stored = await this.skillFilesOf(row.id);
+    const stored = await this.skillFilesOf(row.id, null, true);
     const notes: string[] = [];
     if (row.sourceUrl) notes.push(`- 来源：${row.sourceUrl}`);
     if (row.licenseUrl) notes.push(`- 许可证：${row.licenseUrl}`);

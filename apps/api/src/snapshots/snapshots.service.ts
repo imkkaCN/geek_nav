@@ -4,13 +4,18 @@ import {
   ApiSnapshot, Folder, FolderItem, IdempotencyRecord, NavGroup, NavItem,
   Note, NoteCategory, Prompt, Skill, SkillFile, Todo, User,
 } from '../entities';
+import {
+  collectBlobRefs, expandBlobRefs, externalizeLongStrings, gcSkillFileBlobs, hasBlob, putBlob,
+} from '../common/skill-file-storage';
 
 export type SnapshotResource = 'bookmarks' | 'notes' | 'prompts' | 'skills' | 'todos' | 'all';
 const RESOURCES: SnapshotResource[] = ['bookmarks', 'notes', 'prompts', 'skills', 'todos'];
 
 /**
  * 写前快照 + 恢复 + 批量幂等：
- * - token 批量写入/整理/删除前自动快照受影响资源（本人私有数据全量 JSON），保留最近 N 份。
+ * - token 批量写入/整理/删除前自动快照受影响资源，保留最近 N 份。
+ * - 快照只存清单：整包文件与长文本落盘内容寻址存储，快照 JSON 只留哈希引用（KB 级）；
+ *   旧版全量 JSON 快照兼容恢复。
  * - 恢复只允许登录会话（守卫层 token 访问 /snapshots 一律 403）；恢复前再存一份当前状态。
  * - 恢复用新 id 重映射关系，不依赖旧 id 是否被复用；公共内容永不被快照/恢复触碰。
  * - 幂等：同用户同 key 重复提交返回第一次响应，网络中断重试不重复创建。
@@ -51,7 +56,10 @@ export class SnapshotsService {
     const rows = await this.repo(entity, m).find({ where: { ownerId: user.id, visibility: 'private' } });
     return { rows: rows.map(({ owner, ...r }: any) => r) };
   }
-  /** Skill 快照含整包文件（按旧 skill id 分组），恢复时重映射到新 id */
+  /**
+   * Skill 快照含整包文件清单（按旧 skill id 分组），恢复时重映射到新 id。
+   * 文件本体不进快照 JSON：只留 storageKey 引用；旧行 content 在捕获时顺手落盘外部化。
+   */
   private async dumpSkills(user: User, m?: EntityManager) {
     const base = await this.dumpContent(Skill, user, m);
     const ids = base.rows.map((r: any) => r.id);
@@ -61,7 +69,19 @@ export class SnapshotsService {
         ? await this.repo(SkillFile, m).find({ where: { skillId: In(ids) } })
         : [];
     } catch { files = []; }
-    return { ...base, files: files.map(({ skill, ...r }: any) => r) };
+    const manifest = [];
+    for (const f of files) {
+      const { skill, content, ...rest } = f;
+      if (content != null && !rest.storageKey) {
+        rest.storageKey = await putBlob(String(content));
+        // 存量行顺手迁移（SQLite 无迁移脚本靠这里；失败不阻断快照，清单引用已成立）
+        try {
+          await this.repo(SkillFile, m).save({ ...f, content: null, storageKey: rest.storageKey });
+        } catch { /* 清单引用已落盘，行迁移下次再试 */ }
+      }
+      manifest.push(rest);
+    }
+    return { ...base, files: manifest };
   }
   private async dump(user: User, resource: SnapshotResource, m?: EntityManager): Promise<any> {
     switch (resource) {
@@ -79,16 +99,18 @@ export class SnapshotsService {
   }
 
   async capture(user: User, resource: SnapshotResource, label: string, tokenName?: string | null) {
-    const data = await this.dump(user, resource);
+    // 清单化：长文本（正文/描述等）落盘引用，快照 JSON 保持 KB 级，不撞 max_allowed_packet
+    const data = await externalizeLongStrings(await this.dump(user, resource));
     const repo = this.repo(ApiSnapshot);
     const row = await repo.save(repo.create({
       ownerId: user.id, resource, label: label.slice(0, 255),
       tokenName: tokenName ?? null, data: JSON.stringify(data),
     }));
-    // 保留最近 N 份（每用户），旧的删掉
+    // 保留最近 N 份（每用户），旧的删掉；被删快照独占的文件由 GC 回收
     const all = await repo.find({ where: { ownerId: user.id }, order: { id: 'DESC' } });
     const excess = all.slice(this.keep());
     for (const old of excess) await repo.remove(old);
+    if (excess.length) await gcSkillFileBlobs(this.ds);
     return { id: row.id, resource, label: row.label, createdAt: row.createdAt };
   }
 
@@ -103,6 +125,7 @@ export class SnapshotsService {
     const row = await this.repo(ApiSnapshot).findOne({ where: { id } });
     if (!row || row.ownerId !== user.id) throw new NotFoundException('快照不存在');
     await this.repo(ApiSnapshot).remove(row);
+    await gcSkillFileBlobs(this.ds);
     return { ok: true };
   }
 
@@ -204,8 +227,12 @@ export class SnapshotsService {
     for (const f of data.files ?? []) {
       const skillId = idMap.get(f.skillId);
       if (!skillId) continue;
+      // 新清单带 storageKey 直接引用落盘文件；旧快照带 content 现场落盘
+      const { content, ...rest } = this.clean(f);
+      const storageKey = rest.storageKey
+        ?? (typeof content === 'string' ? await putBlob(content) : null);
       await filesRepo.save(filesRepo.create({
-        ...this.clean(f), skillId, isBinary: !!f.isBinary,
+        ...rest, content: null, storageKey, skillId, isBinary: !!f.isBinary,
       }));
     }
   }
@@ -225,8 +252,14 @@ export class SnapshotsService {
     const row = await this.repo(ApiSnapshot).findOne({ where: { id } });
     if (!row || row.ownerId !== user.id) throw new NotFoundException('快照不存在');
     if (![...RESOURCES, 'all'].includes(row.resource)) throw new BadRequestException('快照资源类型不合法');
+    let parsed: any;
+    try { parsed = JSON.parse(row.data); } catch { throw new BadRequestException('快照数据损坏'); }
+    // 清单引用的落盘文件必须都在，缺了就明确报错，不恢复出残缺数据
+    for (const hash of collectBlobRefs(parsed))
+      if (!hasBlob(hash)) throw new BadRequestException('快照引用的文件缺失，无法恢复（数据目录可能被清理）');
     let data: any;
-    try { data = JSON.parse(row.data); } catch { throw new BadRequestException('快照数据损坏'); }
+    try { data = await expandBlobRefs(parsed); }
+    catch (e) { throw new BadRequestException(e instanceof Error ? e.message : '快照数据损坏'); }
     // 恢复前先存当前状态，恢复错了还能再回来
     await this.capture(user, row.resource as SnapshotResource, `恢复快照 #${row.id} 前的自动快照`, null);
     if (!this.ds) throw new Error('SnapshotsService 需要 DataSource');
