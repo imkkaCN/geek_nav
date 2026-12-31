@@ -2,6 +2,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.6.5] - 2026-12-31
+
+### 修复
+- 功能引导欢迎卡出现即记已看：直接关页面、不点跳过也不再重复弹出（此前只有跳过/走完才记，会每天弹）。登录用户同步账号标记，换设备/换浏览器以账号为准不重复引导；设置里重新查看入口保留。
+
+### English
+- The first-run tour welcome card now marks itself seen as soon as it appears, so closing the page without skipping no longer brings it back every day. Signed-in users sync the flag to their account, so other devices/browsers won't repeat the tour; replay from Settings still works.
+
 ## [0.6.4] - 2026-12-31
 
 ### 变更
