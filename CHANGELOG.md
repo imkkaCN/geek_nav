@@ -2,6 +2,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.6.4] - 2026-12-31
+
+### 变更
+- SSH 凭据保存可由部署环境关闭（`SSH_CREDENTIALS_ENABLED`，默认开启，Docker 版功能不变）；飞牛 fnOS 版固定关闭：不保存 SSH 密码、不支持私钥登录、不自动登录，每次手工输入短期密码，长期监控/Docker 请用 Agent 反连。Docker TCP+TLS 客户端私钥同样不保存。
+
+### English
+- SSH credential storage can now be disabled by the deployment environment (`SSH_CREDENTIALS_ENABLED`, on by default; Docker deployments unchanged). The fnOS build keeps it off: no saved SSH passwords, no private-key login, no auto-login; enter a short-lived password manually each time, or use the Agent for long-term monitoring/Docker. Docker TCP+TLS client private keys are likewise not stored.
+
 ## [0.6.3] - 2026-12-30
 
 ### 修复
