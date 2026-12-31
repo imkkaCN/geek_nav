@@ -5,3 +5,7 @@ screenshots-*
 *.md
 .git
 uploads
+docs
+.github
+deploy
+data
