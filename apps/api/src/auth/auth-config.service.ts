@@ -179,6 +179,7 @@ export class AuthConfigService implements OnModuleInit {
       authGithubConfigured: this.githubConfigured ? '1' : '0',
       authEmailConfigured: this.emailCodeConfigured ? '1' : '0',
       registerEnabled: this.registerEnabled ? '1' : '0',
+      sshCredentialsEnabled: ['false', '0', 'no'].includes((this.cfg.get<string>('SSH_CREDENTIALS_ENABLED') || '').trim().toLowerCase()) ? '0' : '1',
     };
   }
 

@@ -43,7 +43,7 @@ case "$1" in
     fi
     cd "$APP_DIR/server" || exit 1
     env $DIRECT_ENV NODE_ENV=production PORT="$PORT_NUM" PUBLIC_DIR="$APP_DIR/server/public" \
-    DATA_DIR="$DATA_DIR" UPLOAD_DIR="$DATA_DIR/uploads" DISABLE_REDIS=true FRAME_ANCESTORS=self TZ=Asia/Shanghai \
+    DATA_DIR="$DATA_DIR" UPLOAD_DIR="$DATA_DIR/uploads" DISABLE_REDIS=true FRAME_ANCESTORS=self SSH_CREDENTIALS_ENABLED=false TZ=Asia/Shanghai \
     nohup node dist/main.js >> "$LOG_FILE" 2>&1 &
     echo $! > "$PID_FILE"
     unset ADMIN_EMAIL ADMIN_PASSWORD

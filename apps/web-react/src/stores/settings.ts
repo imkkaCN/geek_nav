@@ -49,7 +49,7 @@ const SITE_META_KEYS = [
   'footerCopyright', 'hitokotoEnabled', 'hitokotoApi', 'icpBeian', 'policeBeian',
   'heroSubtitle', 'contactEmail', 'contactUrl',
   'authOidcConfigured', 'authOidcName', 'authGoogleConfigured',
-  'authGithubConfigured', 'authEmailConfigured', 'registerEnabled',
+  'authGithubConfigured', 'authEmailConfigured', 'registerEnabled', 'sshCredentialsEnabled',
 ] as const
 type SiteMetaRaw = Partial<Record<(typeof SITE_META_KEYS)[number], string>>
 interface SiteMetaCache { savedAt: number; meta: SiteMetaRaw }
@@ -150,6 +150,8 @@ interface SettingsState extends Persisted {
   authGithubConfigured: boolean
   authEmailConfigured: boolean
   registerEnabled: boolean
+  /** SSH 凭据保存开关（飞牛版关：不保存密码/私钥，每次手工输入） */
+  sshCredentialsEnabled: boolean
   showClockWeather: boolean
   weatherCity: string
   /** 浏览器语言变化计数（languagechange 时递增，驱动跟随系统重译；不持久化） */
@@ -323,6 +325,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     authGithubConfigured: preset.authGithubConfigured === '1',
     authEmailConfigured: preset.authEmailConfigured === '1',
     registerEnabled: preset.registerEnabled !== '0',
+    sshCredentialsEnabled: preset.sshCredentialsEnabled !== '0',
     showClockWeather: true,
     weatherCity: '北京',
     localeTick: 0,
