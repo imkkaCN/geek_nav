@@ -4,6 +4,7 @@ import * as personalApi from '@/api/personal'
 import type { FeatureKey as ApiFeatureKey } from '@/api/auth'
 import type { UserPrefs } from '@/api/personal'
 import { loadLocalWallpaper } from '@/lib/local-wallpaper'
+import { isTourSeenLocal, useTourStore } from '@/stores/tour'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type LayoutMode = 'comfortable' | 'compact' | 'list'
@@ -306,6 +307,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         dockerView: s.dockerView, monitorView: s.monitorView,
         collapsedGroupIds: s.collapsedGroupIds,
         showSearch: s.showSearch, autoHideHeader: s.autoHideHeader, showAiAccess: s.showAiAccess, liquidGlass: s.liquidGlass,
+        tourSeen: isTourSeenLocal(),
       }).catch(() => undefined) // 同步失败保留本地，不打扰
     }, 600)
   }
@@ -366,6 +368,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       if (!isLoggedIn) { set({ prefsSynced: false }); return }
       try {
         const remote = await personalApi.fetchPrefs()
+        // 引导标记以账号为准：账号已看不弹（写本地）；本地已看账号未看则回写账号
+        const localTourSeen = isTourSeenLocal()
+        useTourStore.getState().resolveAccountSeen(!!remote.tourSeen)
+        if (localTourSeen && !remote.tourSeen)
+          void personalApi.updatePrefs({ tourSeen: true }).catch(() => undefined)
         applyingRemote = true
         get().update({
           theme: remote.theme,
@@ -389,7 +396,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         })
         applyingRemote = false
         set({ prefsSynced: true })
-      } catch { applyingRemote = false /* 同步失败保留本地值 */ }
+      } catch {
+        applyingRemote = false // 同步失败保留本地值
+        useTourStore.getState().resolveAccountSeen(false) // 账号标记拿不到，按本地决定弹不弹
+      }
     },
     syncFeatures: async (isLoggedIn) => {
       const seq = ++syncSeq

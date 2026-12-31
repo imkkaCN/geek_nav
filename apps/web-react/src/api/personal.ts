@@ -25,6 +25,7 @@ export interface UserPrefs {
   autoHideHeader: boolean
   showAiAccess: boolean
   liquidGlass: boolean
+  tourSeen: boolean
 }
 export async function fetchPrefs(): Promise<UserPrefs> {
   const { prefs } = await apiFetch<{ prefs: UserPrefs }>('/users/me/prefs')
