@@ -7,14 +7,16 @@
 # 前端：apps/web-react（React）。
 
 # Agent 静态二进制（无 python3 机器用）：Go 交叉编译 amd64/arm64/arm，零依赖
-FROM golang:1.23-alpine AS agent-build
+# 构建阶段钉 BUILDPLATFORM 原生执行，不走 QEMU 模拟（产物架构无关/已交叉编译）；
+# 只有 prod-deps（better-sqlite3 原生模块）与 runtime 按目标架构构建。
+FROM --platform=$BUILDPLATFORM golang:1.23-alpine AS agent-build
 WORKDIR /agent
 COPY apps/api/agent-go/go.mod apps/api/agent-go/main.go ./
 RUN for arch in amd64 arm64 arm; do \
       CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags '-s -w' -o /out/geeknav-agent-linux-$arch . || exit 1; \
     done && ls -lh /out
 
-FROM node:22-alpine AS web-build
+FROM --platform=$BUILDPLATFORM node:22-alpine AS web-build
 WORKDIR /web
 COPY apps/web-react/package.json apps/web-react/package-lock.json ./
 ARG NPM_REGISTRY=https://registry.npmjs.org
@@ -27,7 +29,7 @@ COPY apps/web-react/src ./src
 ENV VITE_API_BASE=/api VITE_USE_MOCK=0
 RUN npm run build && chmod -R a+rX dist
 
-FROM node:22-alpine AS api-build
+FROM --platform=$BUILDPLATFORM node:22-alpine AS api-build
 WORKDIR /app
 COPY apps/api/package.json apps/api/package-lock.json ./
 ARG NPM_REGISTRY=https://registry.npmjs.org
