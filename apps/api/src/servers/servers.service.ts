@@ -9,7 +9,7 @@ import { notConfigured } from '../common/errors';
 import { directBaseUrl, lanAgentUrl, publicAgentUrl } from '../common/agent-url';
 import { CreateServerDto, ReorderServersEntry, TestServerDto, UpdateServerDto } from './dto';
 import { createDockerTransport, usesDockerTcp } from '../ops/docker-transport';
-import { sshExec } from '../ops/ssh';
+import { sshCredentialsEnabled, sshExec } from '../ops/ssh';
 
 /** 显式 select 含 select:false 的凭据列，仅为算 has* 布尔；序列化时剥离，永不回传明文/密文。 */
 const SELECT = {
@@ -113,6 +113,17 @@ export class ServersService {
       row.enableDocker = !!((row as any).agentDockerRead || (row as any).agentDockerWrite || (row as any).agentTerminal);
     if (row.connType === 'agent' && row.enableMonitor == null) row.enableMonitor = true;
   }
+  /** 飞牛模式（SSH_CREDENTIALS_ENABLED=false）：拒绝保存 SSH 密码/私钥，API 层拦截。 */
+  private assertSshCredentialAllowed(dto: { secret?: string; authType?: string; dockerTlsCa?: string; dockerTlsCert?: string; dockerTlsKey?: string }) {
+    if (sshCredentialsEnabled(this.cfg)) return;
+    if (dto.secret || dto.authType === 'key' || dto.dockerTlsCa || dto.dockerTlsCert || dto.dockerTlsKey)
+      throw new BadRequestException('当前部署不保存 SSH 密码/私钥与 Docker TLS 私钥、不支持私钥登录：SSH 密码请在测试连接时每次手工输入（不落库），长期连接请用 Agent 反连');
+  }
+  private pub(s: Server) {
+    const v = publicServer(s);
+    if (!sshCredentialsEnabled(this.cfg)) { v.hasSecret = false; v.hasDockerTls = false; v.hasTls = false; } // 已存凭据在该模式下不可用
+    return v;
+  }
   private applySecrets(row: Partial<Server>, dto: CreateServerDto | UpdateServerDto) {
     // 密码粘贴常带尾随空格/换行（Altare 案例）：密码型去首尾空白，私钥原样
     if (dto.secret) row.secretEncrypted = this.encrypt(dto.authType === 'key' ? dto.secret : dto.secret.trim());
@@ -123,7 +134,7 @@ export class ServersService {
 
   async list(user: User) {
     const rows = await this.servers.find({ where: { ownerId: user.id }, order: { sortOrder: 'ASC', id: 'ASC' }, select: SELECT });
-    return { servers: rows.map(publicServer) };
+    return { servers: rows.map((r) => this.pub(r)) };
   }
 
   /** 内部用：取本人服务器（含密文字段），ops 模块判断配置状态；对外响应必须经 publicServer。 */
@@ -132,7 +143,7 @@ export class ServersService {
     if (!row) throw new NotFoundException('服务器不存在');
     return row;
   }
-  async get(user: User, id: number) { return publicServer(await this.getOwned(user, id)); }
+  async get(user: User, id: number) { return this.pub(await this.getOwned(user, id)); }
 
   /** 个人中心拖拽排序：仅本人服务器，整批校验后逐个写 sort_order。 */
   async reorder(user: User, entries: ReorderServersEntry[]) {
@@ -144,6 +155,7 @@ export class ServersService {
   }
 
   async create(user: User, dto: CreateServerDto) {
+    this.assertSshCredentialAllowed(dto);
     if ((dto.connType as string) === 'docker_socket' || (dto.connType as string) === 'docker_tcp_tls')
       throw new BadRequestException('新建服务器只支持 Agent 反连或 SSH');
     // API 默认保持 ssh（兼容存量调用方）；添加服务器 UI 默认选 agent 并显式传 connType
@@ -168,10 +180,11 @@ export class ServersService {
     } as Partial<Server>;
     this.syncAgentFlags(row);
     this.applySecrets(row, dto);
-    return publicServer(await this.servers.save(this.servers.create(row)));
+    return this.pub(await this.servers.save(this.servers.create(row)));
   }
 
   async update(user: User, id: number, dto: UpdateServerDto) {
+    this.assertSshCredentialAllowed(dto);
     const row = await this.getOwned(user, id);
     // 存量本机 socket 只读兼容：可原样保存/改名，也可切走；不能从其它类型切入
     if ((dto.connType === 'docker_socket' || dto.connType === 'docker_tcp_tls') && dto.connType !== row.connType)
@@ -203,7 +216,7 @@ export class ServersService {
     }
     this.syncAgentFlags(row);
     this.applySecrets(row, dto);
-    return publicServer(await this.servers.save(row));
+    return this.pub(await this.servers.save(row));
   }
 
   async remove(user: User, id: number) {
@@ -245,12 +258,17 @@ export class ServersService {
       dockerHost: dto.dockerHost?.trim() || null,
       dockerPort: dto.dockerPort ?? base.dockerPort ?? 2376,
       enableDocker: dto.enableDocker ?? base.enableDocker ?? true, enableMonitor: dto.enableMonitor ?? base.enableMonitor ?? true,
-      secretEncrypted: base.secretEncrypted ?? null,
+      // 飞牛模式：已存凭据不复用，secret 只作本次手工短期密码（不落库）
+      secretEncrypted: sshCredentialsEnabled(this.cfg) ? (base.secretEncrypted ?? null) : null,
       dockerTlsCaEnc: base.dockerTlsCaEnc ?? null,
       dockerTlsCertEnc: base.dockerTlsCertEnc ?? null,
       dockerTlsKeyEnc: base.dockerTlsKeyEnc ?? null,
     } as Server;
-    this.applySecrets(row, dto as CreateServerDto);
+    if (!sshCredentialsEnabled(this.cfg) && dto.authType === 'key')
+      throw new BadRequestException('当前部署不支持 SSH 私钥登录，请改用密码手工输入');
+    if (sshCredentialsEnabled(this.cfg)) this.applySecrets(row, dto as CreateServerDto);
+    // 关：SSH 密码只作手工短期凭据，TLS 私钥也不保存/不复用
+    else { row.dockerTlsCaEnc = null; row.dockerTlsCertEnc = null; row.dockerTlsKeyEnc = null; }
     const results: Array<{ key: string; label: string; ok: boolean; message: string }> = [];
     const run = async (key: string, label: string, fn: () => Promise<string>) => {
       try { results.push({ key, label, ok: true, message: await fn() }); }
@@ -258,7 +276,7 @@ export class ServersService {
     };
     if (row.connType === 'ssh') {
       await run('ssh', 'SSH 登录', async () => {
-        const r = await sshExec(row, this.cfg, 'echo geeknav-ok');
+        const r = await sshExec(row, this.cfg, 'echo geeknav-ok', undefined, sshCredentialsEnabled(this.cfg) ? undefined : dto.secret?.trim());
         if (!r.stdout.includes('geeknav-ok')) throw new Error('SSH 已连通但命令无输出');
         return `已登录 ${row.sshUser}@${row.host}:${row.port}`;
       });

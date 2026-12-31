@@ -29,7 +29,7 @@ const SITE_META_KEYS = [
   // 登录方式公开开关（AuthConfigService.publicConfig 合并注入，首帧零请求；
   // 只有布尔与显示名称，secret 永不注入）
   'authOidcConfigured', 'authOidcName', 'authGoogleConfigured',
-  'authGithubConfigured', 'authEmailConfigured', 'registerEnabled',
+  'authGithubConfigured', 'authEmailConfigured', 'registerEnabled', 'sshCredentialsEnabled',
 ];
 const PAGE_LABELS: Record<string, string> = {
   '/login': '登录', '/docker': 'Docker', '/monitor': '监控', '/prompts': '提示词',

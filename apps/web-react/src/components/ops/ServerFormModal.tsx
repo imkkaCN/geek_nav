@@ -19,6 +19,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { OpsDialog, Spinner } from './shared'
 import { cn } from '@/lib/utils'
+import { useSettingsStore } from '@/stores/settings'
+import { apiFetch, jsonBody } from '@/api/client'
 
 /**
  * 服务器表单（Agent 反连默认，2026-12-24；对齐 Vue ServerFormModal）：
@@ -96,6 +98,7 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
   onSave: (input: ServerInput) => void
   onRemove: () => void
 }) {
+  const sshCredEnabled = useSettingsStore((s) => s.sshCredentialsEnabled)
   const [form, setForm] = useState<ServerForm>(() => initForm(server))
   const [error, setError] = useState('')
   const patch = (p: Partial<ServerForm>) => setForm((f) => ({ ...f, ...p }))
@@ -119,7 +122,7 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
     : form.connType === 'agent'
       ? '保存后生成一键安装命令，粘贴到被管机器执行即可。'
       : form.connType === 'ssh'
-        ? '填 SSH 账号密码/私钥即可。'
+        ? (sshCredEnabled ? '填 SSH 账号密码/私钥即可。' : '本部署不保存 SSH 密码、不支持私钥登录：只保存主机与用户，密码在测试连接时每次手工输入。长期监控/Docker 请用 Agent 反连。')
         : '存量连接方式，请改选 Agent 或 SSH。'
 
   function setConnType(next: ConnType) {
@@ -166,6 +169,24 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
     } catch (e) { toast(errMsg(e, '生成失败'), 'error') } finally { setKeygenBusy(false) }
   }
 
+  // 飞牛模式：SSH 密码每次手工输入、只用于本次测试连接，不保存
+  const [manualBusy, setManualBusy] = useState(false)
+  async function manualSshTest() {
+    setManualBusy(true)
+    try {
+      const r = await apiFetch<{ ok: boolean; results: Array<{ label: string; ok: boolean; message: string }> }>(
+        '/servers/test', { method: 'POST', ...jsonBody({
+          id: server?.id, name: form.name, host: form.host, port: form.port, connType: 'ssh',
+          sshUser: form.sshUser, sshPort: form.sshPort, authType: 'password',
+          secret: form.secret, sshHostKey: form.sshHostKey, enableDocker: false,
+        }) })
+      const ssh = r.results.find((x) => x.label.includes('SSH')) ?? r.results[0]
+      toast(ssh ? ssh.message : (r.ok ? '连接成功' : '连接失败'), ssh?.ok ? undefined : 'error')
+    } catch (e) { toast(errMsg(e, '测试失败'), 'error') } finally {
+      setManualBusy(false); patch({ secret: '' })
+    }
+  }
+
   // ---- Docker TLS 向导 ----
   const [tlsPaste, setTlsPaste] = useState('')
   const [tlsParseState, setTlsParseState] = useState('')
@@ -199,8 +220,8 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
     text.includes(`-----BEGIN ${expect}-----`)
     || text.includes('-----BEGIN RSA PRIVATE KEY-----')
     || text.includes('-----BEGIN EC PRIVATE KEY-----')
-  const showTls = form.connType === 'docker_tcp_tls'
-    || (form.connType === 'ssh' && !!form.dockerHost.trim())
+  const showTls = sshCredEnabled && (form.connType === 'docker_tcp_tls'
+    || (form.connType === 'ssh' && !!form.dockerHost.trim()))
 
   function buildInput(): ServerInput | null {
     setError('')
@@ -235,7 +256,8 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
       agentDockerWrite: f.agentDockerWrite,
       agentTerminal: f.agentTerminal,
     }
-    if (f.secret) input.secret = f.secret
+    if (f.secret && sshCredEnabled) input.secret = f.secret
+    if (!sshCredEnabled) input.authType = 'password'
     if (showTls) {
       const provided = TLS_FIELDS.filter((t) => f[t.key].trim())
       for (const t of provided) {
@@ -264,7 +286,7 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
     if (input) onSave(input)
   }
 
-  const secretField = (rows: number) => form.authType !== 'none' && (
+  const secretField = (rows: number) => sshCredEnabled && form.authType !== 'none' && (
     <Field label={`${form.authType === 'key' ? '私钥' : '密码'}${server?.hasSecret ? '（已保存，留空不修改）' : ''}`}>
       {form.authType === 'key' ? (
         <Textarea rows={rows} autoComplete="off" value={form.secret} className={pemClass}
@@ -382,12 +404,27 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
                   onChange={(e) => patch({ sshUser: e.target.value })} />
               </Field>
               <Field label="认证方式">
-                <AppSelect value={form.authType} options={AUTH_OPTIONS} ariaLabel="认证方式"
+                <AppSelect value={form.authType} options={sshCredEnabled ? AUTH_OPTIONS : AUTH_OPTIONS.filter((o) => o.value !== 'key')} ariaLabel="认证方式"
                   onChange={(v) => patch({ authType: v as AuthType })} />
               </Field>
             </FieldRow>
             {secretField(4)}
-            {form.authType === 'key' && (
+            {!sshCredEnabled && (
+              <>
+                <Field label="SSH 密码（每次手工输入，不保存）">
+                  <Input type="password" autoComplete="off" value={form.secret}
+                    placeholder="只用于本次测试连接，关闭即清除"
+                    onChange={(e) => patch({ secret: e.target.value })} />
+                </Field>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button type="button" variant="outline" size="sm" disabled={manualBusy || !form.secret} onClick={manualSshTest}>
+                    {manualBusy && <Spinner />}手工输入密码测试连接
+                  </Button>
+                  <span className={hintLine}>不保存密码、不支持私钥、不自动登录</span>
+                </div>
+              </>
+            )}
+            {sshCredEnabled && form.authType === 'key' && (
               <>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Button type="button" variant="outline" size="sm" disabled={keygenBusy} onClick={genKey}>
@@ -533,7 +570,7 @@ export default function ServerFormModal({ server, busy, onClose, onSave, onRemov
                       onChange={(e) => patch({ sshPort: Number(e.target.value) })} />
                   </Field>
                   <Field label="认证方式">
-                    <AppSelect value={form.authType} options={AUTH_OPTIONS} ariaLabel="认证方式"
+                    <AppSelect value={form.authType} options={sshCredEnabled ? AUTH_OPTIONS : AUTH_OPTIONS.filter((o) => o.value !== 'key')} ariaLabel="认证方式"
                       onChange={(v) => patch({ authType: v as AuthType })} />
                   </Field>
                 </div>

@@ -5,7 +5,7 @@ import * as https from 'https';
 import { Client } from 'ssh2';
 import { Server, User } from '../entities';
 import { apiError, notConfigured } from '../common/errors';
-import { decryptOr503, mapConnectError, requestTimeoutMs, sshConnect } from './ssh';
+import { decryptOr503, mapConnectError, requestTimeoutMs, sshConnect, sshCredentialsEnabled } from './ssh';
 
 /**
  * Docker Engine API 传输层。四种来源，同一套 HTTP 语义：
@@ -248,6 +248,8 @@ export function createDockerTransport(
   if (isMockMode(cfg)) return new MockTransport(mockState);
   // 混合型 ssh+docker_host：Docker 走 TCP+TLS，SSH 只管监控/终端/Compose
   if (usesDockerTcp(server)) {
+    if (!sshCredentialsEnabled(cfg))
+      throw notConfigured('SSH_MANUAL_CREDENTIAL_REQUIRED', '当前部署不保存 Docker TLS 私钥：请改用 Agent 反连');
     if (!(server.dockerTlsCaEnc && server.dockerTlsCertEnc && server.dockerTlsKeyEnc))
       throw notConfigured('DOCKER_NOT_CONFIGURED', '该服务器未配置 Docker TLS 证书');
     return new TcpTlsTransport(server, cfg);
@@ -261,6 +263,8 @@ export function createDockerTransport(
     case 'ssh':
     default:
       if (!server.sshUser) throw notConfigured('DOCKER_NOT_CONFIGURED', '该服务器未配置 SSH 用户');
+      if (!sshCredentialsEnabled(cfg))
+        throw notConfigured('SSH_MANUAL_CREDENTIAL_REQUIRED', '当前部署不保存 SSH 凭据、不自动登录：Docker/监控请改用 Agent 反连，SSH 仅支持每次手工输入密码测试连接');
       if (!server.secretEncrypted && server.authType !== 'none')
         throw notConfigured('DOCKER_NOT_CONFIGURED', '该服务器未配置 SSH 凭据');
       return new SshTransport(server, cfg);

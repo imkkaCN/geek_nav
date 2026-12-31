@@ -15,6 +15,14 @@ import { apiError, notConfigured } from '../common/errors';
 
 export const connectTimeoutMs = (cfg: ConfigService) =>
   Math.min(Math.max(parseInt(cfg.get<string>('OPS_CONNECT_TIMEOUT_MS', '8000'), 10) || 8000, 1000), 60000);
+/** SSH 凭据保存开关：默认开（Docker 版不变）；飞牛原生包置 false。
+ * 关闭时：不保存密码、不支持私钥登录、不自动登录——每次连接须手工输入短期密码，
+ * 已存凭据一律忽略（不解密、不使用）。 */
+export const sshCredentialsEnabled = (cfg: ConfigService) => {
+  const v = (cfg.get<string>('SSH_CREDENTIALS_ENABLED') || '').trim().toLowerCase();
+  return v !== 'false' && v !== '0' && v !== 'no';
+};
+
 export const requestTimeoutMs = (cfg: ConfigService) =>
   Math.min(Math.max(parseInt(cfg.get<string>('OPS_REQUEST_TIMEOUT_MS', '15000'), 10) || 15000, 1000), 120000);
 
@@ -39,9 +47,16 @@ export function decryptOr503(enc: string | null, cfg: ConfigService): string | n
   }
 }
 
-export function sshConnectConfig(server: Server, cfg: ConfigService): ConnectConfig {
+export function sshConnectConfig(server: Server, cfg: ConfigService, transientPassword?: string): ConnectConfig {
   if (!server.sshUser) throw notConfigured('DOCKER_NOT_CONFIGURED', '该服务器未配置 SSH 用户');
-  const secret = decryptOr503(server.secretEncrypted, cfg);
+  if (!sshCredentialsEnabled(cfg)) {
+    // 飞牛模式：已存凭据不解密不使用；私钥登录禁用；无手工短期密码不自动连接
+    if (server.authType === 'key')
+      throw notConfigured('SSH_KEY_LOGIN_DISABLED', '当前部署不支持 SSH 私钥登录，请改用密码并每次手工输入');
+    if (!transientPassword && server.authType !== 'none')
+      throw notConfigured('SSH_MANUAL_CREDENTIAL_REQUIRED', 'SSH 需每次手工输入密码（不保存凭据、不自动登录）；长期监控/Docker 请改用 Agent 反连');
+  }
+  const secret = sshCredentialsEnabled(cfg) ? decryptOr503(server.secretEncrypted, cfg) : (transientPassword ?? null);
   if (!secret && server.authType !== 'none')
     throw notConfigured('DOCKER_NOT_CONFIGURED', '该服务器未配置 SSH 凭据');
   const conf: ConnectConfig = {
@@ -51,7 +66,7 @@ export function sshConnectConfig(server: Server, cfg: ConfigService): ConnectCon
     readyTimeout: connectTimeoutMs(cfg),
     keepaliveInterval: 10000,
   };
-  if (secret && server.authType === 'key') conf.privateKey = secret;
+  if (secret && server.authType === 'key' && sshCredentialsEnabled(cfg)) conf.privateKey = secret;
   else if (secret) {
     conf.password = secret;
     // 部分 sshd（PAM/Go 实现的沙盒等）只走 keyboard-interactive，不走 password
@@ -100,8 +115,8 @@ export function mapConnectError(e: any, what = '服务器'): Error {
   return apiError(HttpStatus.BAD_GATEWAY, 'CONNECT_FAILED', `连接${what}失败`);
 }
 
-export function sshConnect(server: Server, cfg: ConfigService): Promise<Client> {
-  const conf = sshConnectConfig(server, cfg);
+export function sshConnect(server: Server, cfg: ConfigService, transientPassword?: string): Promise<Client> {
+  const conf = sshConnectConfig(server, cfg, transientPassword);
   return new Promise((resolve, reject) => {
     const client = new Client();
     const timer = setTimeout(() => {
@@ -141,8 +156,8 @@ export function sshExecOn(client: Client, command: string, timeoutMs: number, ma
 }
 
 /** 一次性 SSH 执行（连接→执行→断开）。 */
-export async function sshExec(server: Server, cfg: ConfigService, command: string, timeoutMs?: number): Promise<SshExecResult> {
-  const client = await sshConnect(server, cfg);
+export async function sshExec(server: Server, cfg: ConfigService, command: string, timeoutMs?: number, transientPassword?: string): Promise<SshExecResult> {
+  const client = await sshConnect(server, cfg, transientPassword);
   try {
     return await sshExecOn(client, command, timeoutMs ?? requestTimeoutMs(cfg));
   } finally {
